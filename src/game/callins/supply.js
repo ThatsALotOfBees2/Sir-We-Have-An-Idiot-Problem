@@ -76,7 +76,7 @@ export const SUPPLY_HANDLERS = {
         for (const who of S._playersNear(pos, P.radius)) {
           giveBuff(ctx, who, { heal: P.hps * 0.5, quiet: true });
           const wp = who.position || (who.local ? ctx.player.position : null);
-          if (beamT <= 0 && wp) ctx.effects.beam(_a.copy(pos).setY(pos.y + 1.8), _b.copy(wp).setY(who.position.y + 1), { color: 0x4dff9a, duration: 0.25, width: 0.8 });
+          if (beamT <= 0 && wp) ctx.effects.beam(_a.copy(pos).setY(pos.y + 1.8), _b.copy(wp).setY(wp.y + 1), { color: 0x4dff9a, duration: 0.25, width: 0.8 });
         }
         if (beamT <= 0) beamT = 1;
       }

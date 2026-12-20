@@ -297,13 +297,14 @@ await step('round, gates, economy, modifiers sync', async () => {
 
 await step('host-side kill pays the full reward into BOTH wallets; HUDs show own wallet', async () => {
   const w0 = await hostWallets();
-  const reward = await A.evaluate(() => {
+  const reward = await A.evaluate(({ cm, xm }) => {
     const g = window.__GAME__, ctx = g.ctx, s = ctx.mods.stats;
     const [e] = g.spawn('scrapper', 1, { pathDist: 40 });
     ctx.enemies.damage(e, 1e9, { type: 'energy', source: 'player', point: e.position.clone(), part: 'body' });
     const d = g.enemies.scrapper;
-    return { cr: Math.round(d.credits * s.creditGainMult), xp: Math.round(d.xp * s.xpGainMult) };
-  });
+    // hard pass: kills pay BALANCE.killCreditMult / killXpMult (Game.js)
+    return { cr: Math.round(d.credits * cm * s.creditGainMult), xp: Math.round(d.xp * xm * s.xpGainMult) };
+  }, { cm: BALANCE.killCreditMult, xm: BALANCE.killXpMult });
   const w1 = await hostWallets();
   const dh = { cr: w1.host.credits - w0.host.credits, xp: w1.host.xp - w0.host.xp };
   const dc = { cr: w1.client.credits - w0.client.credits, xp: w1.client.xp - w0.client.xp };
@@ -370,6 +371,43 @@ await step('client stratagem + shop requests (paid from the client wallet, mod t
   // shop UI explains it
   const txt = await B.evaluate(() => { const { ctx, game } = window.__GAME__; game.openModal(ctx.ui.shop, 2); const t = document.querySelector('.shop')?.textContent || ''; game.closeModal(); return t; });
   assert(/whole squad/i.test(txt), `shop UI should say upgrades boost the whole squad: ${txt.slice(0, 120)}`);
+});
+
+await step('expansion call-ins: client calls a strike + a supply pod from its own wallet; zones, blasts and pod replicate', async () => {
+  // top up the client's own (host-side) wallet so it can afford both
+  await A.evaluate((pid) => window.__GAME__.credits(3000, pid), PID_B);
+  await walletsAgree();
+  const w0 = await hostWallets();
+  const req = await B.evaluate(() => {
+    const { ctx } = window.__GAME__;
+    const om = ctx.net.onMessage.bind(ctx.net);
+    window.__SACKS__ = []; ctx.net.onMessage = (pid, m) => { if (m?.t === 'sack') window.__SACKS__.push(m); om(pid, m); };
+    window.__BOOMS__ = 0;
+    const ex = ctx.effects.explosion.bind(ctx.effects);
+    ctx.effects.explosion = (...a) => { window.__BOOMS__++; return ex(...a); };
+    for (const s of ctx.weapons.slots) if (s) s.reserve = 0;
+    const cp = ctx.chokepoints.list[0].cp;
+    const strikeAt = cp.position.clone().addScaledVector(cp.forward, -30);
+    const podAt = ctx.player.position.clone();
+    const cost = ctx.stratagems.cost('cluster_payload') + ctx.stratagems.cost('ammo_crate');
+    ctx.net.requestStratagem('cluster_payload', strikeAt, cp.forward.clone().negate());
+    ctx.net.requestStratagem('ammo_crate', podAt, cp.forward.clone());
+    return { cost };
+  });
+  await until(B, () => window.__SACKS__.length >= 2, null, 30000, 'both call-in answers from the host');
+  const sacks = await B.evaluate(() => window.__SACKS__);
+  assert(sacks.every((s) => s.ok), `host rejected a client call-in: ${JSON.stringify(sacks)}`);
+  await until(B, () => window.__GAME__.ctx.stratagems.zones.length > 0, null, 30000, 'strike telegraph zone on the client');
+  await until(B, () => window.__BOOMS__ >= 8, null, 150000, 'cluster bomblets replicated to the client');
+  await until(B, () => [...window.__GAME__.net.deployables.map.values()].some((d) => d.kind === 'drop_pod'), null, 150000, 'supply pod puppet on the client');
+  await until(B, () => window.__GAME__.ctx.weapons.slots[0].reserve > 0, null, 150000, 'client restocked from its own crate');
+  const w1 = await hostWallets();
+  const dh = w1.host.credits - w0.host.credits, dc = w1.client.credits - w0.client.credits;
+  console.log('     expansion: cost', req.cost, 'host +', dh, 'client', dc);
+  assert(dh >= 0, `host wallet was charged for the client's call-ins (${dh})`);
+  assert(dc === dh - req.cost, `client wallet should pay both call-ins (${req.cost}): client ${dc} vs host ${dh}`);
+  await walletsAgree();
+  await B.screenshot({ path: `${out}/client_expansion_callins.png` });
 });
 
 await step('towers: client upgrades Mk I-V from its own wallet, tier replicates, owner-only scrap refunds the seller, gunship + rover replicate', async () => {
