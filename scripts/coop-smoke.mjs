@@ -138,6 +138,21 @@ await step('squad-mates see each other (soldier models)', async () => {
   assert(sb.ok, 'host soldier not on client screen');
 });
 
+await step('armory gun replicates to squad-mates', async () => {
+  // the client equips an expansion gun; the host's soldier for the client must carry that model
+  for (const id of ['mg_reaper', 'sg_coachman']) {
+    await B.evaluate((id) => { const W = window.__GAME__.ctx.weapons; W._armoryKeep ??= W.slots[0]; W.slots[0] = W._makeSlot(id); W._equip(0, true); }, id);
+    await until(A, (id) => {
+      const a = [...window.__GAME__.net.avatars.map.values()][0];
+      let has = false; a?.rig.root.traverse((o) => { if (o.userData?.weaponId === id) has = true; });
+      return a?.weapon === id && has;
+    }, id, 15000, `host sees the client's ${id}`);
+  }
+  await A.waitForTimeout(500);
+  await A.screenshot({ path: `${out}/host_sees_client_armory.png` });
+  await B.evaluate(() => { const W = window.__GAME__.ctx.weapons; W.slots[0] = W._armoryKeep; delete W._armoryKeep; W._equip(0, true); });
+});
+
 await step('movement states replicate (slide / tactical sprint poses)', async () => {
   // Bravo reports slide then tac-sprint (ownState override keeps it deterministic); Alpha's avatar must follow.
   // Bravo stands 4 m in front of Alpha, side-on, so the poses read in profile on the host screenshot.

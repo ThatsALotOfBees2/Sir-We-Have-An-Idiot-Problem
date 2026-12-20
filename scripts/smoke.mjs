@@ -1,11 +1,12 @@
 // Automated playtest in headless Chromium.
-//   node scripts/smoke.mjs [baseUrl=http://127.0.0.1:5173] [outDir=shots]
+//   node scripts/smoke.mjs [baseUrl=http://127.0.0.1:5173] [outDir=shots]   (env SMOKE_STEPS=<regex> to run a subset)
 // Boots the menu, then a run, spawns every robot, calls every stratagem,
 // fast-forwards rounds, and fails (exit 1) on any page error.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const { WEAPONS } = await import('../src/data/weapons.js');
 
 const base = process.argv[2] || 'http://127.0.0.1:5173';
 const out = process.argv[3] || 'shots';
@@ -18,7 +19,9 @@ page.setDefaultTimeout(180000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}\n${e.stack}`));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`[console] ${m.text()}`); });
-const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { errors.push(`[step ${name}] ${e.message}`); console.log('FAIL', name, e.message); } };
+// SMOKE_STEPS=<regex> runs only matching steps (self-contained ones: 'quality preset', 'armory')
+const only = process.env.SMOKE_STEPS ? new RegExp(process.env.SMOKE_STEPS) : null;
+const step = async (name, fn) => { if (only && !only.test(name)) return; try { await fn(); console.log('ok  ', name); } catch (e) { errors.push(`[step ${name}] ${e.message}`); console.log('FAIL', name, e.message); } };
 
 await step('menu', async () => {
   await page.goto(`${base}/`, { waitUntil: 'load' });
@@ -365,6 +368,58 @@ for (const qn of ['auto', 'low', 'medium', 'high', 'ultra']) {
     if (qn === 'ultra') await page.screenshot({ path: `${out}/quality_ultra.png` });
   });
 }
+// last, in its own page load: builds every gun model + viewmodel once
+await step('armory: every gun equips, fires, aims, reloads, inspects', async () => {
+  // deterministic 60 Hz stepping (see gun handling); each gun goes into the primary slot
+  await page.goto(`${base}/?play=rust_canyon&god=1&nosave=1&quality=low`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__GAME__, null, { timeout: 180000 });
+  await page.waitForTimeout(1500);
+  const ids = Object.values(WEAPONS).filter((w) => w.slot !== 'support').map((w) => w.id);
+  const got = await page.evaluate(async (ids) => {
+    const { ctx } = window.__GAME__, I = ctx.input, W = ctx.weapons, G = ctx.game;
+    const press = (c) => { I.down.add(c); I.justPressed.add(c); }, release = (c) => { I.down.delete(c); I.justReleased.add(c); };
+    const sim = (sec) => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) { I.locked = true; G.update(1 / 60); } };
+    window.__GAME__.teleport(0); sim(0.3);
+    const keep = W.slots[0], bad = [], fx = { proj: 0 };
+    for (const id of ids) {
+      const err0 = window.__LAST_FRAME_ERROR__ || null;
+      try {
+        if (W.slots[0] !== keep) { ctx.vmCamera.remove(W.slots[0].rig?.root); W.slots[0].rig?.dispose?.(); }
+        W.slots[0] = W._makeSlot(id); W._equip(0, true); W.switchLeft = 0; sim(0.1);
+        const s = W.current, def = s.def, rig = s.rig;
+        let meshes = 0; rig.root.traverse((o) => { if (o.isMesh) meshes++; });
+        if (!rig.muzzle || meshes < 10) bad.push(`${id}: model (${meshes} meshes, muzzle ${!!rig.muzzle})`);
+        const shots0 = ctx.runStats.shotsFired, p0 = ctx.projectiles.list.length;
+        press('Mouse2'); sim(0.5); const ads = W.adsAmount;
+        press('Mouse0'); sim(def.fireMode === 'charge' ? def.chargeTime + 0.1 : def.spinUp ? def.spinUp + 0.4 : 0.6); release('Mouse0'); sim(0.05);
+        if (def.fireMode === 'semi' || def.fireMode === 'pump' || def.fireMode === 'burst') { sim(1 / def.fireRate + 0.05); press('Mouse0'); sim(1 / 60); release('Mouse0'); sim(0.3); }
+        release('Mouse2'); sim(0.3);
+        const shots = ctx.runStats.shotsFired - shots0;
+        fx.proj += Math.max(0, ctx.projectiles.list.length - p0);
+        if (shots < 1) bad.push(`${id}: never fired`);
+        if (ads < 0.8) bad.push(`${id}: ads ${ads.toFixed(2)}`);
+        if (!def.usesHeat) {
+          press('KeyR'); sim(1 / 60); release('KeyR');
+          const started = W.reloading;
+          sim((def.reloadTime || 1) * (def.reloadPerShell ? Math.max(1, W.magSize() - s.ammo) : 1) + 0.6);
+          if (!started || W.reloading || s.ammo !== W.magSize()) bad.push(`${id}: reload (started ${started}, ammo ${s.ammo}/${W.magSize()})`);
+        }
+        press('KeyF'); sim(1 / 60); release('KeyF'); const insp = W.inspecting; sim(0.5); press('Mouse2'); sim(1 / 60); release('Mouse2'); sim(0.1);
+        if (!insp) bad.push(`${id}: inspect`);
+        const err = window.__LAST_FRAME_ERROR__ || null;
+        if (err && err !== err0) bad.push(`${id}: frame error ${err}`);
+      } catch (e) { bad.push(`${id}: ${e.message}`); }
+    }
+    if (W.slots[0] !== keep) { ctx.vmCamera.remove(W.slots[0].rig?.root); W.slots[0].rig?.dispose?.(); }
+    W.slots[0] = keep; W._equip(0, true); sim(0.2);
+    I.locked = false;
+    return { guns: ids.length, bad, projectiles: fx.proj };
+  }, ids);
+  console.log('     armory', JSON.stringify({ guns: got.guns, projectiles: got.projectiles, bad: got.bad.length }));
+  if (got.guns < 50) throw new Error(`only ${got.guns} guns`);
+  if (got.bad.length) throw new Error(got.bad.join('; '));
+});
+
 await browser.close();
 if (errors.length) { console.log('\nERRORS:\n' + [...new Set(errors)].join('\n')); process.exit(1); }
 console.log('\nsmoke passed');

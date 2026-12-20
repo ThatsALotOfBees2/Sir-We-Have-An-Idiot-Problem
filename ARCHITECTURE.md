@@ -781,3 +781,29 @@ nominal timeouts. Run the two tests one at a time against `npx vite build && npx
   Draw calls at 100 robots match the pre-overhaul build (low 1746, high 3172). No per-frame allocations show in heap
   sampling (~200 KB over 12 frames, all event-time).
 
+
+## Armory expansion (owner: WEAPONS-EXPANSION) — `src/data/armory.js`, `src/models/weapons/{forge,catalog}.js`
+40 extra player guns (32 primaries, 8 sidearms, 300–6500 silver), merged into `WEAPONS` by `data/weapons.js`
+(class order kept, support weapons last). Same def fields as before, plus (documented at the top of armory.js):
+- `fireMode: 'burst'` + `burst {count, interval}` (fireRate = bursts/s); `'beam'` continuous hitscan ticks
+  (`beam {color, width, flame}`, pierce, ammo or heat per tick, `soundGap` rate-limits the fire sound).
+- `spinUp / spinDown / spinMin` (rate 30–100 % with spin; the rotary also pre-spins on ADS; `spinSound` loop);
+  rig state gets `st.spin` (barrel node + glows), `st.lock` (0..1 lock-on progress).
+- `action: 'bolt'` (bolt cycled after every shot: left hand works the handle, `bolt_cycle` foley).
+- `ricochet: n` world bounces that bend toward the nearest robot within 26°, ×0.85 damage per bounce.
+- `status {kind:'burn', dps, dur}` damage-over-time (type `fire`, 4 ticks/s, `info.dot` keeps hit markers quiet
+  until the kill; works on co-op clients via the normal damage queue) or `{kind:'slow'|'vuln'|'shred'}` →
+  `enemies.applyStatus` (host only).
+- charge guns: `chargeRelease:'partial'` + `minCharge` (damage × charge), `chargeSound`/`chargePitch`.
+- projectile extras (Projectiles.js `spawn`): `homing {turn, target}`, `stick` (fuse s after sticking to a robot
+  or wall), `cluster {count, damage, radius}` (bomblets on impact), `proximity` (m). Launcher `homing.hip=false`
+  locks after 0.6 s of ADS on a robot (radar ping); `hip=true` picks the robot nearest the crosshair per shot.
+- `sound / soundPitch / soundVol`; `WEAPON_SOUND` (also used by net/Avatars.js) is filled from `def.sound`.
+- `tracerChance`, `tracerWidth`, `casingless`, `traits[]` (armory detail line).
+Models: `forge.js` archetypes (forgeRifle — rifle/bullpup/pump/bolt/energy styles, forgeBreak, forgePistol,
+forgeRevolver, forgeMinigun) configured per gun in `catalog.js`; registered in `models/weapons/index.js`.
+Armory thumbnails `public/ui/weapons/<id>.png` (ortho side view, 480 px/m, transparent, muzzle right).
+Placeholder sounds (`suppressed`, `bolt_cycle`, `minigun_spin` loop) are tagged `TODO(@aduracak): audio pass`.
+Known co-op gaps: projectile replicas on other peers fly straight (no homing/stick/cluster visuals; damage and
+explosions are correct since the owner simulates them); `slow` status from a client's cryo beam is not applied.
+`scripts/smoke.mjs` step "armory: every gun…" equips every non-support gun, aims, fires, reloads, inspects.
