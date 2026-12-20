@@ -9,10 +9,12 @@ import { turret_mg, turret_mortar, turret_tesla } from './props/turrets.js';
 import { beacon, drop_pod, supply_crate, mine, barricade, shield_dome, repair_drone } from './props/deployables.js';
 import { terminal, gunship, spawn_gate } from './props/structures.js';
 import { soldier } from './props/soldier.js';
+import { TOWER_PROPS } from './props/towers/index.js';
 
 export const PROP_FACTORIES = {
   gate, terminal,
   turret_mg, turret_mortar, turret_tesla,
   beacon, drop_pod, supply_crate, mine, barricade, shield_dome, repair_drone, gunship, spawn_gate,
   soldier,
+  ...TOWER_PROPS, // placeable towers: tower_<model> (src/models/props/towers/)
 };

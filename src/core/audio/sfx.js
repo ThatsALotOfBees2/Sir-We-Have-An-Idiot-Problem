@@ -869,6 +869,109 @@ const LOOPS = {
   },
 };
 
+
+// ================================================================== towers (field-upgradeable deployables)
+const TOWER_SFX = {
+  turret_fire_minigun: { dur: 0.3, cat: 'weapon', level: 0.6, gap: 0.03, build(s, o) { const w = gun(s, o, { bodyF: 1500, bodyD: 0.035, crackF: 3600, crackD: 0.007, thumpF0: 210, thumpF1: 100, thumpD: 0.04, thump: 0.45, tailD: 0.14, tail: 0.18, drive: 3.2, verb: 0.12 }); tone(s, w, 0, { type: 'square', f: 140, d: 0.03, v: 0.15 }); } },
+  turret_fire_cannon: { dur: 1.4, cat: 'weapon', level: 0.95, build: (s, o) => gun(s, o, { bodyF: 650, bodyD: 0.16, crackF: 2200, thumpF0: 110, thumpF1: 32, thumpD: 0.3, thump: 1.5, tailD: 0.9, tail: 0.6, tailF: 1200, drive: 2.6, mech: 0.25, mechF: 1500, mechT: 0.12, verb: 0.4, verbT: 1.8 }) },
+  turret_fire_howitzer: {
+    dur: 2.4, cat: 'boom', level: 0.9, build(s, o) {
+      const b = bus(s, o, 2.4, 0.5, 2.2, 2);
+      const w = s.gain(1); wide(s, w, b, 15, 1);
+      thump(s, w, 0, 85, 24, 0.6, 1.8, 0.2);
+      nz(s, w, 0, { type: 'lowpass', f: 2600, f1: 220, a: 0.001, d: 0.35, v: 1.1 });
+      nz(s, w, 0.01, { kind: 'brown', type: 'lowpass', f: 300, a: 0.03, hold: 0.2, d: 1.2, v: 1.1 });
+      ring(s, w, 0.08, 420, 0.4, 0.12, [1, 2.1, 3.3]);
+    },
+  },
+  turret_fire_acid: {
+    dur: 0.8, cat: 'weapon', level: 0.6, build(s, o) {
+      const b = bus(s, o, 1.2, 0.25, 0.8, 4);
+      thump(s, b, 0, 260, 90, 0.08, 0.8); nz(s, b, 0, { type: 'bandpass', f: 900, f1: 400, q: 2, a: 0.002, d: 0.12, v: 0.8 });
+      tone(s, b, 0.01, { type: 'sine', f: 500, f1: 1400, pd: 0.12, d: 0.12, v: 0.25 });
+      nz(s, b, 0.04, { type: 'bandpass', f: 2500, f1: 6000, q: 3, a: 0.02, d: 0.2, v: 0.2, sweep: 0.2 });
+    },
+  },
+  acid_sizzle: { dur: 1.2, cat: 'impact', level: 0.45, build(s, o) { const b = bus(s, o, 0, 0.15, 0.6, 5); crackle(s, b, 0, { type: 'highpass', f: 3500, a: 0.05, hold: 0.4, d: 0.5, v: 2, rate: 1.5 }); nz(s, b, 0, { type: 'bandpass', f: 5000, q: 1.5, a: 0.05, hold: 0.3, d: 0.5, v: 0.35 }); tone(s, b, 0, { type: 'sine', f: 180, f1: 90, pd: 0.4, d: 0.3, v: 0.25 }); } },
+  laser_hum: {
+    dur: 0.8, cat: 'weapon', level: 0.4, gap: 0.2, build(s, o) {
+      const b = bus(s, o, 1.4, 0.2, 0.7, 4, 0.8);
+      const x = s.osc('sawtooth', 220, 0, 0.75), y = s.osc('sawtooth', 331, 0, 0.75);
+      s.lfo(x.frequency, 18, 7, 0, 0.75);
+      s.chain(s.mix(x, s.chain(y, s.gain(0.6))), s.bq('bandpass', 1800, 2), s.env(s.gain(0), 0, [[0.05, 0.5], [0.45, 0.45], [0.2, 0, 'lin']]), b);
+      tone(s, b, 0, { type: 'sine', f: 3300, a: 0.04, hold: 0.4, d: 0.2, v: 0.08 });
+    },
+  },
+  cryo_freeze: {
+    dur: 1.2, cat: 'impact', level: 0.5, build(s, o) {
+      const b = bus(s, o, 0, 0.4, 1.2, 3, 0.9);
+      [2637, 3520, 4186, 5274].forEach((f, i) => ring(s, b, i * 0.03, f * s.j(0.02), 0.4, 0.25, [1, 2.4, 3.1]));
+      nz(s, b, 0, { type: 'highpass', f: 6000, a: 0.002, d: 0.25, v: 0.5 });
+      crackle(s, b, 0.05, { f: 7000, q: 1, a: 0.01, hold: 0.1, d: 0.3, v: 1.2, rate: 2 });
+    },
+  },
+  cryo_hiss: { dur: 0.9, cat: 'weapon', level: 0.4, gap: 0.2, build(s, o) { const b = bus(s, o, 0, 0.15, 0.6, 5, 0.9); nz(s, b, 0, { type: 'highpass', f: 4500, a: 0.05, hold: 0.45, d: 0.25, v: 0.8 }); nz(s, b, 0, { kind: 'pink', type: 'bandpass', f: 2200, q: 0.8, a: 0.06, hold: 0.4, d: 0.25, v: 0.3 }); } },
+  flame_roar: {
+    dur: 0.8, cat: 'weapon', level: 0.55, gap: 0.15, build(s, o) {
+      const b = bus(s, o, 1.6, 0.2, 0.8, 3);
+      const w = s.gain(1); wide(s, w, b, 13, 0.8);
+      nz(s, w, 0, { kind: 'pink', type: 'lowpass', f: 900, a: 0.05, hold: 0.4, d: 0.3, v: 1.3 });
+      nz(s, w, 0, { kind: 'brown', type: 'lowpass', f: 220, a: 0.05, hold: 0.4, d: 0.3, v: 1 });
+      crackle(s, w, 0.02, { f: 2500, a: 0.05, hold: 0.35, d: 0.3, v: 1.6 });
+    },
+  },
+  missile_launch: {
+    dur: 1.3, cat: 'weapon', level: 0.65, build(s, o) {
+      const b = bus(s, o, 1.6, 0.35, 1.2, 3);
+      const w = s.gain(1); wide(s, w, b, 11, 0.9);
+      thump(s, w, 0, 180, 60, 0.1, 0.8);
+      nz(s, w, 0, { type: 'bandpass', f: 800, f1: 3500, q: 1.2, a: 0.01, hold: 0.15, d: 0.6, v: 1.1, sweep: 0.5 });
+      nz(s, w, 0.02, { kind: 'pink', type: 'lowpass', f: 1500, a: 0.02, hold: 0.2, d: 0.6, v: 0.6 });
+    },
+  },
+  stasis_hum: { dur: 1.0, cat: 'strat', level: 0.3, gap: 0.3, build(s, o) { const b = bus(s, o, 0, 0.4, 1.2, 3, 0.8); const x = s.osc('sine', 330, 0, 0.95), y = s.osc('sine', 333.5, 0, 0.95); s.chain(s.mix(x, y), s.env(s.gain(0), 0, [[0.2, 0.5], [0.4, 0.4], [0.3, 0, 'lin']]), b); beep(s, b, 0.05, 1320, 0.5, 0.08); } },
+  gravity_hum: {
+    dur: 1.4, cat: 'strat', level: 0.45, gap: 0.4, build(s, o) {
+      const b = bus(s, o, 1.8, 0.35, 1.4, 2.5);
+      const x = s.sweep('sawtooth', 70, 45, 0, 1.3, 1.35); s.lfo(x.frequency, 6, 4, 0, 1.35);
+      s.chain(x, s.bq('lowpass', 400, 3), s.env(s.gain(0), 0, [[0.2, 0.9], [0.7, 0.7], [0.4, 0, 'lin']]), b);
+      nz(s, b, 0, { type: 'bandpass', f: 500, f1: 150, q: 4, a: 0.2, hold: 0.4, d: 0.5, v: 0.4, sweep: 1 });
+    },
+  },
+  grinder_whirr: { dur: 0.7, cat: 'weapon', level: 0.45, gap: 0.12, build(s, o) { const b = bus(s, o, 2.5, 0.15, 0.6, 4); servo(s, b, 0, 380, 460, 0.6, 0.6); nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: 2600, q: 1, a: 0.01, hold: 0.3, d: 0.25, v: 1.2 }); ring(s, b, 0.05, 1900 * s.j(0.1), 0.08, 0.3); ring(s, b, 0.27, 2300 * s.j(0.1), 0.08, 0.25); } },
+  repair_zap: { dur: 0.6, cat: 'strat', level: 0.35, gap: 0.08, build(s, o) { const b = bus(s, o, 0, 0.25, 0.6, 5, 0.8); tone(s, b, 0, { type: 'triangle', f: 880, f1: 1760, pd: 0.15, d: 0.2, v: 0.5 }); crackle(s, b, 0, { f: 5000, a: 0.005, hold: 0.08, d: 0.12, v: 0.8 }); beep(s, b, 0.12, 2637, 0.15, 0.2); } },
+  radar_ping: { dur: 1.4, cat: 'strat', level: 0.35, build(s, o) { const b = bus(s, o, 0, 0.55, 1.6, 2.5, 0.8); beep(s, b, 0, 1568, 0.6, 0.6); beep(s, b, 0, 3136, 0.25, 0.12); beep(s, b, 0.35, 1568, 0.3, 0.15); } },
+  decoy_taunt: {
+    dur: 1.0, cat: 'strat', level: 0.45, build(s, o) {
+      const b = bus(s, o, 1.6, 0.25, 0.8, 4);
+      [0, 0.18, 0.36].forEach((t) => { const x = s.sweep('square', 600, 1200, t, 0.14, 0.16); s.chain(x, s.bq('bandpass', 1500, 1.5), s.perc(t, 0.002, 0.15, 0.4), b); });
+      tone(s, b, 0.5, { type: 'sawtooth', f: 300, f1: 180, pd: 0.3, d: 0.25, v: 0.3 });
+    },
+  },
+  coin_tick: { dur: 0.35, cat: 'ui', level: 0.22, gap: 0.05, build(s, o) { const b = bus(s, o, 0, 0.15, 0.4, 6); ring(s, b, 0, 2637, 0.12, 0.5, [1, 2.0, 2.99], 0.001); ring(s, b, 0.05, 3951, 0.15, 0.4, [1, 2.0, 2.99], 0.001); } },
+  mine_launch: { dur: 0.5, cat: 'strat', level: 0.45, build(s, o) { const b = bus(s, o, 1.2, 0.15, 0.5, 5); thump(s, b, 0, 240, 100, 0.06, 0.8); nz(s, b, 0, { type: 'bandpass', f: 1200, f1: 400, q: 1.5, a: 0.002, d: 0.08, v: 0.6 }); nz(s, b, 0.02, { type: 'bandpass', f: 2000, f1: 900, q: 3, a: 0.02, d: 0.2, v: 0.2, sweep: 0.25 }); } },
+  drone_zap: { dur: 0.35, cat: 'weapon', level: 0.35, gap: 0.04, build(s, o) { const b = bus(s, o, 1.8, 0.1, 0.4, 5); const x = s.sweep('sawtooth', 2600, 700, 0, 0.07, 0.1); s.chain(ringmod(s, x, 890, 0, 0.1, 'square'), s.perc(0, 0.001, 0.7, 0.07), b); nz(s, b, 0, { type: 'highpass', f: 5000, a: 0.0005, d: 0.02, v: 0.4 }); } },
+  gunship_cannon: { dur: 1.8, cat: 'boom', level: 0.8, build: (s, o) => gun(s, o, { bodyF: 500, bodyD: 0.18, crackF: 1800, thumpF0: 90, thumpF1: 28, thumpD: 0.35, thump: 1.6, tailD: 1.2, tail: 0.7, tailF: 900, drive: 2.8, verb: 0.55, verbT: 2.2, verbD: 2 }) },
+  vehicle_ram: { dur: 0.8, cat: 'impact', level: 0.7, build(s, o) { const b = bus(s, o, 2.2, 0.2, 0.7, 4); thump(s, b, 0, 140, 45, 0.18, 1.3); ring(s, b, 0, s.r(300, 420), 0.35, 0.6, [1, 1.9, 2.8, 4.3]); nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: 1600, a: 0.001, d: 0.18, v: 1.4 }); } },
+  vehicle_engine: {
+    dur: 1.2, cat: 'strat', level: 0.45, gap: 0.3, build(s, o) {
+      const b = bus(s, o, 3, 0.1, 0.6, 4);
+      const x = s.osc('sawtooth', 52, 0, 1.15), y = s.osc('square', 78, 0, 1.15); s.lfo(x.frequency, 22, 5, 0, 1.15);
+      s.chain(s.mix(x, s.chain(y, s.gain(0.5))), s.bq('lowpass', 520, 2), s.env(s.gain(0), 0, [[0.1, 0.9], [0.75, 0.85], [0.25, 0, 'lin']]), b);
+      nz(s, b, 0, { kind: 'brown', type: 'lowpass', f: 250, a: 0.1, hold: 0.7, d: 0.3, v: 0.5 });
+    },
+  },
+  tower_upgrade: {
+    dur: 1.8, cat: 'stinger', level: 0.6, build(s, o) {
+      const b = bus(s, o, 1, 0.45, 1.4, 2.6, 0.8);
+      servo(s, b, 0, 240, 720, 0.5, 0.35); thump(s, b, 0.45, 220, 80, 0.12, 0.9); ring(s, b, 0.45, 1400, 0.12, 0.35);
+      [784, 1047, 1319, 1568, 2093].forEach((f, i) => { beep(s, b, 0.55 + i * 0.06, f, 0.35 - i * 0.03, 0.4, 'triangle'); beep(s, b, 0.55 + i * 0.06, f * 2, 0.1, 0.1); });
+      nz(s, b, 0.5, { type: 'bandpass', f: 2000, f1: 9000, q: 2, a: 0.3, d: 0.4, v: 0.2, sweep: 0.5 });
+    },
+  },
+  tower_sell: { dur: 1.0, cat: 'ui', level: 0.45, build(s, o) { const b = bus(s, o, 1, 0.25, 0.8, 4); servo(s, b, 0, 600, 200, 0.4, 0.3); thump(s, b, 0.35, 160, 60, 0.12, 0.8); ring(s, b, 0.45, 2093, 0.25, 0.4, [1, 2.0, 3.0], 0.001); ring(s, b, 0.53, 2637, 0.3, 0.4, [1, 2.0, 3.0], 0.001); } },
+};
+
 // ================================================================== assemble
 function assemble(group, cat) {
   const out = {};
@@ -881,7 +984,7 @@ function assemble(group, cat) {
 export const SOUNDS = {
   ...assemble(WEAPONS, 'weapon'), ...assemble(GUNMECH, 'gunmech'), ...assemble(IMPACTS, 'impact'),
   ...assemble(ROBOTS, 'robot'), ...assemble(PLAYER, 'player'), ...assemble(STRATS, 'strat'),
-  ...assemble(GAME, 'ui'), ...assemble(LOOPS, 'loop'),
+  ...assemble(GAME, 'ui'), ...assemble(LOOPS, 'loop'), ...assemble(TOWER_SFX, 'strat'),
 };
 
 // Render priority (UI + weapons first so the first click / shot is ready)

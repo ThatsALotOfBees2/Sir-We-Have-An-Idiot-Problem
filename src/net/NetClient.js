@@ -80,7 +80,14 @@ export class NetClient extends NetGame {
           ctx.audio?.play('strat_error');
         }
         break;
-      case 'rq': if (!m.ok) { this.notify(m.text || 'Request failed', 'error'); ctx.audio?.play('ui_error'); } break;
+      case 'rq':
+        if (!m.ok) { this.notify(m.text || 'Request failed', 'error'); ctx.audio?.play('ui_error'); }
+        else {
+          // a scrap refund gives back what was spent: not income (the 'wal' before this counted it as earned)
+          if (m.ref > 0 && ctx.runStats) ctx.runStats.creditsEarned = Math.max(0, ctx.runStats.creditsEarned - Math.round(num(m.ref)));
+          if (m.text) this.notify(String(m.text), 'good', 2);
+        }
+        break;
       case 'over': if (!ctx.game.over) ctx.game.finish(!!m.won, String(m.reason || ''), m.s || null); break;
     }
   }

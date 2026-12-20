@@ -324,6 +324,76 @@ await step('client stratagem + shop requests (paid from the client wallet, mod t
   assert(/whole squad/i.test(txt), `shop UI should say upgrades boost the whole squad: ${txt.slice(0, 120)}`);
 });
 
+await step('towers: client upgrades Mk I-V from its own wallet, tier replicates, owner-only scrap refunds the seller, gunship + rover replicate', async () => {
+  // the client's own sentry (deployed by its call-in above) and a host-owned one
+  const ids = await A.evaluate((pidB) => {
+    const { ctx } = window.__GAME__, TM = ctx.stratagems.towers;
+    const mine = TM.list.find((t) => t.owner === pidB && t.alive);
+    const cp = ctx.chokepoints.list[0].cp, lane = ctx.world.lane, d = lane.project(cp.position).dist;
+    ctx.stratagems.debugCall('sentry_laser', lane.pointAt(d - 10, -3));
+    const host = TM.list[TM.list.length - 1];
+    // personal wallets: the client pays for its own upgrades, so top up ITS wallet (host-side, by pid)
+    window.__GAME__.credits(20000, pidB);
+    return { mine: mine?.nid, host: host.nid, pidB };
+  }, PID_B);
+  assert(ids.mine != null, 'client-owned sentry not found on host');
+  await until(B, (n) => window.__GAME__.net.deployables.towers().some((d) => d.nid === n), ids.mine, 6000, 'tower puppet on client');
+  // kill income pays both wallets equally, so the spend is the client's delta minus the host's delta
+  const w0 = await hostWallets();
+  let quoted = 0;
+  for (let k = 1; k < 5; k++) {
+    quoted += await A.evaluate((n) => window.__GAME__.ctx.stratagems.towers.byNid.get(n).upgradeCost(), ids.mine);
+    await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerUpgrade(n), ids.mine);
+    await until(A, ([n, t]) => window.__GAME__.ctx.stratagems.towers.byNid.get(n)?.tier === t, [ids.mine, k + 1], 6000, `host tier ${k + 1}`);
+  }
+  const w1 = await hostWallets();
+  const up = { host: w1.host.credits - w0.host.credits, client: w1.client.credits - w0.client.credits };
+  console.log('     upgrades quoted', quoted, 'host +', up.host, 'client +', up.client);
+  assert(up.host >= 0, `host wallet was charged for the client's tower upgrades: ${up.host}`);
+  assert(up.host - up.client === quoted, `client wallet should pay its upgrades (${quoted}): host ${up.host} client ${up.client}`);
+  await walletsAgree();
+  await until(B, (n) => { const d = window.__GAME__.net.deployables.towers().find((x) => x.nid === n); return d && d.tier === 5 && d.rig.tier === 5; }, ids.mine, 6000, 'Mk V replicated to the client puppet + model');
+  // one more request at Mk V is refused and charges nothing
+  const w2 = await hostWallets();
+  await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerUpgrade(n), ids.mine);
+  await B.waitForTimeout(600);
+  const w3 = await hostWallets();
+  assert(w3.host.credits - w2.host.credits === w3.client.credits - w2.client.credits, `an upgrade past Mk V was charged: ${JSON.stringify([w2, w3])}`);
+  // the card renders on the client
+  const card = await B.evaluate((n) => { const { ctx } = window.__GAME__; ctx.game.openModal(ctx.ui.towers, n); const t = document.querySelector('.twu-card')?.textContent || ''; return t; }, ids.mine);
+  await B.waitForTimeout(400);
+  await B.screenshot({ path: `${out}/client_tower_card.png` });
+  await B.evaluate(() => window.__GAME__.ctx.game.closeModal());
+  assert(/Mk V/.test(card), 'upgrade card did not render Mk V on the client');
+  // scrap: refused for the host's tower, refunded for the client's own
+  await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerSell(n), ids.host);
+  await B.waitForTimeout(800);
+  assert(await A.evaluate((n) => window.__GAME__.ctx.stratagems.towers.byNid.has(n), ids.host), 'client scrapped the host\'s tower');
+  const val = await A.evaluate((n) => window.__GAME__.ctx.stratagems.towers.byNid.get(n).sellValue(), ids.mine);
+  await A.evaluate(() => { window.__SOLD__ = []; window.__GAME__.ctx.events.on('tower:sold', (e) => window.__SOLD__.push(e)); });
+  const w4 = await hostWallets();
+  await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerSell(n), ids.mine);
+  await until(A, (n) => !window.__GAME__.ctx.stratagems.towers.byNid.has(n), ids.mine, 6000, 'client tower scrapped on host');
+  const w5 = await hostWallets();
+  const sold = await A.evaluate(() => window.__SOLD__);
+  const ref = { host: w5.host.credits - w4.host.credits, client: w5.client.credits - w4.client.credits };
+  // the refund goes to the seller's (client's) wallet only; kill income lands in both equally
+  assert(sold.length === 1 && sold[0].value === val && sold[0].pid === ids.pidB, `scrap event ${JSON.stringify(sold)}, expected ${val} for pid ${ids.pidB}`);
+  assert(ref.client - ref.host === val, `scrap refund should go to the seller's wallet (+${val}): host +${ref.host} client +${ref.client}`);
+  await walletsAgree();
+  await until(B, (n) => !window.__GAME__.net.deployables.map.has(n), ids.mine, 6000, 'scrapped tower gone on client');
+  // gunship + rover: host simulates, client sees the units
+  await A.evaluate(() => {
+    const { ctx } = window.__GAME__, cp = ctx.chokepoints.list[0].cp, lane = ctx.world.lane, d = lane.project(cp.position).dist;
+    ctx.stratagems.debugCall('tower_uplink', lane.pointAt(d - 8, 3));
+    ctx.stratagems.debugCall('tower_depot', lane.pointAt(d - 14, -3));
+    window.__GAME__.spawn('scrapper', 6, { pathDist: Math.max(5, d - 70) });
+  });
+  await until(B, () => { const k = [...window.__GAME__.net.deployables.map.values()].map((x) => x.kind); return k.includes('unit_craft') && k.includes('unit_rover'); }, null, 120000, 'gunship + rover on the client');
+  await B.waitForTimeout(2500);
+  await B.screenshot({ path: `${out}/client_units.png` });
+});
+
 await step('intermission sync + client supply purchase + unanimous ready', async () => {
   await A.evaluate(() => { const w = window.__GAME__.ctx.waves; w.setRound(5); w.forceReady(); });
   await until(A, () => { const w = window.__GAME__.ctx.waves; return w.state === 'combat' && w.round === 5; }, null, 30000, 'host round 5');

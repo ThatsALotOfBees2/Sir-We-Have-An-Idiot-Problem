@@ -17,10 +17,12 @@
 //   'sack' stratagem answer       {id, ok, reason}
 //   'rq'  request answer          {ok, text}
 //   'over' run finished           {won, reason, s}
-// In (client -> host): 'p' state, 'dmg' {l}, 'fx' {l}, 'strat', 'buyMod', 'reroll', 'supply', 'ready', 'loaded'
+// In (client -> host): 'p' state, 'dmg' {l}, 'fx' {l}, 'strat', 'buyMod', 'reroll', 'supply', 'ready', 'loaded',
+//   'tup' {nid, tier} tower upgrade, 'tsell' {nid} tower scrap (answered with 'rq'; a scrap answer carries ref = refund)
 // Wallets: every player has their own Credits / XP (host: ctx.economy, clients:
-// r.wallet here). Kill income is paid in full to every wallet; each request is
-// validated against and paid from the requesting player's wallet.
+// r.wallet here). Kill income is paid in full to every wallet; each request
+// (call-ins, tower upgrades, modifiers, supply) is validated against and paid from
+// the requesting player's wallet; tower scrap refunds go back to the seller's wallet.
 import * as THREE from 'three';
 import { NetGame } from './NetGame.js';
 import { msg, num, q2, RATE, DMG_TYPES, HIT_PARTS, at } from './protocol.js';
@@ -163,6 +165,17 @@ export class NetHost extends NetGame {
         break;
       }
       case 'ready': this.voteReady(pid); break;
+      case 'tup': case 'tsell': {
+        // tower upgrade / scrap: the host validates (exists, owner for scrap, tier, the requester's own
+        // Credits), pays from / refunds to that player's wallet (towers/economy.js) and applies;
+        // the new tier reaches everyone through the deployable rows
+        const T = ctx.stratagems.towers;
+        const res = (m.t === 'tup' ? T?.upgrade(num(m.nid), pid, m.tier != null ? num(m.tier) : null) : T?.sell(num(m.nid), pid)) || { ok: false, text: 'Unavailable' };
+        this._sendWallet(pid); // wallet before the answer (same ordered channel)
+        this.session.sendTo(pid, msg('rq', { ok: res.ok, text: res.text || '', ...(res.ok && m.t === 'tsell' ? { ref: num(res.value) } : {}) }));
+        if (res.ok && m.t === 'tup') this.notify(`${this.playerName(pid)}: ${res.text}`, 'info', 2);
+        break;
+      }
     }
   }
 

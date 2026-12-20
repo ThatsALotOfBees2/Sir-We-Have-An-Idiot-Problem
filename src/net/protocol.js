@@ -3,9 +3,12 @@
 // Unknown types and other versions are ignored (hello/version mismatch is
 // answered with a reject). See ARCHITECTURE.md "Co-op multiplayer".
 import { ENEMY_IDS } from '../data/enemies.js';
+import { TOWERS } from '../data/towers.js';
 
-// v2: personal wallets — 'w' lost cr/xp, roster rows gained [credits, xp], new 'wal' {cr, xp}.
-export const PROTO_VERSION = 2;
+// v2 was used by two separate builds, so the merged protocol is v3:
+//  * personal wallets — 'w' lost cr/xp, roster rows gained [credits, xp], new 'wal' {cr, xp};
+//  * upgradable towers — deployable rows carry tier/owner, 'tup'/'tsell' requests (answered with 'rq').
+export const PROTO_VERSION = 3;
 export const PEER_PREFIX = 'swhaip-';
 export const MAX_PLAYERS = 4;
 export const LOCAL_TEST_CODE = 'LOCAL';
@@ -18,7 +21,17 @@ export const ANIM_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead
 export const DMG_TYPES = ['ballistic', 'energy', 'explosive', 'fire'];
 export const HIT_PARTS = ['body', 'head', 'core', 'rear', 'shield', 'limb'];
 export const WAVE_STATES = ['pregame', 'combat', 'between', 'intermission', 'victory'];
-export const DEPLOY_KINDS = ['turret_mg', 'turret_mortar', 'turret_tesla', 'barricade', 'shield_dome', 'mine', 'drop_pod', 'repair_drone'];
+// deployable kinds: the original call-ins, then one 'tw_<id>' per new tower (data/towers.js), then tower units
+export const DEPLOY_KINDS = ['turret_mg', 'turret_mortar', 'turret_tesla', 'barricade', 'shield_dome', 'mine', 'drop_pod', 'repair_drone',
+  ...Object.keys(TOWERS).filter((id) => !TOWERS[id].model.startsWith('turret_')).map((id) => 'tw_' + id),
+  'unit_craft', 'unit_rover', 'unit_drone'];
+/** Tower id of a deployable kind (null for non-tower kinds). */
+export function towerIdOfKind(kind) {
+  if (!kind) return null;
+  if (kind.startsWith('tw_')) return kind.slice(3);
+  for (const id in TOWERS) if (TOWERS[id].model === kind) return id;
+  return null;
+}
 /** Player movement states (contract C), sent as index `ms` in player state messages (optional field: older peers omit it → 0). */
 export const MOVE_STATES = ['idle', 'walk', 'sprint', 'tacsprint', 'slide', 'crouch', 'air', 'dead'];
 export const PROJ_VISUALS = ['bolt', 'shell', 'grenade', 'rocket', 'plasma', 'mortar', 'frag'];

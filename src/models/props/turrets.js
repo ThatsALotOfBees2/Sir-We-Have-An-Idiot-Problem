@@ -6,6 +6,7 @@ import {
   TAU, clamp, lerp, smooth, easeOut, easeOutBack, Parts, mat, glow, rbox, box, cyl, sphere, torus, lathe, plate, tube, prism,
   mesh, sharedGeo, group, fromTemplate, nodes, Particles, haloSprite,
 } from './kit.js';
+import { attachTierKit } from './towers/towerKit.js';
 
 const LEG_LEN = { mg: 0.86, mortar: 0.66, tesla: 0.9 };
 const SPLAY = 0.98;
@@ -198,11 +199,12 @@ function turret(kind) {
     arcs.geometry.attributes.position.needsUpdate = true;
   }
 
-  return {
+  const rig = {
     root, yawNode, pitchNode, muzzles,
     update(dt, s = {}) {
       t += dt;
       const time = s.time ?? t;
+      tiers.update(dt, time);
       hp = clamp(s.hp01 ?? 1, 0, 1);
       const d = clamp(s.deployT ?? 1, 0, 1);
       // --- deploy: drop + legs splay, then head unfolds
@@ -271,11 +273,70 @@ function turret(kind) {
     destroy() {
       if (dead) return;
       dead = true; deadT = 0;
+      tiers.kill();
       sparks.burst(0, body.position.y + 0.4, 0, 14, 4);
     },
-    dispose() { sparks.dispose(); smoke.dispose(); arcs?.geometry.dispose(); },
+    setTier(n, animate = true) { tiers.setTier(n, animate); },
+    get tier() { return tiers.tier; },
+    dispose() { sparks.dispose(); smoke.dispose(); arcs?.geometry.dispose(); tiers.dispose(); },
   };
+  // Mk I..V upgrades: generic tier kit around the tripod + per-sentry extras
+  const tiers = attachTierKit(rig, 'turret_' + kind, { radius: 0.62, style: 'tripod', topY: len * Math.cos(SPLAY) + 0.06, extra: TIER_EXTRAS[kind] });
+  return rig;
 }
+
+// tier-gated parts parented to the sentry's own nodes (at('kick') = recoiling barrel group, etc.)
+const TIER_EXTRAS = {
+  mg(T, at) {
+    // Mk II: armour cheeks on the receiver; Mk III: second barrel pair (quad); Mk V: plasma coils + muzzle rings
+    T.parts(at('pitch'), (P) => {
+      for (const sx of [-1, 1]) P.add('plate', plate(0.12, 0.3, 0.04, 0.04), { p: [sx * 0.19, 0.02, -0.02], r: [0, sx * 0.12, 0] });
+      P.add('plate', rbox(0.3, 0.04, 0.42, 0.015), { p: [0, 0.175, -0.06] });
+    }, { minTier: 2 });
+    T.parts(at('pitch'), (P) => { P.add('accentPaint', box(0.26, 0.015, 0.05), { p: [0, 0.2, 0.08] }); }, { minTier: 2 });
+    T.parts(at('kick'), (P) => {
+      for (const sx of [-1, 1]) {
+        P.add('gunmetal', cyl(0.024, 0.024, 0.74, 10), { p: [sx * 0.065, 0.11, 0.6], r: [Math.PI / 2, 0, 0] });
+        P.add('dark', cyl(0.044, 0.044, 0.3, 12, true), { p: [sx * 0.065, 0.11, 0.44], r: [Math.PI / 2, 0, 0] });
+        P.add('steel', cyl(0.038, 0.034, 0.1, 8), { p: [sx * 0.065, 0.11, 1.0], r: [Math.PI / 2, 0, 0] });
+      }
+      P.add('gunmetal', rbox(0.2, 0.08, 0.12, 0.02), { p: [0, 0.07, 0.3] });
+    }, { minTier: 3 });
+    T.parts(at('kick'), (P) => {
+      for (const sx of [-1, 1]) for (const y of [0, 0.11]) P.add('accent', torus(0.05, 0.01, 4, 14), { p: [sx * 0.065, y, 0.98], r: [0, 0, 0] });
+    }, { minTier: 4 });
+    T.parts(at('kick'), (P) => {
+      P.add('plate', rbox(0.3, 0.24, 0.36, 0.04), { p: [0, 0.055, 0.5] });
+      for (const sx of [-1, 1]) P.add('core', box(0.012, 0.16, 0.3), { p: [sx * 0.152, 0.055, 0.5] });
+      P.add('core', box(0.2, 0.012, 0.3), { p: [0, 0.177, 0.5] });
+    }, { minTier: 5 });
+  },
+  mortar(T, at) {
+    T.parts(at('yaw'), (P) => { for (const sx of [-1, 1]) P.add('plate', plate(0.06, 0.2, 0.22, 0.04), { p: [sx * 0.19, 0.16, 0], r: [0, 0, 0] }); }, { minTier: 2 });
+    T.parts(at('kick'), (P) => {
+      P.add('gunmetal', lathe([[0.0, -0.28], [0.09, -0.26], [0.085, 0.6], [0.1, 0.64], [0.1, 0.7], [0.075, 0.7], [0.075, -0.12]], 16), { p: [0.21, 0, 0], r: [Math.PI / 2, 0, 0] });
+      P.add('olive', cyl(0.095, 0.095, 0.04, 14), { p: [0.21, 0, 0.2], r: [Math.PI / 2, 0, 0] });
+      P.add('gunmetal', rbox(0.14, 0.06, 0.14, 0.02), { p: [0.1, 0, 0.0] });
+    }, { minTier: 3 });
+    T.parts(at('kick'), (P) => { P.add('accent', torus(0.1, 0.012, 4, 16), { p: [0.21, 0, 0.66] }); P.add('accent', torus(0.118, 0.012, 4, 16), { p: [0, 0, 0.8] }); }, { minTier: 4 });
+    T.parts(at('kick'), (P) => {
+      P.add('gunmetal', lathe([[0.0, -0.28], [0.09, -0.26], [0.085, 0.6], [0.1, 0.64], [0.1, 0.7], [0.075, 0.7], [0.075, -0.12]], 16), { p: [-0.21, 0, 0], r: [Math.PI / 2, 0, 0] });
+      for (const x of [-0.21, 0, 0.21]) P.add('core', torus(x ? 0.095 : 0.115, 0.014, 4, 16), { p: [x, 0, 0.35] });
+      P.add('plate', rbox(0.62, 0.05, 0.3, 0.02), { p: [0, -0.12, 0.05] });
+    }, { minTier: 5 });
+  },
+  tesla(T, at) {
+    T.parts(at('yaw'), (P) => { for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + Math.PI / 3; P.add('plate', plate(0.12, 0.16, 0.03, 0.04), { p: [Math.sin(a) * 0.36, 0.05, Math.cos(a) * 0.36], r: [0, a, 0] }); } }, { minTier: 2 });
+    T.parts(at('yaw'), (P) => { P.add('copper', torus(0.22, 0.05, 10, 28), { p: [0, 0.6, 0], r: [Math.PI / 2, 0, 0] }); P.add('steel', cyl(0.05, 0.05, 0.3, 10), { p: [0, 0.48, 0] }); }, { minTier: 3 });
+    T.parts(at('yaw'), (P) => { P.add('accent', torus(0.22, 0.016, 4, 28), { p: [0, 0.6, 0], r: [Math.PI / 2, 0, 0] }); }, { minTier: 4 });
+    T.parts(at('yaw'), (P) => {
+      P.add('core', sphere(0.09, 14, 10), { p: [0, 0.86, 0] });
+      for (let k = 0; k < 6; k++) { const a = k * TAU / 6; P.add('steel', cyl(0.006, 0.02, 0.32, 6), { p: [Math.sin(a) * 0.2, 0.74, Math.cos(a) * 0.2], r: [Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5] }); }
+      P.add('core', torus(0.3, 0.012, 4, 32), { p: [0, 0.75, 0], r: [Math.PI / 2, 0, 0] });
+    }, { minTier: 5 });
+  },
+};
+
 
 let LINE_MAT = null;
 function glowLineMat() {

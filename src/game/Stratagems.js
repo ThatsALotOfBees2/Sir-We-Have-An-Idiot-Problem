@@ -5,10 +5,11 @@ import { STRATAGEMS } from '../data/stratagems.js';
 import { PROP_FACTORIES } from '../models/props.js';
 import { rand } from '../core/utils.js';
 import { walletFor } from '../net/wallets.js';
+import { DEPLOY_KINDS } from '../net/protocol.js';
+import { TowerManager } from './towers/Towers.js';
 
 const DIR_KEYS = [['stratUp', 'U'], ['stratDown', 'D'], ['stratLeft', 'L'], ['stratRight', 'R']];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3();
-const DEPLOY_KINDS = ['turret_mg', 'turret_mortar', 'turret_tesla', 'barricade', 'shield_dome', 'mine', 'drop_pod', 'repair_drone']; // = net/protocol.js
 const q2 = (v) => Math.round(v * 100) / 100;
 const BOMB_GAP = 0.11, FLY_SPEED = 42, FLY_HEIGHT = 28;
 let NEXT_NID = 1;
@@ -29,6 +30,28 @@ export class Stratagems {
     ctx.scene.add(this.group);
     this.time = 0;
     this.remoteCooldowns = {}; // co-op host: {pid: {id: secondsLeft}}
+    this.towers = new TowerManager(ctx, this); // upgradable towers (game/towers/)
+  }
+  nextNid() { return NEXT_NID++; }
+  /** This peer's player id for ownership (0 solo). */
+  selfPid() { return this.ctx.net?.selfPid ?? 0; }
+  /** UI entry: upgrade a tower (clients ask the host). */
+  requestTowerUpgrade(nid, tier = null) {
+    const ctx = this.ctx;
+    if (ctx.net?.isClient) { ctx.net.request('tup', { nid, tier }); return true; }
+    const r = this.towers.upgrade(nid, this.selfPid(), tier);
+    ctx.events.emit('notify', { text: r.text, kind: r.ok ? 'good' : 'error', duration: 2 });
+    if (!r.ok) ctx.audio?.play('ui_error');
+    return r.ok;
+  }
+  /** UI entry: sell (scrap) one of your towers. */
+  requestTowerSell(nid) {
+    const ctx = this.ctx;
+    if (ctx.net?.isClient) { ctx.net.request('tsell', { nid }); return true; }
+    const r = this.towers.sell(nid, this.selfPid());
+    ctx.events.emit('notify', { text: r.text, kind: r.ok ? 'good' : 'error', duration: 2 });
+    if (!r.ok) ctx.audio?.play('ui_error');
+    return r.ok;
   }
   cost(id) { return Math.round(STRATAGEMS[id].creditCost * this.ctx.mods.stats.stratagemCostMult); }
   cooldownOf(id) { return STRATAGEMS[id].cooldown * Math.max(0.3, this.ctx.mods.stats.stratagemCooldownMult); }
@@ -90,6 +113,7 @@ export class Stratagems {
       const d = this.deployables[i];
       if (d.update(dt) === false) { d.remove(); this.deployables.splice(i, 1); }
     }
+    this.towers.update(dt);
   }
 
   _throw(id) {
@@ -97,7 +121,9 @@ export class Stratagems {
     if (ctx.net?.isClient) {
       // co-op client: the host charges this player's own wallet when the beacon lands
       if (ctx.economy.credits < this.cost(id)) { ctx.events.emit('notify', { text: 'Not enough Credits', kind: 'error' }); this.ready = null; return; }
-    } else if (!ctx.economy.spendCredits(this.cost(id), 'stratagem')) { this.ready = null; return; }
+    }
+    const paid = ctx.net?.isClient ? 0 : this.cost(id);
+    if (!ctx.net?.isClient && !ctx.economy.spendCredits(paid, 'stratagem')) { this.ready = null; return; }
     this.ready = null;
     this.cooldowns[id] = this.cooldownOf(id);
     ctx.camera.getWorldPosition(_v); ctx.camera.getWorldDirection(_d);
@@ -106,7 +132,7 @@ export class Stratagems {
     this.group.add(rig.root);
     const vel = _d.clone().multiplyScalar(16).add(new THREE.Vector3(0, 3.5, 0));
     const throwDir = _d.clone().setY(0).normalize();
-    this.beacons.push({ id, def, rig, vel, landed: false, t: 0, throwDir });
+    this.beacons.push({ id, def, rig, vel, landed: false, t: 0, throwDir, paid });
     ctx.audio?.play('beacon_throw');
   }
 
@@ -132,7 +158,7 @@ export class Stratagems {
           ctx.events.emit('stratagem:called', { id: b.id, position: p.clone() });
           if (ctx.net?.isClient) ctx.net.requestStratagem?.(b.id, p.clone(), b.throwDir);
           else ctx.net?.onBeacon?.(p, b.def.color ?? 0xffcc40, b.def.callInDelay);
-          this.pending.push({ id: b.id, def: b.def, position: p.clone(), t: b.def.callInDelay, beacon: b, throwDir: b.throwDir, visualOnly: !!ctx.net?.isClient });
+          this.pending.push({ id: b.id, def: b.def, position: p.clone(), t: b.def.callInDelay, beacon: b, throwDir: b.throwDir, visualOnly: !!ctx.net?.isClient, paid: b.paid });
           if (b.def.kind === 'orbital' || b.def.kind === 'railcannon') ctx.audio?.play('orbital_incoming', { position: p });
           else if (b.def.kind === 'airstrike' || b.def.kind === 'napalm') ctx.audio?.play('jet_flyby');
           else ctx.audio?.play('pod_incoming', { position: p });
@@ -153,7 +179,7 @@ export class Stratagems {
         this.pending.splice(i, 1);
         if (p.beacon) p.beacon.done = true;
         if (p.remoteBeacon) { this.group.remove(p.remoteBeacon.root); }
-        if (!p.visualOnly) this._resolve(p.id, p.position, p.throwDir, p.pid || 0);
+        if (!p.visualOnly) this._resolve(p.id, p.position, p.throwDir, p.pid || 0, p.paid);
       }
     }
   }
@@ -184,7 +210,7 @@ export class Stratagems {
     }
     ctx.net?.onBeacon?.(pos, def.color ?? 0xffcc40, def.callInDelay, pid);
     ctx.events.emit('stratagem:called', { id, position: pos.clone(), pid });
-    this.pending.push({ id, def, position: pos.clone(), t: def.callInDelay, beacon: null, throwDir: throwDir.clone(), pid });
+    this.pending.push({ id, def, position: pos.clone(), t: def.callInDelay, beacon: null, throwDir: throwDir.clone(), pid, paid: cost });
     if (def.kind === 'orbital' || def.kind === 'railcannon') ctx.audio?.play('orbital_incoming', { position: pos });
     else if (def.kind === 'airstrike' || def.kind === 'napalm') ctx.audio?.play('jet_flyby');
     else ctx.audio?.play('pod_incoming', { position: pos });
@@ -202,6 +228,7 @@ export class Stratagems {
   netSnapshot() {
     const out = [];
     for (const d of this.deployables) if (d.net) { try { out.push(d.net()); } catch { /* skip */ } }
+    this.towers.netRows(out);
     return out;
   }
   _netRow(nid, kind, root, extra = {}) {
@@ -216,7 +243,7 @@ export class Stratagems {
     this._resolve(id, pos, this.ctx.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize());
   }
 
-  _resolve(id, pos, throwDir, pid = 0) {
+  _resolve(id, pos, throwDir, pid = 0, paid = null) {
     const ctx = this.ctx, def = STRATAGEMS[id], P = def.params, stats = ctx.mods.stats;
     ctx.events.emit('stratagem:impact', { id, position: pos.clone() });
     switch (def.kind) {
@@ -346,7 +373,7 @@ export class Stratagems {
         ctx.audio?.play('mine_arm', { position: pos });
         break;
       }
-      case 'turret': this._deployTurret(def, pos); break;
+      case 'turret': this.towers.deploy(def, pos, pid || this.selfPid(), paid); break;
       case 'barricade': this._deployBarricade(def, pos); break;
       case 'shield': this._deployShield(def, pos); break;
       default: console.warn('[stratagems] unhandled kind', def.kind);
@@ -389,107 +416,6 @@ export class Stratagems {
     let best = -1, bd = Infinity;
     for (const g of this.ctx.chokepoints.list) { if (g.destroyed) continue; const d = g.cp.position.distanceTo(pos); if (d < bd) { bd = d; best = g.index; } }
     return best;
-  }
-
-  _deployTurret(def, pos) {
-    const ctx = this.ctx, P = def.params, stats = ctx.mods.stats;
-    const rig = PROP_FACTORIES['turret_' + def.turret]({});
-    rig.root.position.copy(pos).setY(ctx.world.groundHeight(pos.x, pos.z));
-    this.group.add(rig.root);
-    ctx.audio?.play('turret_deploy', { position: pos });
-    const lifetime = P.lifetime * stats.turretLifetimeMult;
-    const st = { hp: P.hp, t: 0, cd: 1, aimYaw: 0, aimPitch: 0, target: null, fireSeq: 0 };
-    const nid = NEXT_NID++, kind = 'turret_' + def.turret;
-    const tgt = ctx.targets.add({ kind: 'turret', position: rig.root.position, radius: 0.8, height: 1.4, priority: 1, get alive() { return st.hp > 0 && st.t < lifetime; }, takeDamage: (a) => { st.hp -= a; } });
-    const muzzle = new THREE.Vector3();
-    const d = {
-      update: (dt) => {
-        st.t += dt; st.cd -= dt;
-        if (st.dead != null) {
-          // wreck smoulders for a few seconds, then is cleared away
-          st.dead += dt;
-          rig.update(dt, { aimYaw: st.aimYaw, aimPitch: st.aimPitch, firing: false, deployT: 1, hp01: 0, time: st.t });
-          return st.dead < 6;
-        }
-        if (st.hp <= 0 || st.t >= lifetime) {
-          ctx.effects.explosion(rig.root.position.clone().setY(1), 2, { shake: false });
-          ctx.targets.remove(tgt);
-          st.hp = 0; st.target = null;
-          if (!rig.destroy) return false;
-          rig.destroy(); st.dead = 0;
-          ctx.events.emit('notify', { text: `${def.name} destroyed`, kind: 'warn', duration: 2 });
-          return true;
-        }
-        // acquire target
-        let best = null, bd = Infinity;
-        if (def.turret === 'mortar') {
-          // mortar: re-pick a few times a second, aiming at the densest knot of robots; heavy armour only as a last resort
-          st.pick = (st.pick || 0) - dt;
-          if (st.pick <= 0 || !st.target?.alive) {
-            st.pick = 0.4;
-            const R2 = P.splashRadius * P.splashRadius;
-            for (const e of ctx.enemies.list) {
-              const dist = e.position.distanceTo(rig.root.position);
-              if (dist > P.range || (P.minRange && dist < P.minRange) || e.cloak > 0.7) continue;
-              let n = 0;
-              for (const o of ctx.enemies.list) if (o.position.distanceToSquared(e.position) < R2) n += (o.def.armor || 0) >= 0.5 ? 0.25 : 1;
-              const score = n * 100 - dist; // most robots in the blast, then nearest
-              if (-score < bd) { bd = -score; best = e; }
-            }
-            st.target = best;
-          }
-          best = st.target?.alive ? st.target : null;
-        } else {
-          for (const e of ctx.enemies.list) {
-            const dist = e.position.distanceTo(rig.root.position);
-            if (dist > P.range || (P.minRange && dist < P.minRange) || e.cloak > 0.7) continue;
-            if (dist < bd) { bd = dist; best = e; }
-          }
-          st.target = best;
-        }
-        if (best) {
-          const local = _v.copy(best.position).setY(best.position.y + best.height * 0.5).sub(rig.root.position);
-          st.aimYaw = Math.atan2(local.x, local.z);
-          st.aimPitch = def.turret === 'mortar' ? 0.8 : Math.atan2(local.y - 1, Math.hypot(local.x, local.z));
-          if (st.cd <= 0) {
-            st.cd = 1 / P.fireRate;
-            rig.fire?.(); st.fireSeq++;
-            rig.root.updateMatrixWorld(true);
-            (rig.muzzles?.[0] || rig.root).getWorldPosition(muzzle);
-            const dmg = P.damage * stats.turretDamageMult;
-            if (def.turret === 'mg') {
-              const to = _w.copy(best.position).setY(best.position.y + best.height * 0.5);
-              ctx.effects.tracer(muzzle, to, { color: 0xffe080 });
-              ctx.effects.muzzleFlash(muzzle, _d, { scale: 0.7 });
-              ctx.enemies.damage(best, dmg, { type: 'ballistic', source: 'turret', point: to.clone() });
-              ctx.audio?.play('turret_fire_mg', { position: muzzle, volume: 0.5 });
-            } else if (def.turret === 'mortar') {
-              const to = best.position.clone(); const flight = 2;
-              const vel = new THREE.Vector3((to.x - muzzle.x) / flight, (to.y - muzzle.y + 0.5 * 16 * flight * flight) / flight, (to.z - muzzle.z) / flight);
-              ctx.projectiles.spawn({ team: 'player', position: muzzle.clone(), velocity: vel, gravity: 16, damage: 0, splashRadius: P.splashRadius, splashDamage: dmg, armorScale: P.armorScale, type: 'explosive', visual: 'mortar', color: 0x80ff80, source: 'player_safe', life: 4 });
-              ctx.audio?.play('turret_fire_mortar', { position: muzzle });
-            } else {
-              const hit = new Set();
-              let from = muzzle.clone(), cur = best;
-              for (let k = 0; k < P.chains && cur; k++) {
-                hit.add(cur);
-                const to = cur.position.clone().setY(cur.position.y + cur.height * 0.6);
-                ctx.effects.beam(from, to, { color: 0x9fd8ff, jagged: true, duration: 0.15 });
-                ctx.enemies.damage(cur, dmg, { type: 'energy', source: 'turret', point: to });
-                from = to;
-                cur = ctx.enemies.query(cur.position, 7).find((e) => !hit.has(e));
-              }
-              ctx.audio?.play('turret_fire_tesla', { position: muzzle });
-            }
-          }
-        }
-        rig.update(dt, { aimYaw: st.aimYaw, aimPitch: st.aimPitch, firing: !!best, deployT: Math.min(1, st.t * 2), hp01: st.hp / P.hp, time: st.t });
-        return true;
-      },
-      remove: () => { ctx.targets.remove(tgt); this.group.remove(rig.root); rig.dispose?.(); },
-      net: () => this._netRow(nid, kind, rig.root, { aimYaw: st.aimYaw, aimPitch: st.aimPitch, hp01: Math.max(0, st.hp / P.hp), t: st.t, firing: !!st.target, fireSeq: st.fireSeq }),
-    };
-    this.deployables.push(d);
   }
 
   _deployBarricade(def, pos) {
@@ -543,6 +469,7 @@ export class Stratagems {
   }
 
   dispose() {
+    this.towers.dispose();
     for (const d of this.deployables) { try { d.remove(); } catch (e) { console.warn('[stratagems] remove', e); } }
     this.deployables = [];
     for (const b of this.beacons) { b.loop?.stop(0.1); b.rig.dispose?.(); }

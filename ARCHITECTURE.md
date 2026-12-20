@@ -477,8 +477,9 @@ Modifiers). **Credits and XP are personal**: every player has their own wallet
 (host: `ctx.economy`; each client: a `RemoteWallet` on the host, `NetHost.walletOf(pid)`,
 mirrored into the client's `ctx.economy` via `wal` + roster rows). Every robot kill (and
 any other income, via `wallets.payAll`) pays the **full** reward into **every** wallet;
-call-ins, supplies and shop purchases are validated against and paid from the
-**requesting player's** wallet (`walletFor(ctx, pid)`). **Modifiers stay team-wide**
+call-ins (tower placement included), tower upgrades, supplies and shop purchases are
+validated against and paid from the **requesting player's** wallet (`walletFor(ctx, pid)`);
+a tower scrap refund goes to the seller's wallet and Salvage Extractor income to its owner's. **Modifiers stay team-wide**
 (one set on the host, mirrored by `mod`): the buyer pays with their own XP and the
 modifier boosts the whole squad. A player who leaves loses their wallet. Every
 peer runs its own `Player` + `WeaponSystem` locally. Silver: every player calls
@@ -505,7 +506,7 @@ Contract additions (all optional / backwards compatible):
   on the host `canBuy(id, pid)`, `buy(id, pid)`, `reroll(pid)` charge buyer pid's XP; `buy` emits `mod:bought {id, pid}`.
 * `Game`: `o.net` session, `finish(won, reason, remoteSummary?)`; pause menu does **not** pause in co-op.
 
-**Messages** — `{v: PROTO_VERSION, t, ...}` JSON objects (PROTO_VERSION 2 since personal wallets); unknown `t`/`v` are ignored,
+**Messages** — `{v: PROTO_VERSION, t, ...}` JSON objects (PROTO_VERSION 3: personal wallets + upgradable towers); unknown `t`/`v` are ignored,
 messages arriving before the world exists are queued (only the newest snapshot of each kind kept).
 
 | dir | t | content / rate |
@@ -521,7 +522,7 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | C→H | `p` | own player state @20 Hz `{s}` (host keeps a `ctx.targets` proxy per client) |
 | H→C | `w` | round/world @5 Hz `{st,r,tr,tm,ts,ac,boss,g:[[hp,max,dead]],ai,of,pu,rdy,ro}`; `ro` rows `[pid,name,hp,maxHp,alive,out,ping,lives,credits,xp]` |
 | H→C | `wal` | that client's own wallet `{cr, xp}` (sent the frame it changes, and right after each request) |
-| H→C | `d` | deployables @10 Hz `{l:[[nid,kind,x,y,z,yaw,aimYaw,aimPitch,hp01,t,firing,fireSeq,param]]}` |
+| H→C | `d` | deployables @10 Hz `{l:[[nid,kind,x,y,z,yaw,aimYaw,aimPitch,hp01,t,firing,fireSeq,param(,tier,owner,spent,charge,active,dead)]]}` — towers and their units add the 6 tower fields |
 | both | `fx` | cosmetic batch @20 Hz (see NetFx.js header: explosion, beam/laser, tracer, muzzle, fire, smoke, positional sound, projectile, beacon); host relays client fx to the other clients |
 | H→C | `ev` | forwarded event `{n, p}`: announce, notify (team), round/intermission/pregame events |
 | H→C | `mod` | team modifier bought `{id}` — every peer runs `mods.apply(id)` (per-player side effects) |
@@ -530,6 +531,7 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | C→H | `dmg` | damage requests (every frame with hits) `{l:[[enemyId, amount, type, part, flags(1 head,2 crit,4 splash), armorPierce, px,py,pz]]}` |
 | C→H | `strat` | beacon landed `{id,x,y,z,dx,dz}` → `sack {ok, reason}` (host checks that player's cooldown + that player's own credits) |
 | C→H | `buyMod` `reroll` `supply` `ready` | requests → `rq {ok, text}` |
+| C→H | `tup` `tsell` | tower upgrade `{nid, tier}` (tier = the one the player saw) / scrap `{nid}` → `wal` then `rq {ok, text, ref?}`; the host validates against and charges the requester's own wallet (upgrade) or refunds 50% to the seller's wallet (scrap, owner only; `ref` = refund, which the client takes back out of its run-stats income); the tier reaches everyone through `d` |
 | H→C | `over` | `{won, reason, s: summary}` — results on every peer |
 
 **Flow.** Run end is decided by the host only (core lost, all squad members out of
@@ -676,3 +678,32 @@ speed-matched playback, legs turned to the travel direction, aim pitch on the sp
 (inspect + cancel, fire breaks a sprint with a sprint-out delay and the buffered tap fires, ADS while sliding) and
 one load per preset (`auto` must resolve to `low` on SwiftShader, low/medium/high/ultra render without errors).
 `scripts/coop-smoke.mjs` checks slide / tac-sprint replication (`host_sees_client_{slide,tacsprint}.png`).
+
+## Towers (owner: TOWERS) — `src/data/towers.js`, `src/game/towers/`, `src/models/props/towers/`, `src/ui/TowerUpgradeUI.js`
+30 call-in towers (the 3 original sentries + 27 new), every one upgradable in the field Mk I → Mk V.
+* **Data** `data/towers.js`: `TOWERS[id] = {name, role, model, behavior, code, creditCost, cooldown, silverCost, blurb,
+  base, tiers[4] (cumulative overrides), perks[5], show[]}`; `towerParams(def, tier)` (cached), `upgradeCost(def, tier,
+  creditCost)` = creditCost × `UPGRADE_MULT[tier-1]` (0.7 / 1.1 / 1.6 / 2.4, × `stratagemCostMult`), `SELL_REFUND` 0.5.
+  `data/stratagems.js` generates the call-in entries (kind `turret`, category `tower`) so armory / loadout pick them up.
+* **Runtime** `Stratagems.towers` = `TowerManager`: `deploy(sdef, pos, pid, paid)`, `upgrade(nid, pid, expectTier)`,
+  `sell(nid, pid)` (owner only, 50 % of everything paid), `netRows(out)`, `infoList()`. Towers are permanent until
+  destroyed or scrapped. Each `Tower` drives a behaviour from `game/towers/behaviors.js` (gun, lob, chain, beam, cryo,
+  flame, missile, field, emp, gravity, fence, grinder, aegis, repair, amp, radar, decoy, extractor, minelayer, hive, wall,
+  uplink = orbiting gunship, depot = lane rover, orbital). Targeting uses `enemies.queryInto` on timers and skips dead /
+  cloaked (>0.7) robots; robots attack towers through `ctx.targets`. Status effects: `enemies.applyStatus(e, 'slow' |
+  'vuln' | 'shred', amount, dur)`. Gate shields hook `chokepoints.absorb`.
+* **Credits** only through `game/towers/economy.js` (`canAffordTower`, `spendTowerCredits`, `grantTowerCredits`), which
+  resolve the acting player's wallet with `net/wallets.js` `walletFor(ctx, pid)`: solo / host's own = `ctx.economy`, a
+  client (on the host) = its `RemoteWallet`. Upgrades are charged to the requester, scrap refunds and Extractor income go
+  to the requester / owner; a departed owner's income is dropped.
+* **Models** `PROP_FACTORIES.tower_*` built on `towerKit.js` (`towerRig`, `attachTierKit`): `rig.setTier(t, animate)`,
+  `rig.tier`, `rig.muzzles` / `rig.activeMuzzles`, `update(dt, {aimYaw, aimPitch, firing, hp01, deployT, charge, active,
+  radius, spin, speed, tier})`. Shared tier kit: Mk II plating, Mk III coils, Mk IV radar mast, Mk V anti-grav hover +
+  holo rings; tier colours white / green / blue / violet / gold. The original `turret_*` rigs get the kit too.
+  Units: `tower_craft` (gunship), `tower_rover`, `tower_drone`. Viewer: `viewer.html?kind=towers&tier=5[&ids=a,b]`.
+* **UI** `TowerUpgradeUI`: look at a tower within 5 m → prompt; tap E = card (stats now → next, Upgrade [E], Scrap [X]
+  twice), hold E = upgrade. Co-op clients send `tup` / `tsell`.
+* **Tests** `scripts/smoke.mjs`: deploys all 30, upgrades each to Mk V (exact charges), sells (refund), checks every
+  attack tower damages robots alone at Mk I and that the gunship and rover deal damage. `scripts/coop-smoke.mjs`: client
+  upgrades Mk I → V (charged to the client's own wallet, not the host's), tier + model replicate, owner-only scrap
+  (refund to the seller's wallet), gunship and rover replicate.
