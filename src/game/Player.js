@@ -46,6 +46,10 @@ export class Player {
     this.maxHealth = ctx.mods.stats.maxHealth;
     this.health = this.maxHealth;
     this.alive = true;
+    // personal call-in / supply buffs (game/callins/buffs.js): overshield HP absorbs damage first,
+    // timed speed boost and damage resistance (local to this peer; co-op grants arrive via net/supply.js)
+    this.overshield = 0; this.overshieldMax = 0;
+    this.speedBoostT = 0; this.speedBoostMult = 1; this.armorBuffT = 0; this.armorBuffMult = 1;
     this.lives = BALANCE.reinforcements + ctx.mods.stats.extraLives;
     this.respawnTimer = 0;
     this.god = false;
@@ -134,6 +138,8 @@ export class Player {
   takeDamage(amount, fromPos = null, info = {}) {
     if (!this.alive || this.god || amount <= 0) return;
     amount *= this.ctx.mods.stats.damageTakenMult;
+    if (this.armorBuffT > 0) amount *= this.armorBuffMult;
+    if (this.overshield > 0) { const a = Math.min(this.overshield, amount); this.overshield -= a; amount -= a; if (this.overshield <= 0) { this.overshieldMax = 0; this.ctx.audio?.play('dome_break', { volume: 0.5 }); } if (amount <= 0) { this.sinceDamage = 0; this.ctx.audio?.play('shield_hit', { volume: 0.5 }); return; } }
     this.health -= amount;
     this.sinceDamage = 0;
     this.ctx.effects.shake(Math.min(0.6, amount / 60), 0.2);
@@ -149,6 +155,7 @@ export class Player {
   }
   _die() {
     this.health = 0; this.alive = false; this.deathT = 0;
+    this.overshield = 0; this.overshieldMax = 0; this.speedBoostT = 0; this.armorBuffT = 0;
     this._endSlide(false); this._setSprint(false, false);
     this.crouching = false; this.moveState = 'dead';
     this.respawnTimer = BALANCE.respawnTime;
@@ -193,7 +200,7 @@ export class Player {
     _o.set(this.position.x, this.position.y + 0.5, this.position.z);
     const hit = ctx.world.raycast?.(_o, this.slideDir, 1.3);
     if (hit && hit.normal && Math.abs(hit.normal.y) < 0.6) return false;
-    const mult = stats.moveSpeedMult * wMult;
+    const mult = stats.moveSpeedMult * wMult * (this.speedBoostT > 0 ? this.speedBoostMult : 1);
     const boost = MOVE.sprint * MOVE.slideBoost * stats.sprintMult * mult;
     this._slideSpeed = Math.min(MOVE.slideMaxSpeed * mult * stats.sprintMult, Math.max(hs + 1.2, boost));
     this._setSprint(false, false);
@@ -252,6 +259,8 @@ export class Player {
   update(dt) {
     const ctx = this.ctx, input = ctx.input, stats = ctx.mods.stats, cam = ctx.camera;
     this.maxHealth = stats.maxHealth;
+    if (this.speedBoostT > 0) this.speedBoostT -= dt;
+    if (this.armorBuffT > 0) this.armorBuffT -= dt;
     if (!this.alive) {
       this.moveState = 'dead';
       this.deathT += dt;
@@ -339,7 +348,7 @@ export class Player {
 
     // ---- movement
     const wMult = ctx.weapons?.current?.def?.moveMult ?? 1;
-    const mult = stats.moveSpeedMult * wMult;
+    const mult = stats.moveSpeedMult * wMult * (this.speedBoostT > 0 ? this.speedBoostMult : 1);
     let speed = (this.crouching ? MOVE.crouch : this.tacSprinting ? MOVE.tacSprint * stats.sprintMult : this.sprinting ? MOVE.sprint * stats.sprintMult : MOVE.walk) * mult;
     if (adsK > 0.5) speed *= MOVE.adsMult;
 

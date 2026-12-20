@@ -805,6 +805,7 @@ export class EnemyManager {
     const to = ctx.targets.aimPoint(target, _w);
     if (gates && ctx.chokepoints?.shieldBlock(from, to)) return false;
     const dir = _dir.subVectors(to, from); const len = dir.length(); dir.divideScalar(len || 1);
+    if (ctx.stratagems?.zones?.length && ctx.stratagems.smokeBlocks(from, to)) return false; // Smoke Screen call-in
     const hit = ctx.world.raycast(from, dir, len - 0.5);
     return !hit;
   }

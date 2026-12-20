@@ -16,8 +16,10 @@
 //   'weapon'      drops a support weapon pickup
 //   'napalm'      burning area-denial strike
 //   'railcannon'  locks onto the toughest robot nearby and deletes it
+//   ...           expansion kinds (walking, scatter, gas, nuke, crate, medstation, ...): data/callins.js
 
 import { TOWERS, TOWER_IDS, towerParams } from './towers.js';
+import { EXPANSION_CALLINS } from './callins.js';
 
 export const STRATAGEMS = {
   sentry_mg: {
@@ -120,6 +122,9 @@ export const STRATAGEMS = {
     params: { damage: 5000, searchRadius: 30, damageType: 'energy' },
   },
 };
+
+// ---- expansion offense + supply call-ins (data/callins.js, handlers in game/callins/)
+Object.assign(STRATAGEMS, EXPANSION_CALLINS);
 
 // ---- towers: every tower in data/towers.js is a 'turret' call-in (Mk I stats; upgrades in the field)
 for (const id of TOWER_IDS) {

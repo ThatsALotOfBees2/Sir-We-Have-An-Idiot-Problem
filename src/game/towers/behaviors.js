@@ -664,7 +664,7 @@ const amp = {
       if (o === T || !o.alive || o.tdef.behavior === 'amp' || o.position.distanceTo(T.position) > P.radius) continue;
       if (o.ampT > 0) { o.buffDmg = Math.max(o.buffDmg, P.dmgBuff); o.buffRate = Math.max(o.buffRate, P.rateBuff); }
       else { o.buffDmg = P.dmgBuff; o.buffRate = P.rateBuff; }
-      o.ampT = 0.6; n++;
+      o.ampT = Math.max(o.ampT, 0.6); n++;
     }
     T.active = n > 0;
   },

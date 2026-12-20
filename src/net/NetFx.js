@@ -10,6 +10,7 @@
 //   ['p', team(0 enemy|1 player), x,y,z, vx,vy,vz, gravity, visualIdx, color, life, radius, fuse(-1)]
 //   ['B', x,y,z, color, duration]                               landed stratagem beacon
 //   ['G', x,y,z, dirX,dirZ, eta]                                 airstrike gunship pass (Stratagems.spawnFlyover)
+//   ['Z', x,y,z, radius, color, life, typeIdx]                   call-in ground telegraph / area zone (Stratagems.addZone)
 // The host captures everything its authoritative systems do by wrapping the
 // Effects instance + audio (hooks installed by installHostHooks). Clients
 // record only their own player's visuals explicitly (WeaponSystem/Projectiles).
@@ -119,6 +120,7 @@ export class NetFx {
         visual: at(PROJ_VISUALS, n(9), 'bolt'), color: n(10), life: n(11, 3), radius: n(12, 0.1), fuse: n(13, -1) >= 0 ? n(13) : undefined, damage: 0,
       }); break;
       case 'B': this.beacon(new THREE.Vector3(n(1), n(2), n(3)), n(4, 0xffcc40), n(5, 3)); break;
+      case 'Z': ctx.stratagems?.addZone?.(new THREE.Vector3(n(1), n(2), n(3)), Math.min(60, Math.max(0, n(4))), Math.min(300, Math.max(0, n(6))), n(5, 0xff5a3c), ['strike', 'gas', 'smoke', 'fire', 'heal'][n(7) | 0] || 'strike', false); break;
       case 'G': ctx.stratagems?.spawnFlyover?.(new THREE.Vector3(n(1), n(2), n(3)), new THREE.Vector3(n(4), 0, n(5)).normalize(), Math.max(0, n(6))); break;
     }
   }

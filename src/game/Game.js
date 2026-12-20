@@ -34,6 +34,11 @@ import { Minimap } from '../ui/Minimap.js';
 import { payAll, walletFor } from '../net/wallets.js';
 import { TowerUpgradeUI } from '../ui/TowerUpgradeUI.js';
 import { onSettingsChange } from '../ui/apply.js';
+import { STRATAGEMS } from '../data/stratagems.js';
+import { EXPANSION_CALLINS } from '../data/callins.js';
+import { INTERMISSION_SUPPLIES } from '../data/supplies.js';
+import { buySupply, supplyCost } from '../net/supply.js';
+import { stratIcon } from '../ui/icons.js';
 
 // Quality presets live in src/render/quality.js (QUALITY, resolveQuality).
 
@@ -508,6 +513,8 @@ export class Game {
       net: ctx.net,
       teleport(cpIndex) { const cp = ctx.chokepoints.list[cpIndex]?.cp; if (cp) ctx.player.teleport(cp.playerSpawn, cp.lookYaw); },
       enemies: ENEMIES,
+      // call-in / supply data for tests (scripts/smoke.mjs)
+      data: { STRATAGEMS, EXPANSION_CALLINS, INTERMISSION_SUPPLIES, buySupply, supplyCost, stratIcon },
     };
   }
 }

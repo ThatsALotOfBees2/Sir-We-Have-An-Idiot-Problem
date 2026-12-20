@@ -42,7 +42,7 @@ export class Projectiles {
 
   /** Radius damage. team 'player' hurts robots (and the player at 35%); team 'enemy' hurts friendly targets.
    *  armorScale > 0: armour soaks the blast (x max(0.15, 1 - armor*armorScale)) - swarm-clearing ordnance like the mortar sentry. */
-  explode(pos, radius, damage, { type = 'explosive', team = 'player', source = 'player', falloff = true, visual = true, color, armorScale = 0 } = {}) {
+  explode(pos, radius, damage, { type = 'explosive', team = 'player', source = 'player', falloff = true, visual = true, color, armorScale = 0, ff = true } = {}) {
     const ctx = this.ctx;
     if (visual) {
       ctx.effects.explosion(pos, radius, { color });
@@ -57,7 +57,7 @@ export class Projectiles {
         ctx.enemies.damage(e, damage * k * mult, { type, source, point: e.position, splash: true });
       }
       const pd = ctx.player.position.distanceTo(pos);
-      if (pd < radius * 0.8 && source !== 'player_safe' && source !== 'turret') ctx.player.takeDamage(damage * 0.35 * (1 - pd / radius) * 0.5, pos, { type });
+      if (ff && pd < radius * 0.8 && source !== 'player_safe' && source !== 'turret') ctx.player.takeDamage(damage * 0.35 * (1 - pd / radius) * 0.5, pos, { type });
     } else {
       for (const t of ctx.targets.within(pos, radius)) {
         const d = Math.max(0, t.position.distanceTo(pos) - (t.radius || 0));
