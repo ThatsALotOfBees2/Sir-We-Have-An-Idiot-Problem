@@ -1,9 +1,9 @@
 // Co-op squad-mate (PROP_FACTORIES.soldier, used by src/net/Avatars.js). ~1.8 m, faces +Z, origin at the feet.
 // Rig: { root, update(dt, s), setWeapon(weaponId), fire(), dispose(), ready }
 //   s = {speed, moving, moveYaw?, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air, moveState}
-// Returns at once with the procedural trooper (soldierProc.js) visible, then swaps in a realistic Microsoft
+// Default: the procedural robot trooper (soldierProc.js). With ?models=real it swaps in a realistic Microsoft
 // Rocketbox soldier (src/models/player/soldierRig.js: AnimationMixer state machine + aim / arm / finger IK)
-// when its GLB + baked clips load. Stays procedural on load failure or with ?models=proc.
+// once its GLB + baked clips load; stays procedural on load failure.
 // opts.variant: 'a' | 'b' | number (parity) picks the soldier model; default alternates per instance.
 import * as THREE from 'three';
 import { haloSprite } from './kit.js';

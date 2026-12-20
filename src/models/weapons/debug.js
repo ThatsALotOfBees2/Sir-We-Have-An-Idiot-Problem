@@ -6,7 +6,7 @@ import { createViewmodel, createWorldWeaponModel } from '../weapons.js';
 import { WEAPONS } from '../../data/weapons.js';
 import { loadArms } from '../player/assets.js';
 
-await loadArms();   // skinned first-person arms (null with ?models=proc)
+await loadArms();   // skinned first-person arms (null unless ?models=real)
 
 const P = new URLSearchParams(location.search);
 const mode = P.get('mode') || 'vm';

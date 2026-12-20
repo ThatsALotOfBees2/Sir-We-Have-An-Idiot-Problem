@@ -1,5 +1,5 @@
-// Procedural armoured trooper (fallback for the Rocketbox squad-mate in soldier.js: shown while the GLB loads,
-// on load failure and with ?models=proc). ~1.8 m, faces +Z, origin at the feet.
+// Procedural armoured robot trooper: the default co-op squad-mate (soldier.js). The realistic Rocketbox
+// soldier only replaces it with ?models=real. ~1.8 m, faces +Z, origin at the feet.
 // Rig: { root, update(dt, {speed, moving, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air}), setWeapon(weaponId), fire(), dispose() }
 // Legs: procedural walk/run cycle driven by ground speed. Arms: analytic 2-bone IK onto the held weapon.
 // Upper body pitches with aimPitch; recoil spring when firing; crouch; physical-ish death fall.
