@@ -172,6 +172,12 @@ export class Stratagems {
   _updatePending(dt) {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const p = this.pending[i];
+      // robot signal jammers (enemy def.jam) stall call-ins landing inside their field
+      const jam = this.ctx.enemies?.jammedAt?.(p.position);
+      if (jam) {
+        if (!p.jamNotified && !p.visualOnly) { p.jamNotified = true; this.ctx.events.emit('notify', { text: `${p.def.name} jammed! Destroy the Jammer`, kind: 'bad', duration: 2.5 }); this.ctx.audio?.play('jam_static', { position: p.position }); }
+        continue;
+      }
       p.t -= dt;
       // the gunship comes in low over the beacon and is overhead when the strike resolves
       if (!p.flyover && !p.visualOnly && (p.def.kind === 'airstrike' || p.def.kind === 'napalm') && p.t <= 1.6) { p.flyover = true; this._flyover(p.def, p.position, p.throwDir, Math.max(0, p.t)); }
@@ -364,7 +370,7 @@ export class Stratagems {
           const nid = NEXT_NID++;
           this.deployables.push({ net: () => this._netRow(nid, 'mine', rig.root, { t }), update: (dt) => {
             t += dt; rig.update?.(dt, { armed: t > 1, time: t });
-            if (t > 1 && alive && ctx.enemies.list.some((e) => !e.flying && e.position.distanceTo(mp) < 1.8)) {
+            if (t > 1 && alive && ctx.enemies.list.some((e) => !e.flying && !e.holo && !e.untargetable && e.position.distanceTo(mp) < 1.8)) {
               alive = false; ctx.projectiles.explode(mp.clone().setY(0.4), P.splashRadius, P.damage, { team: 'player', source: 'stratagem' });
             }
             return alive && t < 300;

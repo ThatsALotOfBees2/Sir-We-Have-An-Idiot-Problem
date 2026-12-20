@@ -108,7 +108,8 @@ export class Tower {
     }
     if (this.hp <= 0) { this._die(); return true; }
     this.firing = false;
-    if (this.t > 0.6) this.behavior.update(this, dt);
+    // EMP'd / hacked by robots (EnemyManager ticks target.disabledT down): offline, no firing
+    if (this.t > 0.6 && !(this.target?.disabledT > 0)) this.behavior.update(this, dt);
     this.rig.update(dt, this._rigState(this.firing));
     return true;
   }

@@ -9,7 +9,7 @@ import { createAudio } from '../audio.js';
 
 const REQUIRED = `rifle smg shotgun dmr lmg plasma arc grenade_launcher railgun railgun_charge pistol revolver machine_pistol sawedoff rocket dry_fire reload_start reload_end shell_insert pump equip heat_vent
 hit_metal hit_head hit_armor hit_ground kill_confirm explosion_small explosion explosion_big grenade_bounce
-robot_step robot_step_heavy robot_laser robot_cannon robot_minigun robot_melee robot_death robot_death_big sniper_charge robot_alert drone_buzz tank_engine boss_roar mortar_whistle heal_beam cloak
+robot_step robot_step_heavy robot_laser robot_cannon robot_minigun robot_melee robot_death robot_death_big sniper_charge robot_alert drone_buzz tank_engine boss_roar mortar_whistle heal_beam cloak robot_flame robot_emp_charge robot_emp robot_hack robot_magnet robot_burrow robot_emerge robot_leap robot_blink robot_smoke robot_railgun robot_arc robot_charge robot_drill robot_split robot_holo dome_up dome_hit dome_break jam_static
 player_hurt player_death footstep jump land low_health heartbeat
 strat_open strat_key strat_error strat_ready beacon_throw beacon_land beacon_loop pod_incoming pod_land orbital_incoming jet_flyby turret_deploy turret_fire_mg turret_fire_mortar turret_fire_tesla mine_arm mine_beep shield_up shield_hit ems_blast napalm railcannon_charge drone_weld
 gate_hit gate_alarm gate_destroyed gate_rebuilt round_start round_end intermission boss_warning purchase ui_click ui_hover ui_back ui_error terminal_open credits xp_gain victory defeat countdown_tick`.split(/\s+/);

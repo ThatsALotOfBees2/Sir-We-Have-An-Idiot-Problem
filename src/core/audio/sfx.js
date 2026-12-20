@@ -484,6 +484,245 @@ const ROBOTS = {
       tone(s, b, 0, { type: 'triangle', f: 3000, f1: 6000, pd: 0.3, d: 0.4, v: 0.12 });
     },
   },
+  // ---- ability sounds (retriggered ones have soft attacks / tails so they chain)
+  robot_flame: {
+    dur: 0.7, cat: 'robot', level: 0.6, variants: 3, gap: 0.08, build(s, o) {
+      const b = bus(s, o, 1.6, 0.2, 0.9, 3.5);
+      const w = s.gain(1); wide(s, w, b, 14, 0.9);
+      const n = s.noise('pink', 0, 0.7); const lp = s.bq('lowpass', 600, 0.9);
+      lp.frequency.setValueAtTime(700, 0); lp.frequency.linearRampToValueAtTime(2600 * s.j(0.15), 0.15); lp.frequency.linearRampToValueAtTime(1100, 0.65);
+      s.lfo(lp.frequency, s.r(9, 14), 300, 0, 0.7);
+      s.chain(n, lp, s.env(s.gain(0), 0, [[0.12, 1], [0.3, 0.8], [0.26, 0, 'lin']]), w); // roar
+      nz(s, w, 0, { kind: 'brown', type: 'lowpass', f: 180, a: 0.1, hold: 0.3, d: 0.25, v: 1.2 }); // low pressure
+      crackle(s, w, 0.02, { f: 2600, q: 0.5, a: 0.08, hold: 0.35, d: 0.2, v: 3 });
+      crackle(s, w, 0.04, { type: 'highpass', f: 5000, a: 0.1, hold: 0.3, d: 0.2, v: 1.6, rate: 0.6 });
+      nz(s, w, 0, { type: 'highpass', f: 3500, a: 0.08, hold: 0.3, d: 0.25, v: 0.12 }); // nozzle hiss
+    },
+  },
+  robot_emp_charge: {
+    dur: 1.3, cat: 'robot', level: 0.55, variants: 2, ref: 9, build(s, o) {
+      const b = bus(s, o, 1.6, 0.3, 1.1, 3);
+      const T = 1.15;
+      const a = s.sweep('sawtooth', 180, 1900, 0, T, T + 0.1), c = s.sweep('sine', 360, 3800, 0, T, T + 0.1);
+      const bp = s.bq('bandpass', 600, 3); bp.frequency.setValueAtTime(500, 0); bp.frequency.exponentialRampToValueAtTime(4200, T);
+      s.chain(ringmod(s, s.mix(a, c), 57, 0, T + 0.1, 'triangle'), bp, s.env(s.gain(0), 0, [[T, 0.9, 'exp'], [0.05, 0, 'lin']], 0.03), b);
+      s.chain(a, s.bq('lowpass', 900), s.env(s.gain(0), 0, [[T, 0.3, 'exp'], [0.05, 0, 'lin']], 0.02), b);
+      crackle(s, b, 0.15, { type: 'highpass', f: 2500, a: 0.9, d: 0.1, v: 2.4, rate: 1.4 });
+      for (let i = 0; i < 4; i++) nz(s, b, s.r(0.3, 1.05), { type: 'highpass', f: 4000, a: 0.0005, d: 0.02, v: 0.5 }); // spark snaps
+    },
+  },
+  robot_emp: {
+    dur: 1.8, cat: 'boom', level: 0.9, variants: 2, build(s, o) {
+      const b = bus(s, o, 2.4, 0.45, 1.8, 2, 0.6);
+      const w = s.gain(1); wide(s, w, b, 15, 1);
+      thump(s, w, 0, 110, 28, 0.6, 1.6, 0.25);
+      nz(s, w, 0, { type: 'highpass', f: 2000, a: 0.0004, d: 0.03, v: 1.2 });
+      const z = s.sweep('sawtooth', 4500, 120, 0, 0.35, 0.5); s.chain(ringmod(s, z, 777, 0, 0.5, 'square'), s.bq('lowpass', 7000), s.perc(0, 0.001, 0.8, 0.4), w);
+      const wb = s.sweep('square', 900, 70, 0.05, 1.2, 1.4); s.lfo(wb.frequency, 13, 80, 0.05, 1.4);
+      s.chain(wb, s.bq('lowpass', 2000, 3), s.env(s.gain(0), 0.05, [[0.05, 0.4], [1.0, 0.15], [0.3, 0, 'lin']]), w); // descending warble
+      crackle(s, w, 0, { type: 'highpass', f: 1800, a: 0.003, hold: 0.25, d: 0.7, v: 3 });
+    },
+  },
+  robot_hack: {
+    dur: 0.8, cat: 'robot', level: 0.42, variants: 3, gap: 0.08, build(s, o) {
+      const b = bus(s, o, 1.2, 0.2, 0.7, 4);
+      const x = s.osc('square', 800, 0, 0.78);
+      const g = s.gain(0); g.gain.setValueAtTime(0, 0);
+      for (let t = 0.01; t < 0.72; t += s.r(0.025, 0.06)) {
+        const f = [600, 900, 1200, 1500, 1800, 2400][Math.floor(s.r(0, 6))];
+        x.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(s.r() < 0.25 ? 0 : s.r(0.35, 0.7), t);
+      }
+      g.gain.linearRampToValueAtTime(0, 0.76);
+      s.chain(x, s.crush(8), s.bq('bandpass', 1500, 0.9), g, b);
+      const wv = s.osc('sine', 1100, 0, 0.78); s.lfo(wv.frequency, 23, 400, 0, 0.78, 'square');
+      s.chain(wv, s.ahr(0, 0.08, 0.5, 0.2, 0.2), b); // data warble
+      nz(s, b, 0, { type: 'bandpass', f: 7000, q: 3, a: 0.06, hold: 0.5, d: 0.15, v: 0.08 });
+    },
+  },
+  robot_magnet: {
+    dur: 1.0, cat: 'robot', level: 0.6, variants: 2, gap: 0.1, build(s, o) {
+      const b = bus(s, o, 2, 0.25, 1.0, 3, 0.4);
+      const w = s.gain(1); wide(s, w, b, 12, 0.8);
+      const stack = s.mix(s.osc('sawtooth', 55, 0, 1), s.chain(s.osc('sawtooth', 55.7, 0, 1), s.gain(0.8)), s.chain(s.osc('square', 110.3, 0, 1), s.gain(0.3)));
+      const g = s.gain(0.55); s.lfo(g.gain, 7, 0.45, 0, 1); // throb
+      const lp = s.bq('lowpass', 500, 4); s.lfo(lp.frequency, 7, 250, 0, 1);
+      s.chain(stack, lp, g, s.env(s.gain(0), 0, [[0.12, 1], [0.6, 0.9], [0.26, 0, 'lin']]), w);
+      [420, 1159, 2268].forEach((f, i) => s.chain(s.osc('sine', f * s.j(0.02), 0, 1), s.gain(1), s.env(s.gain(0), 0, [[0.15, 0.07 / (i + 1)], [0.55, 0.05 / (i + 1)], [0.28, 0, 'lin']]), w)); // metallic resonance
+      nz(s, w, 0, { type: 'bandpass', f: 120, q: 3, a: 0.12, hold: 0.55, d: 0.25, v: 0.6 });
+    },
+  },
+  robot_burrow: {
+    dur: 1.3, cat: 'robot', level: 0.7, variants: 2, build(s, o) {
+      const b = bus(s, o, 2.2, 0.2, 1.0, 3, 0.4);
+      const w = s.gain(1); wide(s, w, b, 16, 1);
+      const n = s.noise('brown', 0, 1.3); const lp = s.bq('lowpass', 260, 1.2); s.lfo(lp.frequency, 11, 90, 0, 1.3, 'square');
+      s.chain(n, lp, s.gain(2), s.env(s.gain(0), 0, [[0.15, 1], [0.8, 0.85], [0.3, 0, 'lin']]), w); // rumble
+      nz(s, w, 0, { kind: 'grit', type: 'bandpass', f: 900, q: 0.7, a: 0.08, hold: 0.8, d: 0.35, v: 1.6 }); // grinding earth
+      nz(s, w, 0.05, { kind: 'grit', type: 'highpass', f: 2500, a: 0.1, hold: 0.7, d: 0.3, v: 0.6 });
+      servo(s, w, 0, 140, 110, 1.15, 0.18); // dig motor
+      for (let i = 0; i < 5; i++) { const t = s.r(0.1, 1.0); thump(s, w, t, s.r(180, 260), 80, 0.05, 0.3); nz(s, w, t, { kind: 'grit', type: 'bandpass', f: s.r(1200, 2500), a: 0.001, d: 0.05, v: 0.5 }); }
+    },
+  },
+  robot_emerge: {
+    dur: 0.9, cat: 'robot', level: 0.75, variants: 2, build(s, o) {
+      const b = bus(s, o, 2.2, 0.25, 1.0, 3);
+      const w = s.gain(1); wide(s, w, b, 14, 1);
+      thump(s, w, 0, 130, 38, 0.3, 1.5, 0.08);
+      nz(s, w, 0, { kind: 'grit', type: 'bandpass', f: 1300, q: 0.6, a: 0.002, d: 0.4, v: 2 }); // dirt burst
+      nz(s, w, 0, { type: 'lowpass', f: 2000, f1: 250, a: 0.001, d: 0.3, v: 0.9 });
+      for (let i = 0; i < 6; i++) { const t = s.r(0.08, 0.6); nz(s, w, t, { kind: 'grit', type: 'bandpass', f: s.r(1500, 3500), a: 0.001, d: 0.04, v: 0.6 }); } // falling rocks
+      const sc = s.sweep('sawtooth', 700, 1500, 0.12, 0.35, 0.6);
+      s.chain(ringmod(s, sc, 310, 0.12, 0.6, 'triangle'), s.bq('bandpass', 2000, 3), s.env(s.gain(0), 0.12, [[0.05, 0.3], [0.3, 0.2], [0.1, 0, 'lin']]), w); // servo screech
+      hiss(s, w, 0.4, 0.2, 0.1, 4000);
+    },
+  },
+  robot_leap: {
+    dur: 0.45, cat: 'robot', level: 0.6, variants: 3, build(s, o) {
+      const b = bus(s, o, 1.6, 0.15, 0.6, 5);
+      thump(s, b, 0, 160, 50, 0.12, 1.2, 0.05);
+      hiss(s, b, 0, 0.12, 0.5, 2800); // hydraulic release
+      const sp = s.sweep('triangle', 180, 900, 0, 0.18, 0.3); s.lfo(sp.frequency, 40, 60, 0, 0.3);
+      s.chain(sp, s.env(s.gain(0), 0, [[0.005, 0.45], [0.25, 0, 'lin']]), b); // spring boing
+      ring(s, b, 0.004, s.r(600, 800), 0.1, 0.25, [1, 2.2, 3.5]);
+      const n = s.noise('pink', 0.03, 0.4); const bp = s.bq('bandpass', 500, 1.5); bp.frequency.setValueAtTime(500, 0.03); bp.frequency.exponentialRampToValueAtTime(2200, 0.3);
+      s.chain(n, bp, s.env(s.gain(0), 0.03, [[0.08, 0.5], [0.25, 0, 'lin']]), b); // whoosh
+    },
+  },
+  robot_blink: {
+    dur: 0.5, cat: 'robot', level: 0.55, variants: 2, build(s, o) {
+      const b = bus(s, o, 1.2, 0.35, 0.7, 4, 0.8);
+      const w = s.gain(1); wide(s, w, b, 9, 1);
+      const a = s.sweep('sine', 400, 5000, 0, 0.09, 0.1); s.chain(ringmod(s, a, 180, 0, 0.1, 'square'), s.env(s.gain(0), 0, [[0.08, 0.5], [0.02, 0, 'lin']]), w); // phase out
+      nz(s, w, 0.09, { type: 'highpass', f: 3000, a: 0.0004, d: 0.02, v: 1 }); // snap
+      thump(s, w, 0.09, 300, 60, 0.07, 0.8);
+      const z = s.sweep('sawtooth', 4000, 300, 0.1, 0.2, 0.32); s.chain(ringmod(s, z, 910, 0.1, 0.32, 'square'), s.bq('lowpass', 6000), s.perc(0.1, 0.001, 0.4, 0.22), w); // phase in
+      crackle(s, w, 0.09, { type: 'highpass', f: 3000, a: 0.002, d: 0.15, v: 1.8 });
+    },
+  },
+  robot_smoke: {
+    dur: 1.2, cat: 'robot', level: 0.55, variants: 2, build(s, o) {
+      const b = bus(s, o, 1.2, 0.25, 1.0, 3);
+      const w = s.gain(1); wide(s, w, b, 13, 1);
+      thump(s, w, 0, 120, 55, 0.1, 0.9); nz(s, w, 0, { type: 'lowpass', f: 900, a: 0.002, d: 0.12, v: 0.9 }); // chuff
+      const n = s.noise('white', 0, 1.2); const bp = s.bq('bandpass', 3500, 0.7); bp.frequency.setValueAtTime(2500, 0); bp.frequency.linearRampToValueAtTime(5000, 0.1); bp.frequency.exponentialRampToValueAtTime(1800, 1.1);
+      s.chain(n, bp, s.env(s.gain(0), 0, [[0.02, 0.9], [0.4, 0.6], [0.7, 0, 'lin']]), w); // vent hiss
+      nz(s, w, 0.02, { kind: 'pink', type: 'lowpass', f: 400, a: 0.05, hold: 0.3, d: 0.5, v: 0.5 });
+      nz(s, w, 0.35, { type: 'lowpass', f: 700, a: 0.005, d: 0.1, v: 0.4 }); // second chuff
+      ring(s, w, 0.002, s.r(900, 1200), 0.06, 0.15, [1, 2.3, 3.7]);
+    },
+  },
+  robot_railgun: {
+    dur: 0.9, cat: 'robot', level: 0.8, variants: 2, ref: 12, build(s, o) {
+      const b = bus(s, o, 2.4, 0.35, 1.3, 3, 0.6);
+      const w = s.gain(1); wide(s, w, b, 10, 0.9);
+      nz(s, w, 0, { type: 'highpass', f: 2500, a: 0.0003, d: 0.02, v: 1.4 }); // supersonic crack
+      nz(s, w, 0, { type: 'bandpass', f: 1800, f1: 500, q: 0.8, a: 0.0005, d: 0.08, v: 1 });
+      thump(s, w, 0, 180, 45, 0.15, 1.1, 0.05);
+      const z = s.sweep('sawtooth', 3200, 200, 0, 0.5, 0.7); s.chain(ringmod(s, z, 1330, 0, 0.7, 'sine'), s.bq('bandpass', 2500, 1.5), s.perc(0, 0.002, 0.45, 0.6), w); // electric ring-down
+      tone(s, w, 0.005, { type: 'sine', f: 2700, f1: 2400, pd: 0.6, d: 0.6, v: 0.14 });
+      crackle(s, w, 0.01, { type: 'highpass', f: 3000, a: 0.002, d: 0.4, v: 1.4 });
+    },
+  },
+  robot_arc: {
+    dur: 0.5, cat: 'robot', level: 0.6, variants: 3, build(s, o) {
+      const b = bus(s, o, 2.8, 0.25, 0.7, 4);
+      crackle(s, b, 0, { type: 'highpass', f: 2000, a: 0.0005, hold: 0.05, d: 0.2, v: 3.5, rate: 1.6 });
+      crackle(s, b, 0, { f: 7000, q: 0.8, a: 0.0005, hold: 0.04, d: 0.15, v: 2.5, rate: 2.2 });
+      nz(s, b, 0, { type: 'highpass', f: 4000, a: 0.0003, d: 0.012, v: 1 });
+      const z = s.sweep('sawtooth', 6000, 800, 0, 0.08, 0.2); s.chain(ringmod(s, z, 1700 * s.j(0.1), 0, 0.2, 'square'), s.perc(0, 0.0005, 0.5, 0.1), b);
+      tone(s, b, 0, { type: 'sawtooth', f: 120, a: 0.001, hold: 0.04, d: 0.08, v: 0.25 });
+    },
+  },
+  robot_charge: {
+    dur: 0.9, cat: 'robot', level: 0.7, variants: 2, ref: 9, build(s, o) {
+      const b = bus(s, o, 3, 0.2, 0.9, 3.5, 0.45);
+      const w = s.gain(1); wide(s, w, b, 15, 0.9);
+      const e1 = s.osc('sawtooth', 45, 0, 0.9), e2 = s.osc('square', 67, 0, 0.9, 8);
+      for (const [e, f] of [[e1, 45], [e2, 67]]) { e.frequency.setValueAtTime(f, 0); e.frequency.exponentialRampToValueAtTime(f * 2.6, 0.4); e.frequency.linearRampToValueAtTime(f * 2.2, 0.85); }
+      const am = s.gain(0.7); s.lfo(am.gain, 32, 0.3, 0, 0.9, 'square'); // cylinder chop
+      const lp = s.bq('lowpass', 400, 3); lp.frequency.setValueAtTime(300, 0); lp.frequency.exponentialRampToValueAtTime(2200, 0.4); lp.frequency.linearRampToValueAtTime(1200, 0.85);
+      s.chain(s.mix(e1, e2), lp, am, s.env(s.gain(0), 0, [[0.04, 0.8], [0.35, 1], [0.4, 0.4], [0.1, 0, 'lin']]), w); // engine rev
+      const n = s.noise('pink', 0.1, 0.9); const bp = s.bq('bandpass', 400, 1); bp.frequency.setValueAtTime(400, 0.1); bp.frequency.exponentialRampToValueAtTime(1800, 0.6);
+      s.chain(n, bp, s.env(s.gain(0), 0.1, [[0.3, 0.7], [0.45, 0, 'lin']]), w); // roar
+      hiss(s, w, 0, 0.08, 0.25, 3500);
+      thump(s, w, 0.02, 100, 40, 0.15, 0.8);
+    },
+  },
+  robot_drill: {
+    dur: 0.5, cat: 'robot', level: 0.55, variants: 3, gap: 0.06, build(s, o) {
+      const b = bus(s, o, 3, 0.15, 0.6, 4);
+      const x = s.osc('sawtooth', 140 * s.j(0.05), 0, 0.5); s.lfo(x.frequency, 18, 12, 0, 0.5);
+      const am = s.gain(0.6); s.lfo(am.gain, 45, 0.4, 0, 0.5, 'square');
+      s.chain(x, s.bq('bandpass', 900, 1.5), am, s.env(s.gain(0), 0, [[0.03, 1], [0.35, 0.9], [0.1, 0, 'lin']]), b); // motor grind
+      nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: 3200, q: 0.8, a: 0.03, hold: 0.33, d: 0.12, v: 1.8 }); // bit on metal
+      [1830, 2950, 4410].forEach((f, i) => s.chain(s.osc('sine', f * s.j(0.03), 0, 0.5), s.env(s.gain(0), 0, [[0.03, 0.06 / (i + 1)], [0.35, 0.05 / (i + 1)], [0.1, 0, 'lin']]), b)); // screech partials
+      crackle(s, b, 0, { type: 'highpass', f: 5000, a: 0.03, hold: 0.3, d: 0.1, v: 1.2 });
+    },
+  },
+  robot_split: {
+    dur: 0.6, cat: 'robot', level: 0.7, variants: 2, build(s, o) {
+      const b = bus(s, o, 2, 0.2, 0.8, 4);
+      const w = s.gain(1); wide(s, w, b, 12, 1);
+      for (let i = 0; i < 4; i++) { const t = i * s.r(0.025, 0.045); nz(s, w, t, { type: 'highpass', f: 2500, a: 0.0003, d: 0.015, v: 0.9 - i * 0.12 }); ring(s, w, t, s.r(500, 1100), 0.12, 0.25, [1, 2.4, 3.9, 6.3]); } // cracking casing
+      const sq = s.sweep('sawtooth', 380, 160, 0.05, 0.25, 0.35); s.chain(ringmod(s, sq, 73, 0.05, 0.35, 'square'), s.bq('bandpass', 1200, 2), s.env(s.gain(0), 0.05, [[0.02, 0.35], [0.25, 0, 'lin']]), w); // metal tearing
+      thump(s, w, 0.12, 140, 50, 0.15, 1);
+      hiss(s, w, 0.12, 0.15, 0.2, 3500);
+    },
+  },
+  robot_holo: {
+    dur: 0.8, cat: 'robot', level: 0.42, variants: 2, build(s, o) {
+      const b = bus(s, o, 0, 0.45, 1.2, 2.8, 0.85);
+      const w = s.gain(1); wide(s, w, b, 11, 1);
+      [880, 1320, 1760, 2637].forEach((f, i) => { const x = s.osc('triangle', f * 0.5, 0, 0.75); x.frequency.setValueAtTime(f * 0.5, 0); x.frequency.exponentialRampToValueAtTime(f, 0.3); s.lfo(x.frequency, 11 + i * 3, f * 0.015, 0, 0.75); s.chain(x, s.ahr(i * 0.04, 0.15, 0.2, 0.3, 0.2), w); });
+      const g = s.gain(0.5); s.lfo(g.gain, 27, 0.5, 0, 0.75, 'square'); // flicker
+      s.chain(s.noise('white', 0, 0.75), s.bq('bandpass', 6000, 2), g, s.ahr(0, 0.25, 0.15, 0.3, 0.3), w);
+      s.chain(s.osc('square', 60, 0, 0.75), s.bq('lowpass', 300), s.ahr(0, 0.2, 0.25, 0.3, 0.12), w); // projector hum
+    },
+  },
+  dome_up: {
+    dur: 0.9, cat: 'robot', level: 0.6, variants: 2, ref: 9, build(s, o) {
+      const b = bus(s, o, 1.2, 0.45, 1.4, 2.6, 0.8);
+      const w = s.gain(1); wide(s, w, b, 13, 1);
+      [130, 195, 261, 392].forEach((f, i) => {
+        const x = s.osc(i < 2 ? 'sawtooth' : 'sine', f * 0.5, 0, 0.85); x.frequency.setValueAtTime(f * 0.5, 0); x.frequency.exponentialRampToValueAtTime(f, 0.3);
+        s.chain(x, s.bq('lowpass', 2000, 2), s.env(s.gain(0), 0, [[0.25, 0.3], [0.2, 0.22], [0.35, 0, 'lin']]), w);
+      });
+      nz(s, w, 0, { type: 'bandpass', f: 1200, f1: 8000, q: 3, a: 0.28, d: 0.25, v: 0.3, sweep: 0.3 });
+      thump(s, w, 0.28, 110, 45, 0.2, 0.8);
+      beep(s, w, 0.3, 2093, 0.35, 0.1); beep(s, w, 0.3, 3136, 0.3, 0.06);
+    },
+  },
+  dome_hit: {
+    dur: 0.35, cat: 'robot', level: 0.45, variants: 4, gap: 0.03, max: 6, build(s, o) {
+      const b = bus(s, o, 0, 0.25, 0.6, 5, 0.8);
+      const x = s.sweep('sine', s.r(800, 1000), 260, 0, 0.15, 0.3); s.lfo(x.frequency, 40, 70, 0, 0.3); s.chain(x, s.perc(0, 0.001, 0.7, 0.22), b);
+      beep(s, b, 0, s.r(2200, 2800), 0.12, 0.25); nz(s, b, 0, { type: 'bandpass', f: 5000, q: 2, a: 0.0008, d: 0.06, v: 0.35 });
+      crackle(s, b, 0, { type: 'highpass', f: 3500, a: 0.001, d: 0.08, v: 1 });
+    },
+  },
+  dome_break: {
+    dur: 1.0, cat: 'boom', level: 0.85, variants: 2, ref: 12, build(s, o) {
+      const b = bus(s, o, 1.6, 0.5, 1.6, 2.2, 0.8);
+      const w = s.gain(1); wide(s, w, b, 17, 1);
+      const x = s.sweep('sawtooth', 900, 60, 0, 0.6, 0.8); s.chain(ringmod(s, x, 211, 0, 0.8, 'square'), s.bq('lowpass', 4000, 2), s.perc(0, 0.002, 0.6, 0.6), w); // power collapse
+      thump(s, w, 0, 120, 35, 0.35, 1.2, 0.1);
+      for (let i = 0; i < 9; i++) { const t = s.r(0, 0.35); ring(s, w, t, s.r(1800, 4200), 0.15, 0.12, [1, 2.7, 4.9]); } // shards
+      nz(s, w, 0, { type: 'highpass', f: 3000, a: 0.0005, hold: 0.05, d: 0.4, v: 0.7 });
+      crackle(s, w, 0, { type: 'highpass', f: 2000, a: 0.002, hold: 0.1, d: 0.5, v: 2.5 });
+    },
+  },
+  jam_static: {
+    dur: 0.8, cat: 'robot', level: 0.45, variants: 3, gap: 0.08, build(s, o) {
+      const b = bus(s, o, 2.2, 0.1, 0.5, 5);
+      const g = s.gain(0); g.gain.setValueAtTime(0, 0);
+      for (let t = 0.01; t < 0.7; t += s.r(0.02, 0.07)) g.gain.linearRampToValueAtTime(s.r(0.2, 1), t);
+      g.gain.linearRampToValueAtTime(0, 0.78);
+      s.chain(s.noise('white', 0, 0.8), s.bq('bandpass', 2200, 0.6), s.crush(10), g, b); // static
+      const x = s.osc('sawtooth', 600, 0, 0.8); s.lfo(x.frequency, s.r(5, 9), 250, 0, 0.8, 'triangle');
+      s.chain(ringmod(s, x, 87, 0, 0.8, 'square'), s.bq('bandpass', 1100, 2), s.ahr(0, 0.05, 0.55, 0.15, 0.25), b); // garbled tone
+      crackle(s, b, 0, { type: 'highpass', f: 1500, a: 0.02, hold: 0.55, d: 0.15, v: 1.5 });
+    },
+  },
 };
 
 // ================================================================== player

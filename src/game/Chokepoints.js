@@ -19,7 +19,7 @@ export class Chokepoints {
       gate.root.rotation.y = cp.yaw;
       this.group.add(gate.root);
       const baseHp = BALANCE.gateHp[index] ?? 3000;
-      const entry = { index, cp, gate, baseHp, maxHp: baseHp, hp: baseHp, destroyed: false, terminal: null, lastHitSound: 0, lastAlarm: -99 };
+      const entry = { index, cp, gate, baseHp, maxHp: baseHp, hp: baseHp, destroyed: false, terminal: null, lastHitSound: 0, lastAlarm: -99, shieldDownT: 0 };
       const self = this;
       entry.target = ctx.targets.add({
         kind: 'gate', position: cp.position.clone(), radius: 0.8, height: 5, priority: 0,
@@ -41,7 +41,14 @@ export class Chokepoints {
     this.remote = !!ctx.net?.isClient;
     this.refreshMaxHp();
   }
-  /** Co-op client: g = [[hp, maxHp, destroyed01], ...], activeIndex from the host. */
+  /** Knock gate i's energy shield offline for `seconds` (EMP / hacker robots): bolts and beams pass while it's down. */
+  shieldDown(i, seconds) {
+    const g = this.list[i];
+    if (!g || g.destroyed || this.remote || !(seconds > 0)) return;
+    if (g.shieldDownT <= 0) { this.ctx.audio?.play('dome_break', { position: g.cp.position, volume: 0.9, pitch: 0.7 }); this.ctx.events.emit('notify', { text: 'Gate shield offline!', kind: 'bad', duration: 2, team: true }); }
+    g.shieldDownT = Math.max(g.shieldDownT, seconds);
+  }
+  /** Co-op client: g = [[hp, maxHp, destroyed01, shieldDownT], ...], activeIndex from the host. */
   applyNet(g, activeIndex) {
     const ctx = this.ctx;
     for (let i = 0; i < this.list.length && i < g.length; i++) {
@@ -51,7 +58,7 @@ export class Chokepoints {
       if (hp < e.hp - 1 && !dead) e.gate.hit?.(null);
       if (dead && !e.destroyed) { e.destroyed = true; e.gate.destroy?.(); ctx.audio?.play('gate_destroyed'); ctx.events.emit('gate:destroyed', { index: i }); }
       else if (!dead && e.destroyed) { e.destroyed = false; e.gate.rebuild?.(); ctx.audio?.play('gate_rebuilt'); ctx.events.emit('gate:rebuilt', { index: i, hp, maxHp }); }
-      e.hp = hp; e.maxHp = maxHp;
+      e.hp = hp; e.maxHp = maxHp; e.shieldDownT = +r[3] || 0;
     }
     const ai = Math.max(0, Math.min(this.list.length - 1, activeIndex | 0));
     if (ai !== this.activeIndex) { this.activeIndex = ai; ctx.events.emit('chokepoint:active', { index: ai }); }
@@ -104,7 +111,7 @@ export class Chokepoints {
    */
   shieldBlock(from, to, out = null) {
     for (const g of this.list) {
-      if (g.destroyed) continue;
+      if (g.destroyed || g.shieldDownT > 0) continue;
       const cp = g.cp, f = cp.forward, p = cp.position;
       const d0 = (from.x - p.x) * f.x + (from.z - p.z) * f.z;
       const d1 = (to.x - p.x) * f.x + (to.z - p.z) * f.z;
@@ -144,7 +151,8 @@ export class Chokepoints {
     const regen = this.ctx.mods.stats.gateRegen;
     for (const g of this.list) {
       if (regen > 0 && !g.destroyed && !this.remote) g.hp = Math.min(g.maxHp, g.hp + regen * dt);
-      g.gate.update(dt, { hp01: g.hp / g.maxHp, destroyed: g.destroyed, shieldOn: !g.destroyed, time: this.time });
+      if (g.shieldDownT > 0) g.shieldDownT = Math.max(0, g.shieldDownT - dt);
+      g.gate.update(dt, { hp01: g.hp / g.maxHp, destroyed: g.destroyed, shieldOn: !g.destroyed && !(g.shieldDownT > 0), time: this.time });
       if (g.terminal) {
         const near = g.terminal.root.position.distanceTo(this.ctx.player.position) < 3;
         g.terminal.update?.(dt, { active: true, nearby: near, time: this.time });
