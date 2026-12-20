@@ -35,8 +35,11 @@ const step = async (name, fn) => {
   try { await fn(); console.log('ok  ', name); }
   catch (e) { failed++; errors.push(`[step ${name}] ${e.message}`); console.log('FAIL', name, e.message); }
 };
+// two software-rendered (SwiftShader) pages share the CPU and run at ~1 fps: stretch every wait
+// (COOP_SMOKE_SLOW=1 for the nominal timeouts on a real GPU)
+const SLOW = Math.max(1, +(process.env.COOP_SMOKE_SLOW ?? 3));
 const until = async (page, fn, arg, timeout = 15000, what = 'condition') => {
-  try { await page.waitForFunction(fn, arg, { timeout, polling: 100 }); }
+  try { await page.waitForFunction(fn, arg, { timeout: timeout * SLOW, polling: 100 }); }
   catch { throw new Error(`timed out waiting for ${what}`); }
 };
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
