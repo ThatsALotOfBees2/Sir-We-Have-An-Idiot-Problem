@@ -124,6 +124,7 @@ export const ENEMIES = {
     id: 'titan', name: 'Titan', role: 'Boss',
     desc: 'Twelve-metre war mech. Missile pods, plasma cannon, stomp. Shoot the glowing core.',
     hp: 12000, armor: 0.55, speed: 1.6, radius: 3.0, height: 9.0, boss: true,
+    escortHover: 2.1, // menders tuck in between the legs, under the pelvis (hips at ±1.3 m, pelvis hitbox bottom ≈3.2 m)
     threat: 0, weight: 0, minRound: 10, xp: 400, credits: 500,
     targets: 'any', aggroRange: 60, preferredRange: 30,
     attack: { type: 'projectile', damage: 40, range: 60, cooldown: 2.0, windup: 0.6, burst: 8, burstGap: 0.12, projectileSpeed: 35, spread: 0.08, visual: 'rocket', color: 0xff7030, splashRadius: 3.5 },
