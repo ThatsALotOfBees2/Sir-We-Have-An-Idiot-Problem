@@ -62,8 +62,12 @@ float hash12(vec2 p) {
 
 vec3 sampleScene(vec2 uv) {
   vec3 c = texture2D(tDiffuse, uv).rgb;
+  float sm = max(c.r, max(c.g, c.b));
+  if (!(sm >= 0.0 && sm < 65000.0)) c = vec3(0.0); // NaN/Inf scene texel: keep it from spreading through AA
   #ifdef USE_BLOOM
-    c += texture2D(tBloom, uv).rgb * bloomStrength;
+    vec3 bl = texture2D(tBloom, uv).rgb;
+    float bm = max(bl.r, max(bl.g, bl.b));
+    if (bm >= 0.0 && bm < 65000.0) c += bl * bloomStrength; // skip NaN/Inf bloom texels
   #endif
   return c;
 }
@@ -192,6 +196,9 @@ varying vec2 vUv;
 void main() {
   vec4 texel = texture2D(tDiffuse, vUv);
   float m = max(texel.r, max(texel.g, texel.b));
+  // one NaN/Inf pixel (a degenerate normal, a 0/0 in some shader) would be blurred by
+  // the mip chain into a flashing black square: drop it here (comparisons with NaN are false)
+  if (!(m >= 0.0 && m < 65000.0) || any(isnan(texel.rgb)) || any(isinf(texel.rgb))) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   float knee = luminosityThreshold * smoothWidth;
   float soft = clamp(m - luminosityThreshold + knee, 0.0, 2.0 * knee);
   soft = soft * soft / (4.0 * knee + 1e-4);
