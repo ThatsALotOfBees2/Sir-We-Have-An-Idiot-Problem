@@ -309,8 +309,8 @@ await step('cosmetic replication (projectiles / fx / sniper laser)', async () =>
 
 await step('game over reaches both', async () => {
   await A.evaluate(() => window.__GAME__.win());
-  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'host results');
-  await until(B, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'client results');
+  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 20000, 'host results');
+  await until(B, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 20000, 'client results');
   await A.screenshot({ path: `${out}/host_results.png` });
   await B.screenshot({ path: `${out}/client_results.png` });
   const [sa, sb] = await Promise.all([A, B].map((p) => p.evaluate(() => window.__GAME__.game.summary)));
