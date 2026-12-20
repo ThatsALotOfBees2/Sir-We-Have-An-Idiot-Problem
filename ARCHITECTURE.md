@@ -166,7 +166,7 @@ weapons `rifle, smg, shotgun, dmr, lmg, plasma, arc, grenade_launcher, railgun, 
 impacts `hit_metal, hit_head, hit_armor, hit_ground, kill_confirm, explosion_small, explosion, explosion_big, grenade_bounce`;
 robots `robot_step, robot_step_heavy, robot_laser, robot_cannon, robot_minigun, robot_melee, robot_death, robot_death_big, sniper_charge, robot_alert, drone_buzz (loop), tank_engine (loop), boss_roar, mortar_whistle, heal_beam, cloak, robot_flame, robot_emp_charge, robot_emp, robot_hack, robot_magnet, robot_burrow, robot_emerge, robot_leap, robot_blink, robot_smoke, robot_railgun, robot_arc, robot_charge, robot_drill, robot_split, robot_holo, dome_up, dome_hit, dome_break, jam_static`;
 player `player_hurt, player_death, footstep, jump, land, slide, low_health (loop), heartbeat`;
-stratagems `strat_open, strat_key, strat_error, strat_ready, beacon_throw, beacon_land, beacon_loop (loop), pod_incoming, pod_land, orbital_incoming, jet_flyby, turret_deploy, turret_fire_mg, turret_fire_mortar, turret_fire_tesla, mine_arm, mine_beep, shield_up, shield_hit, ems_blast, napalm, railcannon_charge, drone_weld (loop)`;
+stratagems `strat_open, strat_key, strat_error, strat_ready, beacon_throw, beacon_land, beacon_loop (loop), pod_incoming, pod_land, orbital_incoming, jet_flyby, turret_deploy, turret_fire_mg, turret_fire_mortar, turret_fire_tesla, mine_arm, mine_beep, shield_up, shield_hit, ems_blast, napalm, railcannon_charge, drone_weld (loop), nuke_siren, nuke_blast, laser_sweep` (last three: placeholders, audio pass pending);
 towers `turret_fire_minigun, turret_fire_cannon, turret_fire_howitzer, turret_fire_acid, acid_sizzle, laser_hum, cryo_freeze, cryo_hiss, flame_roar, missile_launch, stasis_hum, gravity_hum, grinder_whirr, repair_zap, radar_ping, decoy_taunt, coin_tick, mine_launch, drone_zap, gunship_cannon, vehicle_ram, vehicle_engine, tower_upgrade, tower_sell`;
 game `gate_hit, gate_alarm, gate_destroyed, gate_rebuilt, round_start, round_end, intermission, boss_warning, purchase, ui_click, ui_hover, ui_back, ui_error, terminal_open, credits, xp_gain, victory, defeat, countdown_tick`.
 
@@ -413,6 +413,7 @@ registered as `ctx.targets` where robots can attack them.
 stratagems.loadout [ids] (up to LOADOUT_SLOTS = 8 per player), menuOpen, sequence [], ready (id|null), cooldowns {id: secondsLeft}
 stratagems.deployables []
 stratagems.debugCall(id, position)   // resolve immediately at position (testing)
+stratagems.zones [], addZone(pos, r, life, color, type), smokeBlocks(a, b)   // telegraphs / areas (see Call-in expansion)
 ```
 StratagemUI: left-side list of the (up to 8) loadout items with icon, name, arrow code
 (glyphs light up as typed), cost, cooldown/insufficient-credit state.
@@ -781,3 +782,40 @@ nominal timeouts. Run the two tests one at a time against `npx vite build && npx
   Draw calls at 100 robots match the pre-overhaul build (low 1746, high 3172). No per-frame allocations show in heap
   sampling (~200 KB over 12 frames, all event-time).
 
+
+## Call-in expansion (owner: STRATAGEMS) — `src/data/callins.js`, `src/data/supplies.js`, `src/game/callins/`
+18 offense + 12 supply call-ins (merged into `STRATAGEMS`, so armory / loadout / uplink pick them up) and 8 more
+intermission supplies.
+* **Data** `data/callins.js`: usual fields + `incoming` ('orbital' | 'jet' | 'pod' | 'artillery' | 'siren' arrival
+  sound), `flyover` (gunship pass), `zone` (telegraph radius shown on the ground + minimap during the call-in delay),
+  `who` ('personal' | 'squad' | 'team', prefixed into `desc` and tagged in the uplink), `icon` (sprite id = call-in id).
+  Supply codes start with ◀, the new offense codes with ▲/▶; the prefix check in data/stratagems.js covers them.
+* **Handlers** `game/callins/offense.js` (`OFFENSE_HANDLERS`) and `supply.js` (`SUPPLY_HANDLERS`), one per `kind`,
+  `handler(S, def, pos, dir, pid)`; `Stratagems._resolve` falls through to them. Host / solo only; visuals via
+  `ctx.effects` (replicated by NetFx), pods / drones as deployable rows (`drop_pod`, `repair_drone`, `unit_drone`).
+  Timed effects use `common.every(S, fn)` (a deployable that runs until fn returns false).
+* **Safety**: strikes never damage gates, the core or towers. Friendly fire is `common.squadFF` — every squad member
+  (local player and remote proxies) takes the Projectiles.explode rule (35 % × 50 % at the centre, nothing past 80 %
+  of the radius); strikes call `projectiles.explode(..., {ff: false})` so the host's own player is not hit twice. DoT
+  areas (gas, fire, laser spot) hurt players at 20 %. Sunbreaker is lethal inside ~19 m by design.
+* **Zones** `Stratagems.addZone(pos, r, life, color, type)` — ring + disc mesh (shared geometries), `zones[]` drawn by
+  the minimap; on the host recorded as NetFx `['Z', x,y,z, r, color, life, typeIdx]` (`ZONE_TYPES` = strike, gas,
+  smoke, fire, heal). Clients never create zones themselves (their beacon telegraph comes back from the host).
+  `smoke` zones block robot line of sight (`EnemyManager._los` → `Stratagems.smokeBlocks`).
+* **Personal buffs** `game/callins/buffs.js` `applyBuff(ctx, g)` on the local player: `ammo, gr, heal, sh` (overshield,
+  absorbs damage first, cap 250, cleared on death), `sp/spT` (speed), `ar/arT` (damage taken), `life`, `txt`.
+  `giveBuff(ctx, who, g)` applies locally or sends `grant {k: 'buff', ...g}` to that client (net/supply.js applyGrant).
+  Player fields: `overshield`, `speedBoostT/Mult`, `armorBuffT/Mult`; HUD shows them next to health.
+* **Who pays**: always the caller's own wallet (`_throw` / `remoteCall`, unchanged). Squad crates give one pull per
+  squad member until the uses run out; medic station / stim reach everyone in range; Salvage Cache pays every wallet
+  (`payAll`); gate crew / maintenance pulse / tower overhaul are team world state.
+* **Weapon pods** (LMG / Thumper / Rail Lance) reuse the `weapon` kind → `weapons.giveSupportWeapon(id)` (slot 3);
+  WeaponSystem is unchanged.
+* **Intermission supplies** `data/supplies.js` `INTERMISSION_SUPPLIES` ({id, cost, grant | weapon | towers | xp, need?});
+  `net/supply.js` prices and applies them (buyer's wallet; `towerkit` repairs every tower, `intel` adds XP to the
+  buyer's wallet); IntermissionUI lists them after the basics.
+* **Tests** `scripts/smoke.mjs` step "expansion call-ins": every new offense call-in via `debugCall` on stunned robot
+  clusters must deal damage (smoke must create a LOS-blocking zone), every supply call-in and intermission supply must
+  apply (exact charge), every new call-in has an icon. `scripts/coop-smoke.mjs`: the client calls Cluster Payload +
+  Munitions Crate paid from its own wallet; the telegraph zone, bomblet blasts and pod replicate and the crate restocks
+  the client. `window.__GAME__.data` exposes the call-in / supply tables for tests.
