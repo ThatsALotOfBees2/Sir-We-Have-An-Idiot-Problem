@@ -2,6 +2,7 @@
 import { buildWarden, buildHornet, buildLongbow, buildBulwark } from './rifles.js';
 import { buildEmber, buildStormcaller, buildLance } from './energy.js';
 import { buildThumper, buildHammer } from './heavy.js';
+import { CATALOG } from './catalog.js';
 import { buildSidekick, buildStinger, buildVerdict, buildHacksaw, buildBreaker } from './sidearms.js';
 
 export const BUILDERS = {
@@ -19,4 +20,5 @@ export const BUILDERS = {
   mp_stinger: buildStinger,
   sg_sawedoff: buildHacksaw,
   rl_hammer: buildHammer,
+  ...CATALOG,
 };
