@@ -22,11 +22,13 @@ export default {
     const H = (d, side) => 12 + 18 * smooth(0.3, 0.7, fbm2(d * 0.011 + 3, side * 4.1 + 1.3, 3, 7)) + (side === 0 ? 6 : 0);
     const profile = (o) => {
       const h = H(o.d, o.side);
-      const cols = [[0, -0.6], [0.12, 0.25, 0.4], [0.6, 1.1, 0.6], [1.0, 2.2]];
-      let e = 1.1;
+      // sand talus banked against the foot (shallow enough for the sand top layer), so the wall
+      // grows out of the floor instead of meeting it in a hard seam
+      const cols = [[0, -0.5], [0.8, 0.1, 0.3], [1.6, 0.5, 0.5], [2.2, 1.3, 0.6], [2.55, 2.2]];
+      let e = 2.6;
       for (let j = 1; j <= 8; j++) {
         const t = j / 8;
-        e = 1.1 + t * h * 0.06 + LEDGES[j - 1] * (0.6 + 0.4 * fbm2(o.d * 0.05, j, 1, 3));
+        e = 2.6 + t * h * 0.06 + LEDGES[j - 1] * (0.6 + 0.4 * fbm2(o.d * 0.05, j, 1, 3));
         cols.push([e, 2.2 + (h - 2.2) * t]);
       }
       const n = fbm2(o.d * 0.02, o.side * 2, 2, 9);
@@ -98,7 +100,7 @@ export default {
       if (f.part !== 'left' && f.part !== 'right') continue;
       if (f.d < W.startClear || f.d > W.baseStart || cpDistance(W, f.d) < 9) continue;
       const hgt = 4.5 + ((f.s * 7) % 3);
-      const base = f.p.clone().addScaledVector(f.n, 1.2).setY(hgt);
+      const base = f.p.clone().addScaledVector(f.n, 2.7).setY(hgt);
       const inward = f.n.clone().negate();
       const lampPos = base.clone().addScaledVector(inward, 0.9);
       W.B.place(W.kit.lampBracket, W.M('steelDark'), base.x, base.y, base.z, Math.atan2(inward.x, inward.z));

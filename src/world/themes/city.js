@@ -14,7 +14,7 @@ function shopTextures() {
     const R = rng(emissive ? 'shopE' : 'shopE');
     g.fillStyle = emissive ? '#000' : '#1c1a20'; g.fillRect(0, 0, w, h);
     const n = 4, sw = w / n;
-    const tints = ['#d8a060', '#60b8d0', '#d070b0', '#90c070', '#d8c098'];
+    const tints = ['#d8a868', '#80b0c0', '#c090b0', '#a0b890', '#e0c8a0'];
     for (let i = 0; i < n; i++) {
       const x = i * sw;
       const shut = R() < 0.3;
@@ -23,12 +23,27 @@ function shopTextures() {
       if (shut) {
         if (!emissive) { g.fillStyle = '#4a4a50'; g.fillRect(x + 10, h * 0.15, sw - 20, h * 0.85); g.fillStyle = '#2a2a2e'; for (let y = h * 0.15; y < h; y += 6) g.fillRect(x + 10, y, sw - 20, 2); }
       } else {
-        g.fillStyle = emissive ? tint : '#101418';
-        g.fillRect(x + 12, h * 0.2, sw * 0.62, h * 0.7);
+        const wx = x + 12, wy = h * 0.2, ww = sw * 0.62, wh = h * 0.7;
+        if (emissive) {
+          // a lit interior seen through glass: bright ceiling, falling off to a dim floor,
+          // shelving / customers in silhouette, ceiling light strips (not a flat pastel panel)
+          const gr = g.createLinearGradient(0, wy, 0, wy + wh);
+          gr.addColorStop(0, tint); gr.addColorStop(0.35, tint); gr.addColorStop(1, '#000');
+          g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
+          g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(wx, wy, ww, wh);
+          g.fillStyle = 'rgba(255,248,230,0.85)';
+          for (let k = 0; k < 3; k++) g.fillRect(wx + 6 + k * ww / 3, wy + 3, ww / 3 - 14, 2);
+          g.fillStyle = 'rgba(0,0,0,0.6)';
+          for (let k = 0; k < 3; k++) g.fillRect(wx, wy + wh * (0.42 + k * 0.17), ww, 2);
+          for (let k = 0; k < 6; k++) g.fillRect(wx + R() * ww * 0.9, wy + wh * (0.25 + R() * 0.4), 3 + R() * 12, wh);
+        } else { g.fillStyle = '#101418'; g.fillRect(wx, wy, ww, wh); }
         g.fillStyle = emissive ? '#000' : '#1a1a1e';
-        for (let k = 1; k < 3; k++) g.fillRect(x + 12 + (sw * 0.62 * k) / 3, h * 0.2, 3, h * 0.7);
-        if (emissive) { g.fillStyle = 'rgba(0,0,0,0.5)'; for (let k = 0; k < 4; k++) g.fillRect(x + 20 + R() * sw * 0.5, h * 0.55 + R() * h * 0.3, 10 + R() * 20, h); }
-        g.fillStyle = emissive ? 'rgba(255,240,220,0.35)' : '#15181c';
+        for (let k = 1; k < 3; k++) g.fillRect(wx + (ww * k) / 3, wy, 3, wh);
+        if (emissive) {
+          const gr = g.createLinearGradient(0, h * 0.25, 0, h);
+          gr.addColorStop(0, 'rgba(255,236,210,0.28)'); gr.addColorStop(1, 'rgba(255,236,210,0.03)');
+          g.fillStyle = gr;
+        } else g.fillStyle = '#15181c';
         g.fillRect(x + sw * 0.7, h * 0.25, sw * 0.22, h * 0.75);
       }
       // sign band above
@@ -77,7 +92,7 @@ export default {
     });
     const roofMat = M.register('roof', new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.9, metalness: 0.1 }));
     const shop = shopTextures();
-    const shopMat = M.register('shopfront', new THREE.MeshStandardMaterial({ map: shop.map, emissiveMap: shop.emissive, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3, metalness: 0.4 }));
+    const shopMat = M.register('shopfront', new THREE.MeshStandardMaterial({ map: shop.map, emissiveMap: shop.emissive, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.4 }));
     const awnMat = M.register('awning', new THREE.MeshStandardMaterial({ map: awningTex(), roughness: 0.8, side: THREE.DoubleSide }));
     const trimMat = M.register('trim', new THREE.MeshStandardMaterial({ color: 0x55525c, roughness: 0.7, metalness: 0.3 }));
 

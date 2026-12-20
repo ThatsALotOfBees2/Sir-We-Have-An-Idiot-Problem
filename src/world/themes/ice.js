@@ -24,12 +24,15 @@ export default {
     const profile = (o) => {
       const h = H(o.d, o.side);
       const n = fbm2(o.d * 0.06, o.side, 2, 5);
-      const cols = [[0, -0.6], [0.2, 0.3, 0.3], [0.9, 0.9, 0.5], [1.3, 1.6]];
+      // snow banked against the foot of the wall (slope < 45 deg -> the snow top layer covers it,
+      // no bare dirty band where the wall meets the floor), then rock steps with snowy shelves
+      const cols = [[0, -0.4], [0.9, 0.15, 0.3], [1.9, 0.75, 0.5], [2.6, 1.6]];
       const steps = 7;
+      let shelfAcc = 0;
       for (let j = 1; j <= steps; j++) {
         const t = j / steps;
-        const shelf = (j % 3 === 0) ? 1.2 * n : 0;
-        cols.push([1.4 + t * h * 0.12 + shelf + Math.sin(j * 2.3 + o.d * 0.1) * 0.35, 1.6 + (h - 1.6) * t]);
+        if (j % 3 === 0 || (j === 5 && n > 0.5)) shelfAcc += 1.6 + 2.2 * n;
+        cols.push([2.7 + t * h * 0.12 + shelfAcc + Math.sin(j * 2.3 + o.d * 0.1) * 0.35, 1.6 + (h - 1.6) * t]);
       }
       const e = cols[cols.length - 1][0];
       cols.push([e + 1.2, h + 0.8], [e + 5, h + 1.6], [e + 12, h + 2 + n * 3], [e + 22, h + 3 + n * 5], [e + 32, h + 5 + n * 6]);
