@@ -274,7 +274,7 @@ export function buildHacksaw() {
   }
   b.markerG('eject', [0, Y, 0.08]);
   b.markerG('rh', [0, 0, 0], 'body', [rake, 0, 0]);
-  const lhRest = [0, 0.04, 0.17], lhRestR = [90, 0, 0];
+  const lhRest = [0, 0.04, 0.17], lhRestR = [90, -90, 0];
   b.markerG('lh', lhRest, 'body', lhRestR);
   const gun = b.build(decalMaterial('sg_sawedoff', ['SO-2 HACKSAW', '12 GA', 'DOUBLE TROUBLE'], '#e8b818'));
   const open = 34;
@@ -376,7 +376,7 @@ export function buildBreaker() {
   b.add('vm_shell', 'brass', latheZ([[0.0106, -0.032], [0.0106, -0.018]], 12));
   b.markerG('eject', [-0.022, 0.08, 0.09]);
   b.markerG('rh', [0, 0, 0], 'body', [16, 0, 0]);
-  const lhRest = [0, MY, 0.345], lhRestR = [90, 0, 0];
+  const lhRest = [0, MY, 0.345], lhRestR = [90, -90, 0];
   b.markerG('lh', lhRest, 'pump', lhRestR);
   const gun = b.build(decalMaterial('sg_breaker', ['SG-12 BREAKER', '12 GA MAGNUM', 'SN 12-60117-B', 'PUMP ACTION'], '#e8b818'));
   return {

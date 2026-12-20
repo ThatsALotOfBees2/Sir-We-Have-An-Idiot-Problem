@@ -68,7 +68,7 @@ export function buildEmber() {
   b.add('body', 'black', xf(box(0.004, 0.02, 0.034, 0.002), [0.0262, 0.1, -0.1]));
   b.marker('display', [0.0285, 0.1, -0.1], 'body', [0, 90, 0]);
   b.markerG('rh', [0, 0, 0], 'body', [14, 0, 0]);
-  const lhRest = [0, 0.05, 0.23], lhRestR = [90, 0, 0];
+  const lhRest = [0, 0.05, 0.23], lhRestR = [90, -90, 0];
   b.markerG('lh', lhRest, 'body', lhRestR);
   const gun = b.build(decalMaterial('plasma_ember', ['PX-2 EMBER', 'PLASMA CELL 24', 'WARNING: 9000K'], '#40e8ff'));
   let heatK = 0;
