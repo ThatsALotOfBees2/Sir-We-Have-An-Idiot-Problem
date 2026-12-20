@@ -34,6 +34,7 @@ export const MOVE = {
 };
 
 const _o = new THREE.Vector3();
+const _sv = new THREE.Vector3(), _sd = new THREE.Vector3(), _sf = new THREE.Vector3(), _sr = new THREE.Vector3();
 
 export class Player {
   constructor(ctx) {
@@ -158,7 +159,7 @@ export class Player {
   _respawn() {
     const cp = this.ctx.chokepoints.active().cp;
     this.maxHealth = this.ctx.mods.stats.maxHealth;
-    this.health = this.maxHealth; this.alive = true;
+    this.health = this.maxHealth; this.alive = true; this.spectating = null;
     this.teleport(this._spawnPoint(cp), cp.lookYaw);
     this.tacStamina = 1; this.slideK = 0; this.crouchK = 0; this._slideCd = 0;
     this.ctx.weapons?.refillAmmo(0.5);
@@ -208,6 +209,35 @@ export class Player {
     const dh = hf - hb;
     return Math.abs(dh) > 0.35 ? 0 : dh / (2 * r);
   }
+  /** Co-op, out of reinforcements: over-the-shoulder camera on a living squad-mate.
+   *  [LMB]/[Space] next, [RMB] previous. Returns false when there is nobody to watch. */
+  _spectate(dt) {
+    const ctx = this.ctx, av = ctx.net?.avatars;
+    if (!av || ctx.game.over) return false;
+    const allies = [...av.map.values()].filter((a) => a.state?.a && a.hist.length).sort((a, b) => a.pid - b.pid);
+    if (!allies.length) return false;
+    const input = ctx.input;
+    let i = allies.findIndex((a) => a.pid === this.spectating?.pid);
+    const step = input.pressed('fire') || input.pressed('jump') ? 1 : input.pressed('aim') ? -1 : 0;
+    const snap = i < 0 || step !== 0;
+    i = ((i < 0 ? 0 : i + step) % allies.length + allies.length) % allies.length;
+    const a = allies[i];
+    this.spectating = { pid: a.pid, name: a.name, index: i, count: allies.length };
+    input.consumeMouse();
+    // camera: behind and a little right of the ally's head, looking where they look
+    const cam = ctx.camera, yaw = a.yaw, pitch = clamp(a.pitch, -0.9, 0.9);
+    const head = _sv.set(a.position.x, a.position.y + 1.65, a.position.z);
+    _sf.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    _sr.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    _sd.copy(_sf).negate().addScaledVector(_sr, 0.25).setY(_sd.y + 0.18).normalize();
+    let dist = 3.4;
+    const hit = ctx.world?.raycast?.(head, _sd, dist + 0.3);
+    if (hit) dist = Math.max(0.6, hit.distance - 0.3); // don't clip through canyon walls
+    const want = head.addScaledVector(_sd, dist);
+    if (snap) cam.position.copy(want); else cam.position.lerp(want, Math.min(1, dt * 12));
+    cam.rotation.set(pitch, yaw, 0);
+    return true;
+  }
 
   update(dt) {
     const ctx = this.ctx, input = ctx.input, stats = ctx.mods.stats, cam = ctx.camera;
@@ -217,6 +247,8 @@ export class Player {
       this.deathT += dt;
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0 && !ctx.game.over) this._respawn();
+      if (this.outOfLives && this.deathT > 2 && this._spectate(dt)) return;
+      this.spectating = null;
       cam.position.set(this.position.x, this.position.y + Math.max(0.3, this.eyeHeight - this.deathT * 3), this.position.z);
       cam.rotation.set(this.pitch, this.yaw, Math.min(0.6, this.deathT));
       return;

@@ -76,7 +76,7 @@ export function buildWarden() {
   b.marker('sight', ret);
   // rear flip-up sight (folded) + front post
   b.add('body', 'black', xf(box(0.016, 0.008, 0.016, 0.002), [0, 0.123, -0.03]));
-  frontPost(b, 'body', 0.415, 0.118, 'black', null);
+  frontPost(b, 'body', 0.415, 0.118, 'black', null, true);
   // bolt (visible through ejection port) + charging handle
   b.node('bolt', 'body', [0, 0.094, 0.08]);
   b.add('bolt', 'steelLight', xf(box(0.004, 0.012, 0.046, 0.0015), [-0.0158, 0, 0]));
@@ -334,7 +334,7 @@ export function buildBulwark() {
   b.add('body', 'polymer', profile(fillet([[-0.1, 0.12], [-0.34, 0.112], [-0.34, 0.012], [-0.3, 0.0], [-0.18, 0.04], [-0.1, 0.05]], [0, 0.008, 0.008, 0.012, 0.03, 0]), 0.044, 0.008, [fillet([[-0.16, 0.1], [-0.28, 0.095], [-0.28, 0.03], [-0.2, 0.06]], 0.01).reverse()]));
   b.add('body', 'rubber', xf(box(0.048, 0.12, 0.014, 0.006, 2), [0, 0.06, -0.345]));
   // iron sights
-  frontPost(b, 'body', 0.47, Y + 0.028, 'black', 'g_tritium');
+  frontPost(b, 'body', 0.47, Y + 0.028, 'black', null, true);
   b.add('body', 'black', xf(box(0.024, 0.016, 0.012, 0.003), [0, 0.15, -0.05]));
   // reflex optic on cover (moves with cover)
   const ret = reflexSight(b, 'cover', 0.02, 0.022, { w: 0.034, h: 0.032, len: 0.05 });

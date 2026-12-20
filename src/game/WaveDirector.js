@@ -38,12 +38,14 @@ export class WaveDirector {
 
   _buildWave(round) {
     const diff = this.ctx.difficulty;
-    let budget = BALANCE.waveBudget(round, diff);
+    // co-op: squad size at the start of each wave (joins/leaves take effect next wave)
+    this.playerMult = BALANCE.playerMult(this.ctx.net?.playerCount || 1);
+    let budget = Math.round(BALANCE.waveBudget(round, diff) * this.playerMult);
     const pool = REGULAR_ENEMY_IDS.filter((id) => ENEMIES[id].minRound <= round);
     const q = [];
     const counts = {};
     let guard = 0;
-    while (budget > 0 && guard++ < 3000) {
+    while (budget > 0 && guard++ < 6000) {
       const id = weightedPick(pool, (i) => {
         const d = ENEMIES[i];
         if (d.threat > budget + 1) return 0;
@@ -139,7 +141,7 @@ export class WaveDirector {
       return;
     }
     // combat
-    const cap = Math.min(BALANCE.maxAliveCap, BALANCE.maxAliveBase + this.round * BALANCE.maxAlivePerRound);
+    const cap = Math.min(BALANCE.maxAliveCap, Math.round((BALANCE.maxAliveBase + this.round * BALANCE.maxAlivePerRound) * (this.playerMult || 1)));
     this.spawnT -= dt;
     if (this.queue.length && this.spawnT <= 0 && ctx.enemies.count() < cap) {
       const id = this.queue[0];

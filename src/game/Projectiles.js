@@ -21,7 +21,7 @@ export class Projectiles {
   spawn(o) {
     const p = {
       team: o.team || 'enemy', position: o.position.clone(), velocity: o.velocity.clone(), gravity: o.gravity || 0,
-      damage: o.damage || 0, type: o.type || 'energy', splashRadius: o.splashRadius || 0, splashDamage: o.splashDamage || 0,
+      damage: o.damage || 0, type: o.type || 'energy', splashRadius: o.splashRadius || 0, splashDamage: o.splashDamage || 0, armorScale: o.armorScale || 0,
       radius: o.radius || 0.1, life: o.life || 5, visual: o.visual || 'bolt', source: o.source || o.team, owner: o.owner,
       fuse: o.fuse, bounce: o.bounce, onImpact: o.onImpact, alive: true, t: 0,
       // co-op: cosmetic = replica of a projectile simulated elsewhere (no damage, no splash)
@@ -40,8 +40,9 @@ export class Projectiles {
   addShield(s) { this.shields.push(s); return s; }
   removeShield(s) { const i = this.shields.indexOf(s); if (i >= 0) this.shields.splice(i, 1); }
 
-  /** Radius damage. team 'player' hurts robots (and the player at 35%); team 'enemy' hurts friendly targets. */
-  explode(pos, radius, damage, { type = 'explosive', team = 'player', source = 'player', falloff = true, visual = true, color } = {}) {
+  /** Radius damage. team 'player' hurts robots (and the player at 35%); team 'enemy' hurts friendly targets.
+   *  armorScale > 0: armour soaks the blast (x max(0.15, 1 - armor*armorScale)) - swarm-clearing ordnance like the mortar sentry. */
+  explode(pos, radius, damage, { type = 'explosive', team = 'player', source = 'player', falloff = true, visual = true, color, armorScale = 0 } = {}) {
     const ctx = this.ctx;
     if (visual) {
       ctx.effects.explosion(pos, radius, { color });
@@ -52,7 +53,7 @@ export class Projectiles {
       for (const e of ctx.enemies.query(pos, radius + 1)) {
         const d = Math.max(0, e.position.distanceTo(pos) - e.radius);
         if (d > radius) continue;
-        const k = falloff ? 1 - (d / radius) * 0.6 : 1;
+        const k = (falloff ? 1 - (d / radius) * 0.6 : 1) * (armorScale ? Math.max(0.15, 1 - (e.def.armor || 0) * armorScale) : 1);
         ctx.enemies.damage(e, damage * k * mult, { type, source, point: e.position, splash: true });
       }
       const pd = ctx.player.position.distanceTo(pos);
@@ -151,7 +152,7 @@ export class Projectiles {
       ctx.enemies.damage(hit.enemy, p.damage, { type: p.type, source: p.source, point: hit.point, headshot: hit.part === 'head', part: hit.part, dir: p.velocity.clone().normalize() });
     }
     if (p.team === 'enemy' && hit.kind === 'target' && p.damage > 0) hit.target.takeDamage(p.damage, { type: p.type, source: 'enemy', point: hit.point });
-    if (p.splashRadius > 0) this.explode(hit.point, p.splashRadius, p.splashDamage || p.damage, { type: p.type === 'energy' ? 'energy' : 'explosive', team: p.team, source: p.source, color: p.visual === 'plasma' ? 0x40e0ff : undefined });
+    if (p.splashRadius > 0) this.explode(hit.point, p.splashRadius, p.splashDamage || p.damage, { type: p.type === 'energy' ? 'energy' : 'explosive', team: p.team, source: p.source, color: p.visual === 'plasma' ? 0x40e0ff : undefined, armorScale: p.armorScale });
     else ctx.effects.impact(hit.point, hit.normal, p.type === 'energy' ? 'energy' : 'spark');
   }
   _remove(i) { const p = this.list[i]; p.alive = false; this.group.remove(p.mesh); this.list.splice(i, 1); }

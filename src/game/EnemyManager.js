@@ -347,7 +347,13 @@ export class EnemyManager {
       // menders hover behind the nearest ally
       let ally = null, bd = Infinity;
       for (const o of this.list) if (o !== e && !o.def.followsPack) { const d = Math.abs(o.pathDist - e.pathDist); if (d < bd) { bd = d; ally = o; } }
-      if (ally) { wantDist = ally.pathDist - 3; wantLat = ally.lateral; }
+      e.escortY = null;
+      if (ally?.def.escortHover != null) {
+        // big walkers (Titan): hover dead centre of the body, between the legs, instead of clipping a thigh
+        const slot = e.id % 3;
+        wantDist = ally.pathDist + (slot === 1 ? 0.6 : slot === 2 ? -0.6 : 0); wantLat = ally.lateral;
+        e.escortY = ally.def.escortHover - (slot ? 0.45 : 0);
+      } else if (ally) { wantDist = ally.pathDist - 3; wantLat = ally.lateral; }
       else {
         // nobody left to mend: hurry to the active gate and hover in plain sight there
         // (a lone mender must not stall the end of a round at the far end of the lane)
@@ -369,7 +375,12 @@ export class EnemyManager {
     e.pathDist = clamp(e.pathDist, 0, lane.length - 1);
     const prev = _m.copy(e.position);
     lane.pointAt(e.pathDist, e.lateral, e.position);
-    e.position.y = e.flying ? def.hoverHeight + Math.sin(a.time * 1.5 + e.id) * 0.4 : 0;
+    if (e.flying) {
+      // escorts ease between their tucked-in height and normal hover; smaller bob so they stay clear of the legs
+      const baseY = e.escortY ?? def.hoverHeight;
+      e.hoverY = e.hoverY == null ? baseY : e.hoverY + (baseY - e.hoverY) * Math.min(1, dt * 2.5);
+      e.position.y = e.hoverY + Math.sin(a.time * 1.5 + e.id) * (e.escortY != null ? 0.12 : 0.4);
+    } else e.position.y = 0;
     const moved = _w.subVectors(e.position, prev).setY(0);
     const groundSpeed = moved.length() / Math.max(dt, 1e-4);
     a.speed = groundSpeed; a.moving = groundSpeed > 0.2;

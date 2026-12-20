@@ -260,6 +260,26 @@ await step('client death + respawn', async () => {
   assert(await A.evaluate(() => !window.__GAME__.game.over), 'run ended on a single client death');
 });
 
+await step('out of reinforcements -> spectate squad-mate', async () => {
+  await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.lives = 0; p.takeDamage(1e6, null, { type: 'energy' }); });
+  assert(await B.evaluate(() => window.__GAME__.ctx.player.outOfLives), 'client not out of lives');
+  await until(B, () => window.__GAME__.ctx.player.spectating?.name === 'Alpha', null, 60000, 'client spectating Alpha');
+  await B.waitForTimeout(1200);
+  const s = await B.evaluate(() => {
+    const { ctx, net } = window.__GAME__; const a = net.avatars.get(1); ctx.camera.updateMatrixWorld();
+    const v = a.rig.root.position.clone(); v.y += 1.2; const d = v.distanceTo(ctx.camera.position); v.project(ctx.camera);
+    return { d: +d.toFixed(2), sx: +v.x.toFixed(2), sy: +v.y.toFixed(2), spec: document.querySelector('.death')?.classList.contains('spec'), cap: document.querySelector('.death .s')?.textContent };
+  });
+  console.log('     spectate:', JSON.stringify(s));
+  await B.screenshot({ path: `${out}/client_spectating.png` });
+  assert(s.d < 6 && Math.abs(s.sx) < 0.6 && Math.abs(s.sy) < 0.8, 'spectate camera not framing the squad-mate');
+  assert(s.spec && /Spectating Alpha/.test(s.cap || ''), 'spectate caption missing');
+  assert(await A.evaluate(() => !window.__GAME__.game.over), 'run ended while a squad-mate was still alive');
+  await B.evaluate(() => window.__GAME__.ctx.player.addLife(1));
+  await B.evaluate(() => { window.__GAME__.ctx.player.respawnTimer = 0.3; });
+  await until(B, () => window.__GAME__.ctx.player.alive && !window.__GAME__.ctx.player.spectating, null, 30000, 'client back in the fight');
+});
+
 await step('pause menu does not pause co-op', async () => {
   const paused = await A.evaluate(() => { const { ctx, game } = window.__GAME__; game.openModal(ctx.ui.pause); const p = game.paused; game.closeModal(); return p; });
   assert(paused === false, 'pause menu paused the co-op simulation');

@@ -77,8 +77,9 @@ export const STRATAGEMS = {
     id: 'sentry_mortar', name: 'Mortar Sentry', category: 'defense', kind: 'turret', turret: 'mortar',
     code: ['D', 'U', 'R', 'R', 'D'], creditCost: 260, cooldown: 33, callInDelay: 3,
     silverCost: 1500, unlockedByDefault: false, color: 0x4dd17a,
-    desc: 'Lobs explosive shells at distant robots. 500 HP. Stays until destroyed.',
-    params: { hp: 500, lifetime: Infinity, damage: 160, splashRadius: 5, fireRate: 0.5, range: 90, minRange: 12, damageType: 'explosive' },
+    desc: 'Shells the thickest crowds of robots. Shreds swarms; armour shrugs it off. 500 HP. Stays until destroyed.',
+    // armorScale: blast damage x max(0.15, 1 - armor*1.2) -> tank 15%, titan 34%, crusher 46%, gunner 58%, scrapper 100%
+    params: { hp: 500, lifetime: Infinity, damage: 110, splashRadius: 6.5, fireRate: 0.55, range: 90, minRange: 12, armorScale: 1.2, damageType: 'explosive' },
   },
   tesla_tower: {
     id: 'tesla_tower', name: 'Tesla Tower', category: 'defense', kind: 'turret', turret: 'tesla',
