@@ -31,6 +31,7 @@ export const SKEL = {
   ],
   thumb: { cmc: [0.022, -0.013, 0.016], len: [0.038, 0.030, 0.026], r: [0.0128, 0.0109, 0.0099] },
   palmHalf: 0.0135, // half thickness of the palm at the contact zone
+  id: 'proc',
 };
 // angle layout: [f0 mcp, f0 pip, f0 dip, f1..., f3 dip, thumb yaw, thumb pitch, thumb roll, thumb mcp, thumb ip] (radians)
 export const NA = 17;
@@ -146,10 +147,11 @@ function chainPts(base, lens, ang, out) {
  *       roll       deg, rotate about the finger axis
  *       lift       extra palm gap (m)
  *       hint       [ulnar, dorsal] natural forearm direction from the wrist (used as IK elbow hint)
+ * skel: hand skeleton (SKEL = procedural hand; the skinned arms pass their measured one, see player/fpArms.js).
  * Returns { wp: Vector3, wq: Quaternion (wrist in grip frame), ang: Float32Array(NA), hint: Vector3 (hand frame) }.
  */
-export function fitGrip(opts = {}, side = 1) {
-  const key = JSON.stringify(opts) + side;
+export function fitGrip(opts = {}, side = 1, skel = SKEL) {
+  const key = JSON.stringify(opts) + side + skel.id;
   if (FIT_CACHE.has(key)) return FIT_CACHE.get(key);
   const a = opts.a ?? 0.016, b = opts.b ?? 0.022;
   const zc = opts.zc ?? 0.083 - b * 1.05;
@@ -157,9 +159,9 @@ export function fitGrip(opts = {}, side = 1) {
   // hand frame -> grip frame rotation: X_H = +Y_g, Y_H = -X_g, Z_H = +Z_g, then beta about Y_H, roll about Z_H
   const R = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1));
   R.multiply(new THREE.Matrix4().makeRotationY(beta)).multiply(new THREE.Matrix4().makeRotationZ(roll));
-  const yc = -(SKEL.palmHalf + a + (opts.lift ?? 0.0012));
+  const yc = -(skel.palmHalf + a + (opts.lift ?? 0.0012));
   // along-axis placement: put the index MCP at the trigger height (or `top`)
-  const idx = SKEL.fingers[0].mcp;
+  const idx = skel.fingers[0].mcp;
   const targetY = opts.trigger ? opts.trigger.y - 0.004 : (opts.top ?? 0.026);
   const rot = (v) => v.clone().applyMatrix4(new THREE.Matrix4().extractRotation(R));
   const solveX = () => {
@@ -186,7 +188,7 @@ export function fitGrip(opts = {}, side = 1) {
   const pts = [];
   // ---- fingers: curl each joint until the finger touches the grip
   const MAX = [96 * D2R, 108 * D2R, 82 * D2R], STEP = 1.5 * D2R;
-  SKEL.fingers.forEach((f, fi) => {
+  skel.fingers.forEach((f, fi) => {
     const base = new THREE.Matrix4().makeTranslation(...f.mcp).multiply(new THREE.Matrix4().makeRotationY(f.splay * D2R));
     const A = [-6 * D2R, 4 * D2R, 3 * D2R];
     if (fi === 0 && opts.trigger) return; // solved below
@@ -202,7 +204,7 @@ export function fitGrip(opts = {}, side = 1) {
   });
   // ---- trigger finger: planar search so the distal pad rests on the trigger
   if (opts.trigger) {
-    const f = SKEL.fingers[0];
+    const f = skel.fingers[0];
     const base = new THREE.Matrix4().makeTranslation(...f.mcp).multiply(new THREE.Matrix4().makeRotationY(f.splay * D2R));
     const T = new THREE.Vector3(0, opts.trigger.y, opts.trigger.z).applyMatrix4(new THREE.Matrix4().copy(H2G).invert());
     let best = Infinity, bm = 0, bp = 0;
@@ -225,7 +227,7 @@ export function fitGrip(opts = {}, side = 1) {
     ang[0] = bm; ang[1] = bp; ang[2] = bp * 0.55;
   }
   // ---- thumb
-  const th = SKEL.thumb;
+  const th = skel.thumb;
   const style = opts.thumb || 'side';
   // [yaw, pitch (toward the palm), roll, curl sign]
   // [yaw, pitch (toward the palm), roll, curl sign, back-off direction of the pitch when the straight thumb penetrates]
@@ -238,7 +240,8 @@ export function fitGrip(opts = {}, side = 1) {
   // raise the thumb until its straight chain clears the grip, then curl the two outer joints onto it
   const back = TS[4];
   while (hits(chainPts(tbase(tx), th.len, TA, pts), th.r, 0, 0.95) && tx > -20 * D2R && tx < 125 * D2R) tx += STEP * back;
-  const tmax = [0, 75 * D2R, 80 * D2R];
+  // 'along': the thumb lies nearly straight on top of the handguard instead of hooking back over it
+  const tmax = style === 'along' ? [0, 14 * D2R, 10 * D2R] : [0, 75 * D2R, 80 * D2R];
   for (let j = 1; j < 3; j++) {
     while (Math.abs(TA[j]) < tmax[j]) {
       TA[j] += STEP * sgn;
@@ -283,19 +286,36 @@ export function freePose(kind = 'relaxed') {
 
 // ------------------------------------------------------------------ Hand
 export class Hand {
-  constructor(side = 1) {
-    if (!GEO) GEO = buildGeo();
+  /**
+   * side 1 = right, -1 = left. skel: joint layout (SKEL by default). meshes = false builds the
+   * joint frames only (the skinned arms read them, see player/fpArms.js).
+   */
+  constructor(side = 1, skel = SKEL, meshes = true) {
+    if (meshes && !GEO) GEO = buildGeo();
     this.side = side;
     this.group = new THREE.Group();          // grip frame (attachments such as held shells live here)
     this.group.name = side > 0 ? 'handR' : 'handL';
     this.wrist = new THREE.Group();          // hand frame
     this.group.add(this.wrist);
-    const add = (parent, g, mat) => { const m = new THREE.Mesh(geo(g, side), M(mat)); m.frustumCulled = false; parent.add(m); return m; };
-    add(this.wrist, GEO.palm, 'glove');
-    add(this.wrist, GEO.strap, 'gloveGrip');
-    add(this.wrist, GEO.armor, 'gloveArmor');
+    // helper points for the arm IK (hand frame)
+    this.hintNode = new THREE.Object3D(); this.wrist.add(this.hintNode);
+    this.dorsalNode = new THREE.Object3D(); this.dorsalNode.position.set(0, 0.06, 0); this.wrist.add(this.dorsalNode);
+    this.ang = new Float32Array(NA);
+    this.build(skel, meshes);
+  }
+  /** (Re)build the finger / thumb joint chains (and meshes) for a skeleton. */
+  build(skel, meshes) {
+    const side = this.side;
+    for (const o of this.wrist.children.slice()) if (o !== this.hintNode && o !== this.dorsalNode) this.wrist.remove(o);
+    this.skel = skel; this.meshes = meshes;
+    const add = (parent, g, mat) => { if (!meshes) return null; const m = new THREE.Mesh(geo(g, side), M(mat)); m.frustumCulled = false; parent.add(m); return m; };
+    if (meshes) {
+      add(this.wrist, GEO.palm, 'glove');
+      add(this.wrist, GEO.strap, 'gloveGrip');
+      add(this.wrist, GEO.armor, 'gloveArmor');
+    }
     this.joints = [];
-    SKEL.fingers.forEach((f, fi) => {
+    skel.fingers.forEach((f, fi) => {
       let parent = this.wrist;
       const js = [];
       for (let j = 0; j < 3; j++) {
@@ -304,33 +324,30 @@ export class Hand {
         if (j === 0) jn.position.set(f.mcp[0] * side, f.mcp[1], f.mcp[2]);
         else jn.position.set(0, 0, f.len[j - 1]);
         parent.add(jn);
-        add(jn, GEO.f[fi][j], j === 2 ? 'gloveGrip' : 'glove');
+        if (meshes) add(jn, GEO.f[fi][j], j === 2 ? 'gloveGrip' : 'glove');
         js.push(jn);
         parent = jn;
       }
       this.joints.push(js);
     });
-    const th = SKEL.thumb;
+    const th = skel.thumb;
     this.thumbBase = new THREE.Group();
     this.thumbBase.position.set(th.cmc[0] * side, th.cmc[1], th.cmc[2]);
     this.wrist.add(this.thumbBase);
     this.thumbPitch = new THREE.Group(); this.thumbBase.add(this.thumbPitch);
-    add(this.thumbPitch, GEO.t[0], 'glove');
+    add(this.thumbPitch, GEO?.t[0], 'glove');
     this.t1 = new THREE.Group(); this.t1.position.z = th.len[0]; this.thumbPitch.add(this.t1);
-    add(this.t1, GEO.t[1], 'glove');
+    add(this.t1, GEO?.t[1], 'glove');
     this.t2 = new THREE.Group(); this.t2.position.z = th.len[1]; this.t1.add(this.t2);
-    add(this.t2, GEO.t[2], 'gloveGrip');
-    // helper points for the arm IK (hand frame)
-    this.hintNode = new THREE.Object3D(); this.wrist.add(this.hintNode);
-    this.dorsalNode = new THREE.Object3D(); this.dorsalNode.position.set(0, 0.06, 0); this.wrist.add(this.dorsalNode);
-    this.ang = new Float32Array(NA);
+    add(this.t2, GEO?.t[2], 'gloveGrip');
+    this.setAngles(this.ang);
   }
   /** Set the joint angles (side-correct). */
   setAngles(A) {
     const s = this.side;
     for (let f = 0; f < 4; f++) {
       const js = this.joints[f];
-      js[0].rotation.set(A[f * 3], SKEL.fingers[f].splay * D2R * s, 0);
+      js[0].rotation.set(A[f * 3], this.skel.fingers[f].splay * D2R * s, 0);
       js[1].rotation.x = A[f * 3 + 1];
       js[2].rotation.x = A[f * 3 + 2];
     }
@@ -399,6 +416,7 @@ export class Arm {
   constructor(side) {
     const G = armGeometry();
     this.side = side;
+    this.lf = FOREARM_LEN; this.lu = UPPER_LEN;   // the skinned arms set their own bone lengths
     this.fore = new THREE.Group();
     const mk = (p, g, mat) => { const m = new THREE.Mesh(g, M(mat)); m.frustumCulled = false; p.add(m); };
     mk(this.fore, G.glove, 'glove'); mk(this.fore, G.sleeve, 'sleeve'); mk(this.fore, G.dark, 'sleeveDark'); mk(this.fore, G.pad, 'gloveArmor');
@@ -406,19 +424,21 @@ export class Arm {
     mk(this.upper, G.upS, 'sleeve'); mk(this.upper, G.upD, 'sleeveDark');
     if (side < 0) { this.upper.scale.x = 1; }
     this.elbow = new THREE.Vector3();
+    this.shoulder = new THREE.Vector3();   // (virtual) shoulder actually used by the last solve
   }
   /**
    * Solve in root (camera) space. wrist, hint (point the forearm would naturally aim at),
    * dorsal (point above the back of the hand), shoulder, bias (preferred elbow direction).
    */
   solve(wrist, hint, dorsal, shoulder, bias) {
-    const LF = FOREARM_LEN, LU = UPPER_LEN;
+    const LF = this.lf, LU = this.lu;
     _s.copy(shoulder);
     _ax.subVectors(_s, wrist);
     let d = _ax.length();
     const maxD = (LF + LU) * 0.975, minD = Math.abs(LU - LF) + 0.06;
     if (d > maxD) { _s.copy(wrist).addScaledVector(_ax, maxD / d); d = maxD; }   // virtual shoulder slides toward the hand (off-screen)
     else if (d < minD) { _s.copy(wrist).addScaledVector(_ax, minD / Math.max(1e-4, d)); d = minD; }
+    this.shoulder.copy(_s);
     _ax.subVectors(_s, wrist).multiplyScalar(1 / d);
     const along = (LF * LF - LU * LU + d * d) / (2 * d);
     const h = Math.sqrt(Math.max(0, LF * LF - along * along));
