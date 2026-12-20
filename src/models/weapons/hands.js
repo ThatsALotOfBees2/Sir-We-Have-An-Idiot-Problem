@@ -16,7 +16,12 @@
 // with the index finger optionally reaching a trigger. Hand.apply() then poses
 // the hand from (blended) fits every frame.
 import * as THREE from 'three';
-import { M, box, merge, xf, latheZ, torusZ, limb } from './kit.js';
+import { M as KM, box, merge, xf, latheZ, torusZ, limb } from './kit.js';
+
+// Robot trooper look (matches the third-person squad-mate): tan armour-plated fingers that read against black
+// guns, dark mechanical joints / forearm, steel rings and a cyan light strip.
+const ROBOT = { glove: 'tan', gloveGrip: 'polySmooth', gloveArmor: 'olive', sleeve: 'polySmooth', sleeveDark: 'steel', armor: 'tan', joint: 'steel', light: 'g_cyan' };
+const M = (k) => KM(ROBOT[k] || k);
 
 const D2R = Math.PI / 180;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -85,14 +90,17 @@ function buildGeo() {
     xf(box(0.066, 0.0065, 0.019, 0.003, 2), [0.0, 0.0178, 0.079], [4, 0, 0]),   // knuckle guard
     xf(box(0.044, 0.005, 0.034, 0.0022, 2), [-0.002, 0.0175, 0.044], [-3, 0, 0]), // back-of-hand plate
   ];
+  armor.push(xf(box(0.03, 0.006, 0.022, 0.002, 2), [0.004, 0.0215, 0.012], [-6, 0, 0]));   // wrist plate
+  const bolts = [-0.021, -0.007, 0.007, 0.021].map((x) => xf(new THREE.CylinderGeometry(0.0035, 0.0035, 0.004, 8), [x, 0.0215, 0.079], [0, 0, 0]));
+  const light = [xf(box(0.016, 0.0025, 0.004, 0.001, 1), [-0.002, 0.0208, 0.044], [-3, 0, 0])];
   const G = {
-    palm: merge(glove), strap: merge(strap), armor: merge(armor),
+    palm: merge(glove), strap: merge(strap), armor: merge(armor), bolts: merge(bolts), light: merge(light),
     f: SKEL.fingers.map((f) => f.len.map((L, j) => phalanx(L, f.r[j], j < 2 ? f.r[j + 1] : f.r[j] * 0.9, j === 2))),
     t: SKEL.thumb.len.map((L, j) => phalanx(L, SKEL.thumb.r[j], j < 2 ? SKEL.thumb.r[j + 1] : SKEL.thumb.r[j] * 0.9, j === 2)),
   };
   G.f.forEach((a) => a.forEach((g) => (g.userData.shared = true)));
   G.t.forEach((g) => (g.userData.shared = true));
-  for (const k of ['palm', 'strap', 'armor']) G[k].userData.shared = true;
+  for (const k of ['palm', 'strap', 'armor', 'bolts', 'light']) G[k].userData.shared = true;
   return G;
 }
 const MIRROR = new Map();
@@ -313,6 +321,8 @@ export class Hand {
       add(this.wrist, GEO.palm, 'glove');
       add(this.wrist, GEO.strap, 'gloveGrip');
       add(this.wrist, GEO.armor, 'gloveArmor');
+      add(this.wrist, GEO.bolts, 'joint');
+      add(this.wrist, GEO.light, 'light');
     }
     this.joints = [];
     skel.fingers.forEach((f, fi) => {
@@ -390,20 +400,28 @@ function armGeometry() {
   const glove = [ovalTube([[0.0001, -0.03], [0.02, -0.028], [0.0248, -0.018], [0.0258, 0.012], [0.0276, 0.045], [0.0292, 0.066], [0.028, 0.074]], 18, fsx, fsy)];
   // sleeve: tapered forearm (wrist slim, muscle belly two-thirds up, elbow), cinched cuff rolled over the gauntlet
   const sleeve = [ovalTube([[0.0292, 0.058], [0.0325, 0.072], [0.034, 0.1], [0.0368, 0.14], [0.0384, 0.18], [0.0378, 0.215], [0.036, L - 0.01], [0.0352, L + 0.03]], 20, fsx, fsy)];
-  const folds = [[0.084, 7, 0.0026, 0.0332], [0.118, -10, 0.002, 0.0352], [0.16, 5, 0.0018, 0.0375], [0.205, -6, 0.0022, 0.0376], [0.236, 9, 0.0019, 0.0366]];
-  for (const [z, tilt, r, R] of folds) sleeve.push(xf(torusZ(R, r, 20, 5, Math.PI * 1.25), [0, 0, z], [tilt, tilt * 0.5, 205 + tilt * 4], [fsx(z), fsy(z), 1]));
-  const dark = [
-    xf(torusZ(0.0312, 0.004, 20, 6), [0, 0, 0.064], null, [fsx(0.064), fsy(0.064), 1]), // elastic cuff
-    xf(box(0.022, 0.005, 0.03, 0.002, 2), [0, 0.0335 * fsy(0.1), 0.1], [-4, 0, 0]),    // velcro tab
+  const light = [xf(box(0.006, 0.003, 0.1, 0.001, 1), [0.012, 0.0405 * fsy(0.15), 0.15], [-2.5, 0, 0])];
+  // robot forearm: mechanical core (sleeve slot), ribbed steel rings, armour shell on the back + outer side, light strip
+  const dark = [];
+  for (const z of [0.07, 0.085, 0.235]) dark.push(xf(torusZ(0.0335, 0.0042, 20, 6), [0, 0, z], null, [fsx(z), fsy(z), 1]));
+  const armor = [
+    xf(box(0.05, 0.008, 0.13, 0.003, 2), [0, 0.036 * fsy(0.15), 0.155], [-2.5, 0, 0]),               // dorsal plate
+    xf(box(0.008, 0.04, 0.12, 0.003, 2), [-0.041 * fsx(0.15), 0.004, 0.16], [0, 2, 0]),               // outer plates
+    xf(box(0.008, 0.036, 0.1, 0.003, 2), [0.04 * fsx(0.15), 0.004, 0.165], [0, -2, 0]),
+    xf(box(0.034, 0.007, 0.05, 0.003, 2), [0, 0.04 * fsy(0.1), 0.215], [-8, 0, 0]),                   // elbow-side lip
+    xf(box(0.046, 0.007, 0.11, 0.003, 2), [0, -0.035 * fsy(0.15), 0.16], [2, 0, 0]),                  // belly plate
   ];
-  // elbow: soft pad + seam
-  const pad = [xf(new THREE.SphereGeometry(0.041, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), [0, -0.004, L + 0.004], [-90, 0, 0], [1.02, 0.98, 0.78])];
+  light.push(xf(box(0.005, 0.003, 0.07, 0.001, 1), [-0.01, -0.0395 * fsy(0.15), 0.16], [2, 0, 0]));
+  // elbow joint
+  const pad = [xf(new THREE.SphereGeometry(0.038, 14, 10), [0, -0.002, L + 0.004], null, [1.02, 0.95, 0.9]),
+    xf(torusZ(0.03, 0.006, 16, 6), [0, 0, L - 0.02])];
   // upper arm (+Z from the elbow toward the shoulder), long enough to leave the screen
   const usx = () => 1.04, usy = () => 0.95;
-  const upS = [ovalTube([[0.04, -0.01], [0.0435, 0.05], [0.047, 0.15], [0.051, 0.3], [0.054, 0.5]], 18, usx, usy)];
-  for (const [z, tilt] of [[0.06, 7], [0.11, -9], [0.17, 5]]) upS.push(xf(torusZ(0.0442 + z * 0.02, 0.0026, 18, 5, Math.PI * 1.3), [0, 0, z], [tilt, 0, 160], [1.04, 0.95, 1]));
-  const upD = [xf(box(0.016, 0.034, 0.11, 0.004, 2), [0.048, 0.0, 0.22], [0, 4, 0])];
-  ARM = { glove: merge(glove), sleeve: merge(sleeve), dark: merge(dark), pad: merge(pad), upS: merge(upS), upD: merge(upD) };
+  const upS = [ovalTube([[0.036, -0.01], [0.04, 0.05], [0.043, 0.15], [0.047, 0.3], [0.05, 0.5]], 18, usx, usy)];
+  const upD = [xf(torusZ(0.04, 0.005, 18, 6), [0, 0, 0.045], null, [1.04, 0.95, 1])];
+  const upA = [xf(box(0.06, 0.01, 0.2, 0.004, 2), [0, 0.042, 0.17], [-1.5, 0, 0]), xf(box(0.01, 0.05, 0.18, 0.004, 2), [0.047, 0.0, 0.2], [0, 2, 0]), xf(box(0.01, 0.05, 0.18, 0.004, 2), [-0.047, 0.0, 0.2], [0, -2, 0])];
+  const upL = [xf(box(0.005, 0.003, 0.14, 0.001, 1), [-0.016, 0.0475, 0.18], [-1.5, 0, 0])];
+  ARM = { glove: merge(glove), sleeve: merge(sleeve), dark: merge(dark), pad: merge(pad), armor: merge(armor), light: merge(light), upS: merge(upS), upD: merge(upD), upA: merge(upA), upL: merge(upL) };
   for (const g of Object.values(ARM)) g.userData.shared = true;
   return ARM;
 }
@@ -419,9 +437,10 @@ export class Arm {
     this.lf = FOREARM_LEN; this.lu = UPPER_LEN;   // the skinned arms set their own bone lengths
     this.fore = new THREE.Group();
     const mk = (p, g, mat) => { const m = new THREE.Mesh(g, M(mat)); m.frustumCulled = false; p.add(m); };
-    mk(this.fore, G.glove, 'glove'); mk(this.fore, G.sleeve, 'sleeve'); mk(this.fore, G.dark, 'sleeveDark'); mk(this.fore, G.pad, 'gloveArmor');
+    mk(this.fore, G.glove, 'glove'); mk(this.fore, G.sleeve, 'sleeve'); mk(this.fore, G.dark, 'joint'); mk(this.fore, G.pad, 'joint');
+    mk(this.fore, G.armor, 'armor'); mk(this.fore, G.light, 'light');
     this.upper = new THREE.Group();
-    mk(this.upper, G.upS, 'sleeve'); mk(this.upper, G.upD, 'sleeveDark');
+    mk(this.upper, G.upS, 'sleeve'); mk(this.upper, G.upD, 'joint'); mk(this.upper, G.upA, 'armor'); mk(this.upper, G.upL, 'light');
     if (side < 0) { this.upper.scale.x = 1; }
     this.elbow = new THREE.Vector3();
     this.shoulder = new THREE.Vector3();   // (virtual) shoulder actually used by the last solve

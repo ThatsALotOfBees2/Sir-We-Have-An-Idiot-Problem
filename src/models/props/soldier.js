@@ -5,9 +5,10 @@
 // Rocketbox soldier (src/models/player/soldierRig.js: AnimationMixer state machine + aim / arm / finger IK)
 // once its GLB + baked clips load; stays procedural on load failure.
 // opts.variant: 'a' | 'b' | number (parity) picks the soldier model; default alternates per instance.
+// opts.accent: hex glow colour, or opts.accentIndex into TROOPER_ACCENTS (per player).
 import * as THREE from 'three';
 import { haloSprite } from './kit.js';
-import { procSoldier } from './soldierProc.js';
+import { procSoldier, TROOPER_ACCENTS } from './soldierProc.js';
 import { loadSoldier, loadAnims, playerModelsEnabled } from '../player/assets.js';
 import { createSoldierRig } from '../player/soldierRig.js';
 
@@ -21,7 +22,8 @@ export function soldier(opts = {}) {
   if (variant !== 'a' && variant !== 'b') variant = 'a';
   const root = new THREE.Group();
   root.name = 'soldier';
-  const proc = procSoldier();
+  const accent = opts.accent ?? TROOPER_ACCENTS[Math.abs(Math.round(opts.accentIndex ?? 0)) % TROOPER_ACCENTS.length];
+  const proc = procSoldier({ accent });
   root.add(proc.root);
   let active = proc, real = null, weaponId = null, disposed = false, token = 0;
 
