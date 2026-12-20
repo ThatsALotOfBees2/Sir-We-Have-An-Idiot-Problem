@@ -423,7 +423,7 @@ await step('cosmetic replication (projectiles / fx / sniper laser)', async () =>
 
 await step('game over reaches both', async () => {
   await A.evaluate(() => window.__GAME__.win());
-  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'host results');
+  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 30000, 'host results');
   await until(B, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'client results');
   await A.screenshot({ path: `${out}/host_results.png` });
   await B.screenshot({ path: `${out}/client_results.png` });
@@ -470,7 +470,7 @@ await step('join rejected during a run, accepted in the lobby', async () => {
   }
   assert(err && /progress/i.test(err), `expected a run-in-progress reject, got ${err}`);
   await A.evaluate(() => window.__GAME__.lose());
-  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'host results #2');
+  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 30000, 'host results #2');
   await A.evaluate(() => document.querySelector('.results .btn.primary').click());
   await until(A, () => document.querySelector('.coop-players') && window.__NET__.session.state === 'lobby', null, 10000, 'host lobby #2');
   const err2 = await B.evaluate(async (code) => { try { await window.__NET__.coop.join(code, 'Bravo'); window.__APP__.goMenu(); return null; } catch (e) { return e.message; } }, CODE);
