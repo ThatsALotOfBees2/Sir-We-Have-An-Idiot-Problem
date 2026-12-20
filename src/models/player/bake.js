@@ -1,4 +1,4 @@
-// Dev-only: retarget the Mesh2Motion (CC0) rifle clips and the Rocketbox walk/idle onto the
+// Dev-only: retarget the Mesh2Motion (CC0) rifle clips and the Rocketbox walk onto the
 // Rocketbox biped and print compact JSON for public/models/player/anims.json.
 // Used by qa.html?bake=1 with the source GLBs copied to /__bake/ (not shipped).
 import * as THREE from 'three';
@@ -41,9 +41,9 @@ function retarget(model, src, clip) {
 }
 
 /** Resample any clip at FPS into the compact format. Root motion (pelvis X/Z) removed. */
-function compact(model, clip, name, { keepBones } = {}) {
+function compact(model, clip, name, { keepBones, dy = 0 } = {}) {
   const mixer = new THREE.AnimationMixer(model);
-  const act = mixer.clipAction(clip); act.play();
+  const act = mixer.clipAction(clip); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play();
   const frames = Math.max(2, Math.round(clip.duration * FPS) + 1);
   const bones = [];
   for (const t of clip.tracks) {
@@ -57,13 +57,13 @@ function compact(model, clip, name, { keepBones } = {}) {
   const data = bones.map(() => []);
   let x0 = null;
   for (let f = 0; f < frames; f++) {
-    mixer.setTime(Math.min(clip.duration, f / FPS));
+    mixer.setTime(Math.min(clip.duration - 1e-4, f / FPS));   // (t = duration would wrap to frame 0)
     bones.forEach(([b, k], i) => {
       if (k === 'q') data[i].push(Math.round(b.quaternion.x * 1e4), Math.round(b.quaternion.y * 1e4), Math.round(b.quaternion.z * 1e4), Math.round(b.quaternion.w * 1e4));
       else {
         const r = rest.get(b).p;
         if (!x0) x0 = b.position.clone();
-        data[i].push(Math.round(r.x * 1e3), Math.round(b.position.y * 1e3), Math.round(r.z * 1e3));
+        data[i].push(Math.round(r.x * 1e3), Math.round((b.position.y + dy) * 1e3), Math.round(r.z * 1e3));
       }
     });
   }
@@ -81,12 +81,12 @@ export async function bake(loader, modelUrl) {
   for (const [file, src, name] of m2m) {
     const s = await loader.loadAsync(`/__bake/${file}.glb`);
     const c = retarget(model, s, s.animations.find((a) => a.name === src));
-    clips.push(compact(model, c, name));
+    clips.push(compact(model, c, name, { dy: -0.034 }));   // Mesh2Motion hips sit ~3.4 cm higher: plant the feet
   }
   const rb = await loader.loadAsync('/__bake/rocketbox-anims-male.glb');
-  for (const [src, name] of [['walk', 'walk'], ['idle', 'idle']]) {
+  for (const [src, name] of [['walk', 'walk']]) {
     const c = rb.animations.find((a) => a.name === src);
     clips.push(compact(model, c, name));
   }
-  return { fps: FPS, source: 'Mesh2Motion (CC0) rifle clips retargeted + Microsoft Rocketbox (MIT) walk/idle', clips };
+  return { fps: FPS, source: 'Mesh2Motion (CC0) rifle clips retargeted + Microsoft Rocketbox (MIT) walk', clips };
 }

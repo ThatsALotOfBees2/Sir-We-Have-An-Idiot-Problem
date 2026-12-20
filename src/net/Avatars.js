@@ -1,6 +1,7 @@
 // Remote squad-mates rendered as animated third-person soldiers with a
 // nameplate. Uses PROP_FACTORIES.soldier when the props module provides it
-// ({ root, update(dt, {speed, moving, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air}), setWeapon(id) }),
+// ({ root, update(dt, {speed, moving, moveYaw, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air, moveState}),
+// setWeapon(id) }; a Rocketbox soldier once its assets load, variant picked from the pid so squad-mates differ),
 // otherwise a simple built-in trooper.
 //
 // State in (per remote pid, ~20 Hz): {x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out,ms}
@@ -80,6 +81,14 @@ function fallbackSoldier() {
   };
 }
 
+/** Stable 0/1 model variant per player id (numbers by parity, strings by a small hash). */
+function pidVariant(pid) {
+  if (typeof pid === 'number') return Math.abs(Math.round(pid)) % 2;
+  let h = 0;
+  for (const ch of String(pid)) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(h) % 2;
+}
+
 function makeNameplate() {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
@@ -119,7 +128,7 @@ export class Avatars {
 
   _create(pid) {
     let rig = null;
-    try { rig = PROP_FACTORIES.soldier ? PROP_FACTORIES.soldier({}) : null; } catch (e) { console.warn('[net] soldier prop failed, using fallback', e); }
+    try { rig = PROP_FACTORIES.soldier ? PROP_FACTORIES.soldier({ variant: pidVariant(pid) }) : null; } catch (e) { console.warn('[net] soldier prop failed, using fallback', e); }
     if (!rig?.root) rig = fallbackSoldier();
     const plate = makeNameplate();
     plate.sprite.position.y = 2.25;
@@ -184,10 +193,13 @@ export class Avatars {
       root.rotation.y = a.yaw + Math.PI;
       a.firingT -= dt;
       const speed = Math.hypot(a.velocity.x, a.velocity.z);
+      // travel direction relative to facing (0 = forward, ±π/2 = strafe, ±π = backwards); the rig faces -Z rotated by yaw
+      const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw);
+      const moveYaw = Math.atan2(-a.velocity.x * cy + a.velocity.z * sy, -a.velocity.x * sy - a.velocity.z * cy);
       const ms = at(MOVE_STATES, num(st.ms), 'idle');
       const slide = ms === 'slide', tacSprint = ms === 'tacsprint';
       a.rig.update?.(dt, {
-        speed, moving: speed > 0.4, aimPitch: a.pitch, firing: a.firingT > 0, crouch: !!st.cr, dead: !st.a, time: this.time,
+        speed, moving: speed > 0.4, moveYaw, aimPitch: a.pitch, firing: a.firingT > 0, crouch: !!st.cr, dead: !st.a, time: this.time,
         sprint: tacSprint || ms === 'sprint' || (st.ms === undefined && speed > 7), tacSprint, slide, air: ms === 'air', moveState: ms,
       });
       a.plate.draw(a.name, num(st.hp) / Math.max(1, num(st.mhp, 100)), !!st.a);
