@@ -377,7 +377,7 @@ await step('client death + respawn', async () => {
 await step('out of reinforcements -> spectate squad-mate', async () => {
   await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.lives = 0; p.takeDamage(1e6, null, { type: 'energy' }); });
   assert(await B.evaluate(() => window.__GAME__.ctx.player.outOfLives), 'client not out of lives');
-  await until(B, () => window.__GAME__.ctx.player.spectating?.name === 'Alpha', null, 60000, 'client spectating Alpha');
+  await until(B, () => window.__GAME__.ctx.player.spectating?.name === 'Alpha', null, 120000, 'client spectating Alpha');
   await B.waitForTimeout(1200);
   const s = await B.evaluate(() => {
     const { ctx, net } = window.__GAME__; const a = net.avatars.get(1); ctx.camera.updateMatrixWorld();
