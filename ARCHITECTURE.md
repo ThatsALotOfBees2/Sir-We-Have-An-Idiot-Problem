@@ -1,0 +1,439 @@
+# Architecture & module contracts
+
+First-person roguelike tower defense in **Three.js** (r187), bundled by **Vite**.
+Plain modern JavaScript (ES modules, no TypeScript). Everything is procedural:
+models, textures, animation and audio are generated in code — no asset files.
+
+```
+index.html / src/main.js     App: renderer, input, audio; menu <-> game switch
+viewer.html / src/viewer.js  Model viewer for visual QA (not part of the game)
+src/core/                    events, input, save (profile), audio, utils
+src/data/                    ALL tuning data: weapons, stratagems, enemies, maps, modifiers, balance
+src/models/                  Procedural 3D models + their animation rigs
+src/world/                   MapBuilder: terrain, lane walls, props, sky, weather, collision
+src/game/                    Game (orchestrator) + gameplay systems
+src/ui/                      DOM UI (menus, HUD, modals) + ui.css
+scripts/                     shot.mjs (screenshots), smoke.mjs (automated playtest)
+```
+
+## Game rules (the design)
+
+* A map is one winding lane from the robot **spawn** to the **base**. Along it
+  are **5 chokepoints**, each closed by a **gate** (cp index 0..4; index 4 is
+  the **core** — if it falls, the run is lost).
+* Robots walk the lane and stop to attack the **first standing gate** ahead of
+  them (or a barricade). When a gate is destroyed they pour through to the next.
+  The **active chokepoint** = the first standing gate. Flyers ignore gates.
+* The player (first person) can walk the whole lane; gates are IFF barriers —
+  they block robots, not the player.
+* **Rounds**: pregame (20s) → round 1 → short break → ... After every **5
+  rounds** an **intermission** (45s or ready-up) where credits are spent at the
+  supply panel (B): repair / rebuild gates, ammo, grenades, reinforcements.
+  Boss joins every 10th round. Surviving `map.rounds` rounds = victory.
+* **Credits** (from kills) pay for **stratagems** (call-in items) — hold
+  `Q`, type the arrow code with WASD/arrows, release, then click to
+  throw the beacon. Credits also buy supplies in intermission.
+* **XP** (from kills) buys run **modifiers** at the **shop terminals** behind
+  chokepoint 3 and chokepoint 5 (cp index 2 and 4). Press `E` at a terminal.
+* Player has `BALANCE.reinforcements` lives (+ modifiers). On death: respawn
+  after 8s at the active chokepoint. Out of lives = loss.
+* Run end (win or lose) awards **Silver** → menu **Armory** unlocks weapons,
+  stratagems and maps permanently.
+
+## Conventions
+
+* Units: metres, seconds, radians. **Y up.** Ground is `y = 0` in the lane.
+* **Models face +Z** in local space. A system orients a model toward
+  direction `d` with `root.rotation.y = Math.atan2(d.x, d.z)`.
+* Every system class: `constructor(ctx)`, `update(dt)`, `dispose()`.
+  `dispose()` must remove everything it added to the scene / DOM / events.
+* Use `ctx.events` for cross-system notifications (names below). Systems may
+  also call each other's public methods directly through `ctx`.
+* Shared geometry/materials: mark `userData.shared = true` so
+  `disposeObject()` (core/utils.js) leaves them alone.
+* Performance budget: 60 robots + 10 turrets + effects at 60 fps on a mid-range
+  laptop. Share geometries/materials per robot type; no per-frame allocation in
+  hot paths (reuse vectors); keep draw calls per robot modest (< ~40 meshes, merge
+  static parts with `BufferGeometryUtils.mergeGeometries` where possible).
+* Visual style: stylised-realistic hard-surface sci-fi. PBR `MeshStandardMaterial`
+  with metalness/roughness variation, bevelled shapes (`RoundedBoxGeometry`,
+  `ExtrudeGeometry` with bevel, `LatheGeometry`, `CapsuleGeometry`), panel lines,
+  rivets, hazard stripes, emissive eyes/vents that **bloom** (bloom pass
+  threshold ≈ 0.82, so emissive colours need intensity > 1 — use
+  `sharedGlow()` from models/materials.js). Robots read as hostile: red/orange
+  optics. Friendly tech reads as green/blue.
+
+## The `ctx` object (built in src/game/Game.js)
+
+```js
+ctx = {
+  game,                 // Game instance: openModal(m,...args), closeModal(), toggleModal(m), exitToMenu(), abandon(), finish(won, reason)
+  renderer, scene, camera,   // main scene + PerspectiveCamera (rotation.order 'YXZ'; Player drives it)
+  vmScene, vmCamera,    // viewmodel scene/camera (rendered after a depth clear). WeaponSystem adds rigs to vmCamera.
+  input,                // core/input.js Input: is(action), pressed(action), released(action), consumeMouse(), locked
+  audio,                // core/audio.js engine (see below)
+  events,               // EventBus
+  profile, settings,    // save profile + profile.settings
+  loadout,              // {primary, secondary, stratagems:[ids], map}
+  mapDef, difficulty,   // data/maps.js entry, mapDef.difficulty
+  quality,              // {pixelRatio, shadows, shadowSize, bloom}
+  targets,              // game/Targets.js registry of things robots can attack
+  time: {now, dt, scale},
+  uiOpen,               // true while a modal is open (don't read mouse/keys for gameplay)
+  economy: {credits, xp, addCredits(n, reason), spendCredits(n, reason)->bool, addXp(n, reason), spendXp(n, reason)->bool},
+  runStats: {kills, headshots, damageDealt, creditsEarned, xpEarned, roundsCleared, bossesKilled, stratagemsCalled, deaths, shotsFired, shotsHit, killsByType},
+  debug: {startRound, god, credits, xp, noSave},
+  world, player, weapons, enemies, projectiles, effects, chokepoints, waves, stratagems, mods,
+  ui: {hud, stratagem, shop, intermission, pause, results},
+}
+```
+
+Update order each frame (Game.update): `player → weapons → stratagems → enemies
+→ projectiles → chokepoints → waves → effects → world`, then every `ctx.ui.*.update(rawDt)`.
+When `game.paused` (pause/results modal) gameplay systems are not updated.
+When `ctx.uiOpen` is true (any modal) gameplay should ignore mouse look/fire/keys.
+
+## Events
+
+| name | payload |
+|---|---|
+| `game:start` | `{map}` |
+| `game:over` | summary `{mapId, mapName, won, reason, silver, roundsCleared, totalRounds, kills, bossesKilled, time, stats}` |
+| `game:victory` | `{}` — emitted by WaveDirector after the final round; Game handles the rest |
+| `round:start` | `{round, totalRounds, isBoss, budget}` |
+| `round:end` | `{round}` |
+| `intermission:start` | `{round, duration}` |
+| `intermission:end` | `{round}` |
+| `pregame:start` | `{duration}` |
+| `enemy:spawned` | `{enemy}` |
+| `enemy:damaged` | `{enemy, amount, headshot, crit, point, type, source}` |
+| `enemy:killed` | `{enemy, def, position, headshot, source}` — Game pays credits/xp |
+| `player:damaged` | `{amount, from: Vector3\|null, health}` |
+| `player:healed` | `{amount, health}` |
+| `player:died` | `{livesLeft}` |
+| `player:respawned` | `{}` |
+| `player:outOfLives` | `{}` — Game ends the run |
+| `gate:damaged` | `{index, hp, maxHp}` |
+| `gate:destroyed` | `{index}` — index 4 ends the run (Game listens) |
+| `gate:repaired` / `gate:rebuilt` | `{index, hp, maxHp}` |
+| `chokepoint:active` | `{index}` — active chokepoint changed |
+| `credits:changed` / `xp:changed` | `{credits\|xp, delta, reason}` |
+| `weapon:fired` | `{weaponId}` |
+| `weapon:switched` | `{slot, weaponId}` |
+| `weapon:reload` | `{weaponId, duration}` |
+| `hit:marker` | `{headshot, kill, crit}` — HUD hitmarker |
+| `stratagem:menu` | `{open}` |
+| `stratagem:input` | `{seq, matches:[ids]}` |
+| `stratagem:ready` | `{id}` — code complete, beacon in hand |
+| `stratagem:called` | `{id, position}` — beacon thrown & paid |
+| `stratagem:impact` | `{id, position}` |
+| `mod:purchased` | `{id, stacks}` |
+| `notify` | `{text, kind: 'info'\|'good'\|'warn'\|'error'\|'boss', duration?}` — HUD toast |
+| `announce` | `{title, subtitle?, kind?}` — big centre-screen banner (round start, boss, gate lost) |
+
+## Module contracts
+
+### core/audio.js — `createAudio()` → AudioEngine (owner: AUDIO)
+Procedural WebAudio (oscillators, noise buffers, filters, convolver reverb). No files.
+```js
+unlock()                                  // resume AudioContext on first gesture (safe to call repeatedly)
+setVolumes({master, music, sfx})          // 0..1
+play(name, {volume=1, pitch=1, position=null, ...}) -> void   // position = Vector3 → 3D panned (PannerNode)
+loop(name, {volume, pitch, position}) -> {stop(fadeSec), setVolume(v), setPitch(p), setPosition(v3)}
+playMusic(track)   // 'menu' | 'combat' | 'intermission' | 'boss' | 'victory' | 'defeat'  — procedural music, crossfade
+stopMusic()
+updateListener(camera)                    // per frame
+```
+Sound names (all must exist; unknown names are a silent no-op + one console.warn):
+weapons `rifle, smg, shotgun, dmr, lmg, plasma, arc, grenade_launcher, railgun, railgun_charge, pistol, revolver, machine_pistol, sawedoff, rocket, dry_fire, reload_start, reload_end, shell_insert, pump, equip, heat_vent`;
+impacts `hit_metal, hit_head, hit_armor, hit_ground, kill_confirm, explosion_small, explosion, explosion_big, grenade_bounce`;
+robots `robot_step, robot_step_heavy, robot_laser, robot_cannon, robot_minigun, robot_melee, robot_death, robot_death_big, sniper_charge, robot_alert, drone_buzz (loop), tank_engine (loop), boss_roar, mortar_whistle, heal_beam, cloak`;
+player `player_hurt, player_death, footstep, jump, land, low_health (loop), heartbeat`;
+stratagems `strat_open, strat_key, strat_error, strat_ready, beacon_throw, beacon_land, beacon_loop (loop), pod_incoming, pod_land, orbital_incoming, jet_flyby, turret_deploy, turret_fire_mg, turret_fire_mortar, turret_fire_tesla, mine_arm, mine_beep, shield_up, shield_hit, ems_blast, napalm, railcannon_charge, drone_weld (loop)`;
+game `gate_hit, gate_alarm, gate_destroyed, gate_rebuilt, round_start, round_end, intermission, boss_warning, purchase, ui_click, ui_hover, ui_back, ui_error, terminal_open, credits, xp_gain, victory, defeat, countdown_tick`.
+
+### models/robots.js — `createRobot(typeId)` → RobotRig (owner: ROBOTS)
+One distinct, detailed model + procedural animation per `ENEMIES` id (15 types).
+```js
+rig = {
+  root: THREE.Group,         // origin at ground between the feet, faces +Z; height ≈ def.height (titan ≈ 9m)
+  radius, height,            // match ENEMIES[typeId]
+  hitboxes: [{ node: Object3D, offset: Vector3, radius, part }],
+      // spheres in node-local space; part ∈ 'head' | 'body' | 'core' | 'rear' | 'shield' | 'limb'
+      // EnemyManager computes world centres via node.localToWorld(offset.clone()) each frame.
+      // 'head' = headshot multiplier; 'core'/'rear' = weakSpot multiplier; 'shield' blocks (shieldbearer).
+  muzzles: [Object3D],       // projectile / beam origins (world pos via getWorldPosition)
+  eyes: Object3D | null,     // where the sniper laser / drone eye glows from
+  update(dt, anim),          // anim = { state, speed, moving, attackT, aimYaw, aimPitch, hitFlash, cloak, stunned, time, healTarget? }
+      // state ∈ 'idle' | 'walk' | 'attack' | 'windup' | 'stunned' | 'dead'
+      // speed = current ground speed m/s (drive stride/cadence from it so feet don't slide)
+      // attackT 0..1 progress of the current attack/windup animation
+      // aimYaw/aimPitch = radians the upper body / turret / head should rotate relative to root
+      // hitFlash 0..1 (flash emissive white/red), cloak 0..1 (stalker opacity → 0), stunned → twitch + sparks
+  attack(),                  // one-shot: plays the attack motion (swing, recoil, slam, cannon kick)
+  flinch(dirLocal),          // one-shot: hit reaction
+  die(impulseDir) -> seconds // plays death (collapse / topple / break apart into pieces); returns duration
+  deathDone: boolean,        // true when the corpse can be removed (EnemyManager then disposes it)
+  setShield?(hp01),          // shieldbearer: plate damage state; 0 = plate destroyed/dropped
+  dispose(),
+}
+export const ROBOT_IDS
+```
+Animation quality bar: articulated hierarchies (hips → thighs → shins → feet,
+torso → arms → forearms → hands / weapons, head), walk cycles with weight shift,
+bob and counter-rotation; idle breathing/scanning; anticipation + follow-through
+on attacks; deaths that are physical (topple with gravity, pieces scatter).
+Tank: tracks with scrolling texture + turret yaw + cannon recoil. Drones/menders/
+overseer: hover bob, rotors/thrusters. Titan: giant stomping mech with core weak spot.
+
+### models/weapons.js (owner: WEAPONS-ART)
+```js
+createViewmodel(weaponId) -> ViewmodelRig
+  rig.root               // add to ctx.vmCamera. Includes gloved hands + forearms holding the gun.
+  rig.muzzle             // Object3D at the muzzle (for flash)
+  rig.eject              // Object3D at ejection port (for casings) — may be null
+  rig.update(dt, s)      // s = { ads 0..1, moveSpeed01, sprint, grounded, lookDelta:{x,y}, reloading, reloadT 0..1,
+                         //       firing, equipT 0..1, time, charge 0..1, heat 0..1, ammo, magSize }
+                         // does: hip/ADS pose blend, sway (lag behind look), walk bob, sprint tuck, reload choreography,
+                         //       equip raise, recoil spring recovery, charge glow, heat glow, scope on ADS for scoped weapons
+  rig.fire()             // one-shot recoil kick + slide/bolt/pump/cylinder motion + muzzle flash mesh flicker
+  rig.startReload(duration)  // per-shell weapons: startReload called per shell (duration = per-shell time)
+  rig.equip()            // play raise animation
+  rig.adsOffset          // optional Vector3 the rig moves to so sights align with screen centre
+  rig.scopeOverlay       // boolean: when ads>0.9 show HUD scope overlay (dmr/railgun)
+  rig.dispose()
+createWorldWeaponModel(weaponId) -> THREE.Group   // same gun without hands, ~real scale, barrel along +Z, grip at origin
+```
+One distinct gun per `WEAPONS` id (13), each with silhouette-defining details
+(magazines, rails, optics, barrel shrouds, drums, coils). Guns are ~0.6–1.2 m long.
+
+### models/props.js (owner: PROPS)
+```js
+export const PROP_FACTORIES = { id: (opts) => rig }   // viewer + systems use this registry
+// required ids and their rigs:
+gate({width, height=5, isCore=false}) -> { root, update(dt, {hp01, destroyed, shieldOn, time}), hit(pointWorld), destroy(), rebuild() }
+    // heavy barricade spanning `width` (lane width at the cp) with an energy IFF shield sheet; damage states
+    // (cracks/sparks/smoke as hp01 drops), destroy(): collapses into rubble; isCore: reactor core behind it
+terminal() -> { root, update(dt, {active, nearby, time}) }         // XP upgrade shop terminal (screen glow, hologram)
+turret_mg() / turret_mortar() / turret_tesla() -> TurretRig
+    // { root, yawNode, pitchNode, muzzles:[Object3D], update(dt, {aimYaw, aimPitch, firing, deployT 0..1, hp01, time}), fire(), destroy() }
+beacon({color}) -> { root, update(dt, {landed, time}) }             // throwable stratagem beacon, light beam when landed
+drop_pod() -> { root, update(dt, {t, landed, open}) }               // falling supply pod with thrusters / opening doors
+supply_crate() -> { root }
+mine() -> { root, update(dt, {armed, time}) }
+barricade({width}) -> { root, update(dt, {hp01, deployT}), destroy() }
+shield_dome({radius}) -> { root, update(dt, {t, hp01, hit:boolean}) }
+repair_drone() -> { root, update(dt, {time, welding}) }
+gunship() -> { root, update(dt, {time}) }                           // airstrike flyby aircraft
+spawn_gate() -> { root, update(dt, {time, active}) }                // robot spawn structure at path start
+```
+
+### world/MapBuilder.js — `async buildWorld(mapDef, scene, {renderer, quality, camera})` → World (owner: WORLD)
+Builds terrain, lane walls following the path offsets (varying width), cliffs/
+buildings beyond the walls, themed props, sky dome, fog, lights (sun casts
+shadows following the camera), weather particles, the robot spawn structure.
+Does **not** build gates/terminals (Chokepoints does, using props).
+```js
+world = {
+  group,                          // root of everything the builder added
+  sun, hemi,                      // lights
+  nodes: [{pos: Vector3, width, cp: bool, dist}],   // mapDef.path converted; dist = cumulative path distance
+  path: [Vector3], pathLength,
+  samplePath(dist, out={pos, dir, width, right}) -> out  // pos on centreline (y=0), unit dir of travel, right = dir × up
+  projectToPath(pos) -> {dist, lateral, width}           // lateral = signed metres to the right of centreline
+  spawn: {position, dir},
+  chokepoints: [ { index, nodeIndex, dist, position: Vector3, forward: Vector3 (enemy travel dir),
+                   right: Vector3, width, yaw (object rotation.y to face incoming robots), lookYaw (camera rotation.y to look at them),
+                   playerSpawn: Vector3 (6m behind gate), terminalPos: Vector3|null (cp 2 and 4) } ],
+  collide(pos, radius, height=1.8) -> void   // pushes a point out of walls/obstacles (XZ), mutates pos
+  groundHeight(x, z) -> number               // 0 in the lane, top of crates etc. the player can stand on
+  raycast(origin, dir, maxDist) -> {distance, point, normal, object} | null   // static geometry only (walls, props, ground)
+  isInsideLane(pos) -> bool
+  update(dt, camera)              // weather particles follow camera, animated props, sun shadow follows camera
+  dispose()
+}
+```
+
+### game/Player.js — `new Player(ctx)` (owner: COMBAT)
+FPS controller: pointer-lock mouse look (settings.sensitivity, invertY),
+WASD with acceleration/friction, sprint, jump (stats.jumpCount), crouch,
+head-bob, landing dip, FOV kick on sprint, camera shake from `ctx.effects`.
+Collides via `world.collide` / `world.groundHeight`. Movement disabled while the
+stratagem menu is open (ctx.stratagems.menuOpen) or ctx.uiOpen.
+```js
+player.position (Vector3, feet), velocity, yaw, pitch, eyeHeight (1.65), radius (0.4)
+player.health, maxHealth (from ctx.mods.stats.maxHealth), alive, lives, respawnTimer, god
+player.sprinting, grounded, crouching, moveSpeed01
+player.getEyePosition(out), getAimDirection(out)      // world space
+player.takeDamage(amount, fromPos|null, info)  // applies stats.damageTakenMult; emits player:damaged; death → player:died
+player.heal(n), teleport(pos, yaw)
+player.target                                   // registered in ctx.targets {kind:'player', priority:2, ...}
+// death: lives--, camera falls, respawn after BALANCE.respawnTime at ctx.chokepoints.active().playerSpawn
+// (lives reach 0 → emit player:outOfLives). Regen per stats.healthRegen after stats.regenDelay.
+```
+
+### game/WeaponSystem.js — `new WeaponSystem(ctx)` (owner: COMBAT)
+Slots: 1 primary, 2 secondary, 3 support (only after a Heavy Launcher drop).
+Fire modes from data (auto/semi/burst/pump/charge), ammo/reserve, reload
+(incl. per-shell), ADS (right mouse) with zoom → `camera.fov`, spread
+(movement/ADS/stats.spreadMult), recoil (camera kick + recovery), hitscan via
+`ctx.enemies.raycast` + `ctx.world.raycast` (whichever is closer), pierce,
+falloff, pellets, projectiles via `ctx.projectiles.spawn`, arc chain lightning,
+heat for arc gun, railgun charge. Applies all weapon stat modifiers
+(damageMult, fireRateMult, reloadSpeedMult, magSizeMult, ammoReserveMult,
+critChance/critMult, headshotBonus, armorPierce, explosiveRoundsChance,
+chainLightningChance, explosive/energyDamageMult). Grenades (G): cooked frag via
+projectiles. Melee (V) short-range bash. Effects: muzzle flash, tracers,
+impacts, casings. Emits `weapon:*` and `hit:marker`.
+```js
+weapons.current -> {def, ammo, reserve, heat, charge}
+weapons.slots[], weapons.grenades, weapons.reloading, weapons.adsAmount (0..1)
+weapons.refillAmmo(fraction=1), addGrenades(n), giveSupportWeapon(weaponId)
+weapons.viewmodelFov, weapons.scopeActive (HUD draws scope overlay)
+```
+
+### game/Effects.js — `new Effects(ctx)` (owner: COMBAT)
+Pooled GPU-friendly visuals (no per-shot allocations; instanced or pooled sprites/meshes).
+```js
+muzzleFlash(pos, dir, {scale, color})          tracer(from, to, {color, width, speed})
+impact(point, normal, kind)  // kind 'metal'|'dirt'|'energy'|'spark'|'blood_oil'
+explosion(pos, radius, {color, shake=true})     // fireball, shockwave ring, smoke, debris, light flash, shake by distance
+sparks(pos, count, color)    debris(pos, count, color)    smoke(pos, {scale, duration})
+beam(from, to, {color, duration, width, jagged})   // lasers & lightning (jagged=true)
+fire(pos, radius, duration)  // napalm area
+damageNumber(pos, amount, {crit, headshot})       // floating number (respect settings.showDamageNumbers)
+casing(pos, dir)             // ejected brass
+shake(intensity, duration)   cameraShakeOffset -> {x, y, roll} (Player applies it)
+light(pos, color, intensity, duration)            // pooled point lights (max ~8)
+```
+
+### game/Projectiles.js — `new Projectiles(ctx)` (owner: COMBAT)
+```js
+spawn({ team: 'enemy'|'player', position, velocity, gravity=0, damage, type, splashRadius=0, splashDamage=0,
+        radius=0.1, life=5, visual: 'bolt'|'shell'|'grenade'|'rocket'|'plasma'|'mortar'|'frag', color,
+        source, owner, fuse?, bounce?, onImpact? }) -> projectile
+addShield({center: Vector3, radius, alive, onHit(point)}) -> handle; removeShield(handle)  // domes block team 'enemy'
+explode(pos, radius, damage, {type, team, source, falloff=true})   // radius damage helper: hits enemies (team player)
+     // or ctx.targets (team enemy); player-team explosions also hurt the player at 35% (friendly fire)
+```
+Collides with world (raycast per step), ground, enemies (team player via
+`ctx.enemies.raycast` / sphere test), friendly targets (team enemy).
+
+### game/EnemyManager.js — `new EnemyManager(ctx)` (owner: ENEMIES-AI)
+```js
+enemies.list                      // alive enemies (array)
+enemies.spawn(typeId, {pathDist=0, lateral=random, isBoss}) -> enemy
+enemies.raycast(origin, dir, maxDist, {ignore:Set}) -> {enemy, point, distance, part, normal} | null
+enemies.damage(enemy, amount, {type, headshot, crit, point, dir, source, armorPierce}) -> dealt
+     // applies armor (ballistic only, reduced by armorPierce), weak spots, shields (frontal arc),
+     // hitFlash/flinch, cloak reveal, emits enemy:damaged / enemy:killed, death explosion for bombers,
+     // stats.deathBlastChance chain blasts
+enemies.query(center, radius) -> enemy[]
+enemies.stun(center, radius, duration)
+enemies.count(), enemies.bossAlive
+enemy = { id, typeId, def, rig, position, velocity, yaw, hp, maxHp, alive, pathDist, lateral, state,
+          target, stunTimer, flying, radius, height, shieldHp, isBoss, cloak }
+```
+AI: lane following (pathDist advance + lateral offset with separation; stay
+inside lane width), blocker detection via `ctx.targets.nextBlocker`, target
+selection per `def.targets`, per-attack-type behaviour (melee lunge, ranged
+bursts with windup + line-of-sight check, sniper laser telegraph (beam windup
+visible to the player!), bomber detonation, mortar arcs, menders healing,
+drones strafing, stalker cloak, tank turret tracking, titan multi-attack,
+overseer drone summons + sweeping beam). HP scaled by
+`BALANCE.enemyHpScale(round, difficulty)`, damage by `enemyDamageScale`.
+Uses robots.js rigs and drives `rig.update(dt, anim)` every frame. Footstep /
+engine audio via ctx.audio with positions (rate-limited).
+
+### game/WaveDirector.js — `new WaveDirector(ctx)` (owner: ENEMIES-AI)
+```js
+waves.state  // 'pregame' | 'combat' | 'between' | 'intermission' | 'victory'
+waves.round, waves.totalRounds, waves.timer (seconds left in pregame/between/intermission)
+waves.toSpawn, waves.aliveCount, waves.isBossRound
+waves.ready()          // player ready-up: ends pregame/intermission early
+waves.setRound(n), waves.skip()   // debug
+```
+Budgets via `BALANCE.waveBudget`, picks enemy types by `minRound` + `weight`
+(weights shift toward heavier types in later rounds), respects `maxAlive`,
+spawns spread over time, boss rounds every `BALANCE.bossEvery` (titan, overseer
+from round 20, both on the final round of 30-round maps). Emits round / intermission
+events and `announce`. Free gate repair per cleared round (`BALANCE.roundEndGateRepair`).
+
+### game/Chokepoints.js — `new Chokepoints(ctx)` (owner: ENEMIES-AI)
+Creates the 5 gates (props.gate) at `world.chokepoints`, the core visuals at cp 4,
+shop terminals at cp 2 and 4 (props.terminal at `terminalPos`), registers gates in
+`ctx.targets` (`blocksPath`, `pathDist`, `halfWidth`, `flyingIgnores`).
+```js
+chokepoints.list = [{ index, cp (world cp), gate (rig), hp, maxHp, destroyed, target, terminal }]
+chokepoints.activeIndex, active() -> entry      // first standing gate
+chokepoints.damageGate(i, amount, info), repairGate(i, fraction), rebuildGate(i)
+chokepoints.repairCost(i, fraction) -> credits, rebuildCost(i)
+chokepoints.nearestTerminal(pos) -> {index, distance, position} | null
+chokepoints.repairAll(fraction)
+```
+Applies stats.gateArmor, gateRegen, gateMaxHpMult. Emits gate events + announce.
+
+### game/Stratagems.js + ui/StratagemUI.js (owner: STRATAGEMS)
+Hold `stratagem` (Q): menu opens (player movement paused), WASD/arrows
+enter directions, matching codes filter live, wrong key → error + reset. On
+full match: beacon in hand (`stratagem:ready`); left click throws (physics
+arc, bounces, sticks) — Credits are paid on throw (cost × stats.stratagemCostMult);
+cooldown starts (× stats.stratagemCooldownMult). After `callInDelay` the
+effect resolves per `kind` (see data/stratagems.js) using props, effects,
+projectiles.explode, enemies.stun, chokepoints.repairGate, weapons.giveSupportWeapon,
+etc. Deployables (turrets, mines, barricade, dome) are owned and updated here,
+registered as `ctx.targets` where robots can attack them.
+```js
+stratagems.loadout [ids], menuOpen, sequence [], ready (id|null), cooldowns {id: secondsLeft}
+stratagems.deployables []
+stratagems.debugCall(id, position)   // resolve immediately at position (testing)
+```
+StratagemUI: left-side list of the 4 loadout items with icon, name, arrow code
+(glyphs light up as typed), cost, cooldown/insufficient-credit state.
+
+### game/Modifiers.js — `new Modifiers(ctx)` (owner: STRATAGEMS)
+```js
+mods.stats        // live object starting from BASE_STATS (data/modifiers.js); systems read it every frame
+mods.owned        // {id: stacks}
+mods.offers       // current shop offers (ids), per terminal visit
+mods.rollOffers(n = BALANCE.shopOffers), mods.reroll() (costs XP), mods.costOf(id), mods.canBuy(id), mods.buy(id) -> bool
+```
+
+### UI (owner: UI) — all DOM, styled in src/ui/ui.css
+Every UI class: `constructor(ctx|opts, root)`, `update(dt)`, `dispose()`;
+modals additionally `open(...args)`, `close()`, `isOpen`, optional
+`pausesGame` (pause & results = true) and `closeOnEscape`.
+* `ui/Menu.js` `new MainMenu({renderer, audio, input, profile, uiRoot, lastSummary, onPlay(loadout)})` with `update(dt)`, `render()`, `dispose()`.
+  Owns its own 3D backdrop scene rendered with `renderer` (robot army silhouettes /
+  rotating preview). Screens: Main (Deploy, Armory, Loadout, Bestiary, Settings),
+  **Armory** (tabs Weapons / Stratagems / Maps with silver prices, unlock buttons,
+  live 3D preview via models), **Loadout** (primary, secondary, 4 stratagems, map),
+  **Bestiary** (robot previews + stats), Settings (sensitivity, FOV, volumes,
+  quality), last-run summary banner. Silver balance always visible.
+* `ui/HUD.js` `new HUD(ctx, root)` — crosshair (spread-reactive), hitmarkers,
+  health bar, ammo/reserve/heat/charge, grenades, credits & XP (with +delta pops),
+  round + state timer, gate status strip (5 gates with hp), active chokepoint,
+  damage direction indicators, toasts (`notify`), banners (`announce`), boss bar,
+  interact prompt near terminals ("[E] Upgrade Terminal"), intermission hint
+  ("[B] Supply Panel"), death/respawn overlay, scope overlay, low-health vignette,
+  "click to resume" when pointer is not locked, damage numbers (if enemy damage
+  numbers are done in DOM).
+* `ui/ShopUI.js` `new ShopUI(ctx, root)` modal: `open(terminalIndex)` shows
+  `mods.offers` as cards (name, rarity colour, desc, stacks, XP cost), buy,
+  reroll, owned-modifiers list, current stats summary.
+* `ui/IntermissionUI.js` modal (B during intermission/pregame): gate list with
+  repair (+10%/full) & rebuild buttons with credit costs, ammo refill, grenades,
+  reinforcement purchase, "Ready" button (waves.ready()), timer.
+* `ui/PauseMenu.js` modal (pausesGame): resume, settings (sensitivity/FOV/volume),
+  controls help, abandon run (game.abandon()).
+* `ui/ResultsUI.js` modal (pausesGame): victory/defeat, rounds, kills, silver
+  earned (animated count), stats, "Return to base" → game.exitToMenu().
+* `ui/StratagemUI.js` — see Stratagems.
+
+## Testing
+* `npm run dev` then open `/?play=rust_canyon&god=1&nosave=1` to jump into a run.
+* `window.__GAME__` (debug API in Game.js): `spawn(type, n)`, `killAll()`,
+  `credits(n)`, `xp(n)`, `god()`, `timeScale(s)`, `round(n)`, `skip()`,
+  `teleport(cpIndex)`, `win()`, `lose()`, `ctx`.
+* `viewer.html?kind=...` for models (see src/viewer.js header).
+* `node scripts/shot.mjs "<url>" out.png` for screenshots (headless Chromium, SwiftShader).

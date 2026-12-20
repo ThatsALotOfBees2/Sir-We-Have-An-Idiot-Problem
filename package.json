@@ -1,0 +1,30 @@
+{
+  "name": "sir-we-have-an-idiot-problem",
+  "version": "1.0.0",
+  "description": "First-person roguelike tower defense vs a robot invasion (Three.js, web)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "shot": "node scripts/shot.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ThatsALotOfBees2/sir-we-have-an-idiot-problem.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/ThatsALotOfBees2/sir-we-have-an-idiot-problem/issues"
+  },
+  "homepage": "https://github.com/ThatsALotOfBees2/sir-we-have-an-idiot-problem#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  },
+  "type": "module"
+}

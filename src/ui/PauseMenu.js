@@ -1,0 +1,38 @@
+// Pause menu. Contract: ARCHITECTURE.md "UI".
+import { Modal } from './Modal.js';
+import { saveProfile } from '../core/save.js';
+
+export const CONTROLS = [
+  ['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click', 'Fire / throw beacon'], ['Right click', 'Aim down sights'],
+  ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch'], ['R', 'Reload'], ['1 / 2 / 3', 'Primary / Secondary / Support'],
+  ['G', 'Grenade'], ['Hold Q + W A S D', 'Call-in code (then click to throw)'], ['E', 'Use upgrade terminal'],
+  ['B', 'Supply panel (intermission)'], ['Esc', 'Pause'],
+];
+
+export class PauseMenu extends Modal {
+  constructor(ctx, root) { super(ctx, root, 'pause'); this.pausesGame = true; }
+  render() {
+    const ctx = this.ctx, s = ctx.settings;
+    this.el.style.width = 'min(640px, 94vw)';
+    this.el.innerHTML = `<h2 class="title-font">Paused</h2><div class="sub">${ctx.mapDef.name} — Round ${ctx.waves.round}/${ctx.waves.totalRounds}</div>
+      <div class="setting"><span>Mouse sensitivity</span><input type="range" min="0.2" max="3" step="0.05" data-k="sensitivity"><span class="v"></span></div>
+      <div class="setting"><span>Field of view</span><input type="range" min="60" max="110" step="1" data-k="fov"><span class="v"></span></div>
+      <div class="setting"><span>Master volume</span><input type="range" min="0" max="1" step="0.05" data-k="masterVolume"><span class="v"></span></div>
+      <h3 style="margin:18px 0 8px">Controls</h3><div class="controls-list">${CONTROLS.map(([k, v]) => `<span class="kbd">${k}</span><span>${v}</span>`).join('')}</div>`;
+    for (const inp of this.el.querySelectorAll('input[type=range]')) {
+      const k = inp.dataset.k, v = inp.parentElement.querySelector('.v');
+      inp.value = s[k]; v.textContent = (+s[k]).toFixed(k === 'fov' ? 0 : 2);
+      inp.addEventListener('input', () => {
+        s[k] = +inp.value; v.textContent = (+inp.value).toFixed(k === 'fov' ? 0 : 2);
+        if (k === 'masterVolume') ctx.audio?.setVolumes?.({ master: s.masterVolume });
+        saveProfile();
+      });
+    }
+    const row = document.createElement('div');
+    row.className = 'row'; row.style.marginTop = '20px';
+    row.appendChild(this.btn('Abandon run', 'danger', () => { if (confirm('Abandon this run? You still earn Silver for rounds cleared.')) { ctx.game.closeModal(); ctx.game.abandon(); } }));
+    row.appendChild(document.createElement('div')).className = 'spacer';
+    row.appendChild(this.btn('Resume', 'primary', () => ctx.game.closeModal()));
+    this.el.appendChild(row);
+  }
+}

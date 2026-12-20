@@ -1,0 +1,126 @@
+// Rounds, spawning budget, intermissions, victory. Contract: ARCHITECTURE.md.
+import { BALANCE } from '../data/balance.js';
+import { ENEMIES, REGULAR_ENEMY_IDS } from '../data/enemies.js';
+import { weightedPick, lerp, clamp } from '../core/utils.js';
+
+export class WaveDirector {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.totalRounds = ctx.mapDef.rounds;
+    this.round = 0;
+    this.state = 'pregame';
+    this.timer = BALANCE.pregameTime;
+    this.queue = [];
+    this.spawnT = 0;
+    this.isBossRound = false;
+    this._lastTick = 99;
+    ctx.events.emit('pregame:start', { duration: this.timer });
+    setTimeout(() => ctx.events.emit('announce', { title: 'HOLD THE LINE', subtitle: `Robots inbound — ${Math.ceil(this.timer)}s to prepare. [B] Supply panel`, kind: 'info' }), 300);
+  }
+  get toSpawn() { return this.queue.length; }
+  get aliveCount() { return this.ctx.enemies.count(); }
+
+  ready() { if (this.state === 'pregame' || this.state === 'intermission' || this.state === 'between') this.timer = Math.min(this.timer, 0.01); }
+  setRound(n) { this.round = Math.max(0, n - 1); this.state = 'between'; this.timer = 1; }
+  skip() { this.queue.length = 0; for (const e of [...this.ctx.enemies.list]) this.ctx.enemies.damage(e, 1e9, { source: 'debug', type: 'energy' }); }
+
+  _buildWave(round) {
+    const diff = this.ctx.difficulty;
+    let budget = BALANCE.waveBudget(round, diff);
+    const pool = REGULAR_ENEMY_IDS.filter((id) => ENEMIES[id].minRound <= round);
+    const q = [];
+    const counts = {};
+    let guard = 0;
+    while (budget > 0 && guard++ < 500) {
+      const id = weightedPick(pool, (i) => {
+        const d = ENEMIES[i];
+        if (d.threat > budget + 1) return 0;
+        const age = round - d.minRound;
+        return d.weight * (d.threat >= 4 ? 1 + age * 0.08 : Math.max(0.35, 1 - round * 0.02));
+      });
+      const d = ENEMIES[id];
+      if (d.threat > budget + 1) break;
+      q.push(id); budget -= d.threat; counts[id] = (counts[id] || 0) + 1;
+    }
+    // shuffle a bit, heavies later
+    q.sort((a, b) => ENEMIES[a].threat - ENEMIES[b].threat + (Math.random() - 0.5) * 6);
+    this.isBossRound = round % BALANCE.bossEvery === 0;
+    if (this.isBossRound) {
+      const bosses = round >= 20 && round === this.totalRounds ? ['titan', 'overseer'] : round >= 20 ? ['overseer'] : ['titan'];
+      q.splice(Math.floor(q.length * 0.4), 0, ...bosses);
+    }
+    return q;
+  }
+
+  _startRound() {
+    this.round++;
+    this.queue = this._buildWave(this.round);
+    this.state = 'combat';
+    this.spawnT = 0;
+    const ctx = this.ctx;
+    ctx.audio?.play('round_start');
+    ctx.events.emit('round:start', { round: this.round, totalRounds: this.totalRounds, isBoss: this.isBossRound, budget: this.queue.length });
+    ctx.events.emit('announce', { title: `ROUND ${this.round}`, subtitle: this.isBossRound ? 'WARNING: BOSS INBOUND' : `${this.queue.length} robots detected`, kind: this.isBossRound ? 'boss' : 'info' });
+    if (this.isBossRound) { ctx.audio?.play('boss_warning'); ctx.audio?.playMusic?.('boss'); }
+  }
+
+  _endRound() {
+    const ctx = this.ctx;
+    ctx.audio?.play('round_end');
+    ctx.events.emit('round:end', { round: this.round });
+    ctx.chokepoints.repairAll(BALANCE.roundEndGateRepair);
+    if (this.round >= this.totalRounds) {
+      this.state = 'victory';
+      ctx.events.emit('game:victory', {});
+      return;
+    }
+    if (this.round % BALANCE.intermissionEvery === 0) {
+      this.state = 'intermission';
+      this.timer = BALANCE.intermissionTime;
+      ctx.audio?.play('intermission');
+      ctx.audio?.playMusic?.('intermission');
+      ctx.events.emit('intermission:start', { round: this.round, duration: this.timer });
+      ctx.events.emit('announce', { title: 'INTERMISSION', subtitle: '[B] Supply panel · Visit a terminal [E] to spend XP', kind: 'good' });
+    } else {
+      this.state = 'between';
+      this.timer = BALANCE.betweenRoundsTime;
+      ctx.events.emit('announce', { title: `ROUND ${this.round} CLEARED`, kind: 'good' });
+    }
+  }
+
+  update(dt) {
+    const ctx = this.ctx;
+    if (this.state === 'victory') return;
+    if (this.state === 'pregame' || this.state === 'between' || this.state === 'intermission') {
+      this.timer -= dt;
+      const sec = Math.ceil(this.timer);
+      if (sec <= 5 && sec !== this._lastTick && sec > 0) { this._lastTick = sec; ctx.audio?.play('countdown_tick'); }
+      if (this.timer <= 0) {
+        if (this.state === 'intermission') {
+          ctx.events.emit('intermission:end', { round: this.round });
+          if (ctx.game.modal === ctx.ui.intermission) ctx.game.closeModal();
+          ctx.audio?.playMusic?.('combat');
+        }
+        this._lastTick = 99;
+        this._startRound();
+      }
+      return;
+    }
+    // combat
+    const cap = Math.min(BALANCE.maxAliveCap, BALANCE.maxAliveBase + this.round * BALANCE.maxAlivePerRound);
+    this.spawnT -= dt;
+    if (this.queue.length && this.spawnT <= 0 && ctx.enemies.count() < cap) {
+      const id = this.queue[0];
+      const d = ENEMIES[id];
+      const alive = d.maxAlive ? ctx.enemies.list.filter((e) => e.typeId === id).length : 0;
+      if (!d.maxAlive || alive < d.maxAlive) {
+        this.queue.shift();
+        ctx.enemies.spawn(id, { isBoss: !!d.boss });
+      } else this.queue.push(this.queue.shift());
+      const k = clamp((this.round - 1) / 25, 0, 1);
+      this.spawnT = lerp(BALANCE.spawnInterval[0], BALANCE.spawnInterval[1], k) * (0.6 + Math.random() * 0.8);
+    }
+    if (!this.queue.length && ctx.enemies.count() === 0) this._endRound();
+  }
+  dispose() {}
+}
