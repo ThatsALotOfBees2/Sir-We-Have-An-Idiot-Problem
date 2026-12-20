@@ -7,6 +7,17 @@ import { ico, codeTiles, stratIcon } from '../icons.js';
 import { esc, fmt, weaponImg, mapBg, silver, credits, catOf, diffPips, head } from './common.js';
 import { weaponStats } from './loadout.js';
 
+/** Human fire-mode label (burst size, bolt action, spin-up, charge release). */
+function fireModeLabel(w) {
+  const m = w.fireMode || '—';
+  if (m === 'burst') return `burst ×${w.burst?.count || 3}`;
+  if (w.action === 'bolt') return 'bolt action';
+  if (w.spinUp) return 'auto · spin-up';
+  if (m === 'charge' && w.chargeRelease === 'partial') return 'charge (partial release)';
+  if (m === 'beam') return w.usesHeat ? 'beam · heat' : 'beam';
+  return w.usesHeat ? `${m} · heat` : m;
+}
+
 const TABS = [['weapons', 'Weapons', 'crosshair'], ['stratagems', 'Call-ins', 'signal'], ['maps', 'Battlefields', 'map-pin']];
 
 function items(kind) {
@@ -86,7 +97,7 @@ function detail(kind, it, own, p) {
   if (kind === 'weapons') {
     hero = `<div class="hero">${weaponImg(it.id)}</div>`;
     body = weaponStats(it, Object.values(WEAPONS).filter((w) => w.slot === it.slot))
-      + `<div class="statl"><span>Class</span><span>${esc(it.class)}</span><span>Fire mode</span><span>${esc(it.fireMode || '—')}</span><span>Damage type</span><span>${esc(it.damageType || '—')}</span><span>Reload</span><span>${it.reloadTime ? it.reloadTime + ' s' : '—'}</span></div>`;
+      + `<div class="statl"><span>Class</span><span>${esc(it.class)}</span><span>Fire mode</span><span>${esc(fireModeLabel(it))}</span><span>Damage type</span><span>${esc(it.damageType || '—')}</span><span>Reload</span><span>${it.reloadTime ? it.reloadTime + ' s' : it.usesHeat ? 'heat sink' : '—'}</span>${it.traits?.length ? `<span>Traits</span><span>${it.traits.map(esc).join(' · ')}</span>` : ''}</div>`;
   } else if (kind === 'maps') {
     hero = `<div class="hero" style="${mapBg(it)}"></div>`;
     body = `<div class="statl"><span>Difficulty</span><span>${diffPips(it.difficulty)}</span><span>Rounds</span><span>${it.rounds}</span><span>Silver multiplier</span><span>×${(+it.silverMult).toFixed(2)}</span><span>Personal best</span><span>${p.stats.bestRound?.[it.id] ? 'Round ' + p.stats.bestRound[it.id] : '—'}</span></div>`;

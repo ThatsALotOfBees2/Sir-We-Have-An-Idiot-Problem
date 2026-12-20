@@ -6,7 +6,7 @@ import { saveProfile } from '../../core/save.js';
 import { ico, codeTiles, stratIcon } from '../icons.js';
 import { esc, fmt, weaponImg, silver, credits, catOf, sect, head } from './common.js';
 
-const STAT_KEYS = [['Damage', (w) => w.damage * (w.pellets || 1)], ['RPM', (w) => Math.round((w.fireRate || 0) * 60)], ['Mag', (w) => w.magSize || 0], ['Range', (w) => w.range || 0]];
+const STAT_KEYS = [['Damage', (w) => w.damage * (w.pellets || 1)], ['RPM', (w) => Math.round((w.fireRate || 0) * 60 * (w.fireMode === 'burst' ? w.burst?.count || 3 : 1))], ['Mag', (w) => w.magSize || 0], ['Range', (w) => w.range || 0]];
 
 export function weaponStats(w, pool) {
   return `<div class="wstats">${STAT_KEYS.map(([l, f]) => {

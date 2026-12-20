@@ -19,7 +19,8 @@ export function mapBg(m) {
 export const mapImgUrl = (id) => (MAP_IMG.has(id) ? asset(`ui/maps/${id}.jpg`) : null);
 
 /** Weapon thumbnail (public/ui/weapons/<id>.png) with an icon fallback for new weapons. */
-const WEP_IMG = new Set(['ar_warden', 'arc_tesla', 'dmr_longbow', 'gl_thumper', 'lmg_bulwark', 'mp_stinger', 'p_sidekick', 'plasma_ember', 'rail_lance', 'rv_magnum', 'sg_breaker', 'sg_sawedoff', 'smg_hornet']);
+import { ARMORY_WEAPONS } from '../../data/armory.js';
+const WEP_IMG = new Set([...Object.keys(ARMORY_WEAPONS), 'ar_warden', 'arc_tesla', 'dmr_longbow', 'gl_thumper', 'lmg_bulwark', 'mp_stinger', 'p_sidekick', 'plasma_ember', 'rail_lance', 'rv_magnum', 'sg_breaker', 'sg_sawedoff', 'smg_hornet']);
 export function weaponImg(id, cls = '') {
   if (WEP_IMG.has(id)) return `<img class="wimg ${cls}" src="${asset(`ui/weapons/${id}.png`)}" alt="" draggable="false">`;
   return ico('crosshair', 'i--l');
