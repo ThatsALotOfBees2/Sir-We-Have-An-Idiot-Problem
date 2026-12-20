@@ -67,6 +67,7 @@ export class Chokepoints {
     if (!g || g.destroyed || this.remote) return;
     const ctx = this.ctx;
     amount *= 1 - Math.min(0.8, ctx.mods.stats.gateArmor);
+    if (this.absorb) { amount = this.absorb(i, amount, info); if (!(amount > 0)) return; } // tower gate shields (game/towers)
     g.hp -= amount;
     g.gate.hit?.(info.point);
     if (this.time - g.lastHitSound > 0.15) { g.lastHitSound = this.time; ctx.audio?.play('gate_hit', { position: g.cp.position, volume: 0.6 }); }

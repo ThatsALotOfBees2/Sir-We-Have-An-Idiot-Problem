@@ -3,7 +3,8 @@
 // when the beacon is thrown. No code may be a prefix of another (checked below).
 //
 // kind decides which handler in game/Stratagems.js runs:
-//   'turret'      deployable sentry      (turret: 'mg' | 'mortar' | 'tesla')
+//   'turret'      upgradable tower (Mk I..V) simulated by game/towers/ (tuning: data/towers.js);
+//                 the original three keep turret: 'mg' | 'mortar' | 'tesla', the rest are generated below
 //   'orbital'     single big strike
 //   'airstrike'   line of bombs along the throw direction
 //   'supply'      drop pod with ammo/health/grenades
@@ -15,6 +16,8 @@
 //   'weapon'      drops a support weapon pickup
 //   'napalm'      burning area-denial strike
 //   'railcannon'  locks onto the toughest robot nearby and deletes it
+
+import { TOWERS, TOWER_IDS, towerParams } from './towers.js';
 
 export const STRATAGEMS = {
   sentry_mg: {
@@ -117,6 +120,23 @@ export const STRATAGEMS = {
     params: { damage: 5000, searchRadius: 30, damageType: 'energy' },
   },
 };
+
+// ---- towers: every tower in data/towers.js is a 'turret' call-in (Mk I stats; upgrades in the field)
+for (const id of TOWER_IDS) {
+  const t = TOWERS[id], p1 = towerParams(t, 1);
+  const tail = ` ${p1.hp} HP. Upgrade in the field Mk I–V: look at it and press E.`;
+  if (STRATAGEMS[id]) {
+    Object.assign(STRATAGEMS[id], { tower: id, role: t.role, desc: `[${t.role}] ${t.blurb}${tail}` });
+    continue;
+  }
+  STRATAGEMS[id] = {
+    id, name: t.name, category: 'tower', kind: 'turret', turret: id, tower: id, role: t.role,
+    code: t.code, creditCost: t.creditCost, cooldown: t.cooldown, callInDelay: t.callInDelay ?? 3,
+    silverCost: t.silverCost, unlockedByDefault: false, color: 0x4dd17a,
+    desc: `[${t.role}] ${t.blurb}${tail}`,
+    params: { ...p1, lifetime: Infinity },
+  };
+}
 
 export const STRATAGEM_IDS = Object.keys(STRATAGEMS);
 export const LOADOUT_SLOTS = 8;

@@ -15,7 +15,8 @@
 //   'sack' stratagem answer       {id, ok, reason}
 //   'rq'  request answer          {ok, text}
 //   'over' run finished           {won, reason, s}
-// In (client -> host): 'p' state, 'dmg' {l}, 'fx' {l}, 'strat', 'buyMod', 'reroll', 'supply', 'ready', 'loaded'
+// In (client -> host): 'p' state, 'dmg' {l}, 'fx' {l}, 'strat', 'buyMod', 'reroll', 'supply', 'ready', 'loaded',
+//   'tup' {nid} tower upgrade, 'tsell' {nid} tower scrap (answered with 'rq')
 import * as THREE from 'three';
 import { NetGame } from './NetGame.js';
 import { msg, num, q2, RATE, DMG_TYPES, HIT_PARTS, at } from './protocol.js';
@@ -150,6 +151,15 @@ export class NetHost extends NetGame {
         break;
       }
       case 'ready': this.voteReady(pid); break;
+      case 'tup': case 'tsell': {
+        // tower upgrade / scrap: the host validates (exists, owner for scrap, tier, credits), pays and applies;
+        // the new tier reaches everyone through the deployable rows
+        const T = ctx.stratagems.towers;
+        const res = (m.t === 'tup' ? T?.upgrade(num(m.nid), pid, m.tier != null ? num(m.tier) : null) : T?.sell(num(m.nid), pid)) || { ok: false, text: 'Unavailable' };
+        this.session.sendTo(pid, msg('rq', { ok: res.ok, text: res.text || '' }));
+        if (res.ok && m.t === 'tup') this.notify(`${this.playerName(pid)}: ${res.text}`, 'info', 2);
+        break;
+      }
     }
   }
 

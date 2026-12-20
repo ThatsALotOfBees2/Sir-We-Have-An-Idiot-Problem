@@ -53,11 +53,11 @@ export class Projectiles {
       for (const e of ctx.enemies.query(pos, radius + 1)) {
         const d = Math.max(0, e.position.distanceTo(pos) - e.radius);
         if (d > radius) continue;
-        const k = (falloff ? 1 - (d / radius) * 0.6 : 1) * (armorScale ? Math.max(0.15, 1 - (e.def.armor || 0) * armorScale) : 1);
+        const k = (falloff ? 1 - (d / radius) * 0.6 : 1) * (armorScale ? Math.max(0.15, 1 - Math.max(0, (e.def.armor || 0) - (e.shredT > 0 ? e.shredAmt : 0)) * armorScale) : 1);
         ctx.enemies.damage(e, damage * k * mult, { type, source, point: e.position, splash: true });
       }
       const pd = ctx.player.position.distanceTo(pos);
-      if (pd < radius * 0.8 && source !== 'player_safe') ctx.player.takeDamage(damage * 0.35 * (1 - pd / radius) * 0.5, pos, { type });
+      if (pd < radius * 0.8 && source !== 'player_safe' && source !== 'turret') ctx.player.takeDamage(damage * 0.35 * (1 - pd / radius) * 0.5, pos, { type });
     } else {
       for (const t of ctx.targets.within(pos, radius)) {
         const d = Math.max(0, t.position.distanceTo(pos) - (t.radius || 0));

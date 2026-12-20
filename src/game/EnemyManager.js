@@ -75,6 +75,22 @@ export class EnemyManager {
     for (const e of this.list) if (e.position.distanceTo(center) - e.radius <= radius) out.push(e);
     return out;
   }
+  /** query() without allocating: fills and returns `out` (cleared first). */
+  queryInto(center, radius, out) {
+    out.length = 0;
+    for (const e of this.list) if (e.position.distanceTo(center) - e.radius <= radius) out.push(e);
+    return out;
+  }
+  /**
+   * Tower status effects (host). slow: speed x (1 - amount) for `dur` s (strongest wins, bosses resist);
+   * vuln: +amount damage taken; shred: -amount armour. All decay in _updateEnemy.
+   */
+  applyStatus(e, kind, amount, dur) {
+    if (this.puppet || !e.alive) return;
+    if (kind === 'slow') { if (e.isBoss) amount *= 0.4; if (!(e.slowT > 0) || amount >= e.slowAmt) e.slowAmt = amount; e.slowT = Math.max(e.slowT || 0, dur); }
+    else if (kind === 'vuln') { if (!(e.vulnT > 0) || amount >= e.vulnAmt) e.vulnAmt = amount; e.vulnT = Math.max(e.vulnT || 0, dur); }
+    else if (kind === 'shred') { if (!(e.shredT > 0) || amount >= e.shredAmt) e.shredAmt = amount; e.shredT = Math.max(e.shredT || 0, dur); }
+  }
   stun(center, radius, duration) {
     if (this.puppet) return;
     for (const e of this.query(center, radius)) { e.stunTimer = Math.max(e.stunTimer, duration * (e.isBoss ? 0.3 : 1)); e.windup = 0; e.burstLeft = 0; }
@@ -117,9 +133,10 @@ export class EnemyManager {
       return -1;
     }
     let dmg = amount;
-    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, def.armor - (info.armorPierce || 0));
+    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, def.armor - (info.armorPierce || 0) - (e.shredT > 0 ? e.shredAmt : 0));
     if (def.weakSpot && info.part === def.weakSpot.part) dmg *= def.weakSpot.mult;
     if (e.stunTimer > 0) dmg *= 1.15;
+    if (e.vulnT > 0) dmg *= 1 + e.vulnAmt;
     e.hp -= dmg;
     e.hitFlash = 1;
     if (def.cloak) e.revealT = def.cloak.revealOnHit;
@@ -312,6 +329,10 @@ export class EnemyManager {
       e.cloak += ((vis ? 0 : 1) - e.cloak) * Math.min(1, dt * 4);
       this._cloakSound(e);
     }
+    // tower status effects (slow / damage-taken / armour shred)
+    if (e.slowT > 0) e.slowT -= dt;
+    if (e.vulnT > 0) e.vulnT -= dt;
+    if (e.shredT > 0) e.shredT -= dt;
     if (e.stunTimer > 0) {
       e.stunTimer -= dt;
       a.state = 'stunned'; a.stunned = true; a.moving = false; a.speed = 0;
@@ -329,7 +350,7 @@ export class EnemyManager {
     if (target?.kind === 'gate' || target?.kind === 'barricade') distToTarget = Math.max(0, target.pathDist - e.pathDist - e.radius - 0.6);
 
     // --- movement intent in lane space
-    const speed = def.speed * (e.windup > 0 || e.burstLeft > 0 ? 0.15 : 1);
+    const speed = def.speed * (e.windup > 0 || e.burstLeft > 0 ? 0.15 : 1) * (e.slowT > 0 ? 1 - e.slowAmt : 1);
     let wantDist = e.pathDist + 50, wantLat = e.lateral;
     const range = atk.range ?? 2;
     const stopRange = def.preferredRange ? Math.min(def.preferredRange, range * 0.9) : range * 0.8;
