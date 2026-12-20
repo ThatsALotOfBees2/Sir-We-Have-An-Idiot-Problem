@@ -272,6 +272,48 @@ await step('every robot type mirrors on the client (models, modes, attacks, dome
   await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.god = false; p.health = p.maxHealth; });
 });
 
+await step('scripted boss mirrors on the client (model, phases, shield, telegraphs, weak point)', async () => {
+  await B.evaluate(() => { window.__GAME__.ctx.player.god = true; });
+  const id = await A.evaluate(() => {
+    const g = window.__GAME__, ctx = g.ctx, gate = ctx.chokepoints.list[0].cp.dist;
+    g.killAll();
+    const [e] = g.spawn('citadel', 1, { pathDist: Math.max(3, gate - 30), isBoss: true });
+    return e.id;
+  });
+  await until(B, (i) => window.__GAME__.ctx.enemies.byId.get(i)?.bk, id, 15000, 'boss puppet on client');
+  // host: intro, then the pylons go up (shielded) and moves start
+  const driveA = async (frames) => A.evaluate(async (n) => { const G = window.__GAME__.ctx.game; for (let k = 0; k < n / 15; k++) { for (let i = 0; i < 15; i++) G.update(1 / 60); await new Promise((r) => setTimeout(r, 100)); } }, frames);
+  await driveA(60 * 6);
+  const h0 = await A.evaluate((i) => { const e = window.__GAME__.ctx.enemies.byId.get(i); return { shielded: e.bk.shielded, gens: window.__GAME__.ctx.enemies.list.filter((o) => o.def.tether).length }; }, id);
+  assert(h0.gens >= 1 && h0.shielded, `host boss raised no pylons: ${JSON.stringify(h0)}`);
+  await until(B, (i) => { const c = window.__GAME__.ctx.enemies; return c.byId.get(i)?.bk.shielded && c.list.some((o) => o.def.tether); }, id, 10000, 'shield + pylons mirrored on client');
+  // host: kill the pylons, push it into phase 2 (belly plates off, weak point live)
+  await A.evaluate((i) => {
+    const E = window.__GAME__.ctx.enemies, e = E.byId.get(i);
+    for (const o of [...E.list]) if (o.def.tether) E.damage(o, 1e9, { source: 'debug', type: 'energy' });
+    let guard = 0;
+    while (e.hp / e.maxHp > 0.6 && guard++ < 400) E.damage(e, e.maxHp * 0.01, { source: 'debug', type: 'energy' });
+  }, id);
+  await driveA(60 * 2);
+  await until(B, (i) => window.__GAME__.ctx.enemies.byId.get(i)?.bk.phase === 1, id, 10000, 'phase 2 mirrored on client');
+  // telegraphs: drive the host until one is up, the client must show it
+  let tg = 0;
+  for (let k = 0; k < 8 && !tg; k++) { await driveA(60 * 2); tg = await A.evaluate(() => window.__GAME__.ctx.enemies.bfx.list.length); }
+  assert(tg > 0, 'host boss made no telegraph in 16 s');
+  await until(B, () => window.__GAME__.ctx.enemies.bfx.list.length > 0, null, 8000, 'telegraph mirrored on client');
+  const c = await B.evaluate((i) => {
+    const E = window.__GAME__.ctx.enemies, e = E.byId.get(i);
+    return { phase: e.bk.phase, weak: E._weakMult(e, 'core'), body: E._weakMult(e, 'body'), anim: e.anim.phase, meshes: e.meshes.length, placeholder: !!e.rig.placeholder, tele: E.bfx.list.length };
+  }, id);
+  console.log('     client boss', JSON.stringify(c));
+  assert(c.weak > 2 && c.body === 1 && !c.placeholder && c.anim === 1, `client boss state wrong: ${JSON.stringify(c)}`);
+  await B.screenshot({ path: `${out}/client_boss.png` });
+  await A.evaluate((i) => { const E = window.__GAME__.ctx.enemies, e = E.byId.get(i); e.untargetable = false; E.damage(e, 1e12, { source: 'debug', type: 'energy' }); window.__GAME__.killAll(); }, id);
+  await until(B, (i) => !window.__GAME__.ctx.enemies.byId.has(i) && window.__GAME__.ctx.enemies.bfx.list.length === 0, id, 10000, 'boss + telegraphs removed on client');
+  await A.evaluate(() => { const c = window.__GAME__.ctx.chokepoints.list[0]; c.hp = c.maxHp; });
+  await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.god = false; p.health = p.maxHealth; });
+});
+
 await step('round, gates, economy, modifiers sync', async () => {
   await A.evaluate(() => {
     const { ctx } = window.__GAME__;

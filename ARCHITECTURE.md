@@ -781,3 +781,48 @@ nominal timeouts. Run the two tests one at a time against `npx vite build && npx
   Draw calls at 100 robots match the pre-overhaul build (low 1746, high 3172). No per-frame allocations show in heap
   sampling (~200 KB over 12 frames, all event-time).
 
+
+## Boss expansion (owner: BOSSES) — `src/data/bosses.js`, `src/game/bossBrain.js`, `src/game/bossFx.js`, `src/models/robots/bosses2/`
+9 set-piece bosses + 3 scripted mini-bosses + 2 summoned parts, appended to `ENEMIES` after the expansion roster
+(older co-op type indices unchanged). The header of `data/bosses.js` documents the schema.
+| id | name | tier / round | signature | weak point |
+|---|---|---|---|---|
+| citadel (+ citadel_pylon) | Citadel — walking fortress | 1 (r10) | shield pylons (boss ×0.08 dmg while any stands), stomp shockwave, mortar barrage on towers, siege shot at the gate | belly reactor `core`, ×1.2 → ×3.5 once the belly plates break |
+| broodmother (+ brood_pod) | Brood Matriarch — swarm queen | 1 | nibbler / kamikaze swarms, acid barrage pools, egg pods that hatch skitters after 9 s, frenzy leap | egg sac `rear` |
+| stormcrow | Stormcrow — strike gunship (flyer) | 1 | lane-long strafing runs, rocket barrage, drone drops | rear engines `rear` |
+| earthshaker | Earthshaker — burrowing drill | 2 (r20) | burrows (untargetable), a ring tracks its prey then erupts (×1/×2/×3 per phase) + shockwaves | head vents `core`, **gated**: only while surfaced |
+| override | Override — hacking monolith (flyer) | 2 | tethers lock towers (interrupt with 4 % of its hp in damage) then shut them off, EMP nova, holograms, live grid fields | heart `core` (rings open per phase) |
+| heliostat | Heliostat — solar tripod | 2 | sweeping heavy beam, focused lance on gates, spinning knee-high beams (jump them), flares | lens `core` |
+| leviathan | Leviathan — drone carrier (flyer) | 3 (r30) | hangar bays open (weak point exposed) + drone launches, kamikazes, bombs, carpet strafe | reactor `core` ×4–5, **gated**: only while bays are open |
+| gatecrusher | Gatecrusher — siege ram | 3 | telegraphed charge down the lane (gates ×9), rockets, exhaust fire fields, quake | engine block `core` after the plough breaks |
+| voltarch | Voltarch — tesla colossus | 3 | electrified ground fields (towers flicker off), lightning barrage, EMP overload, thunder ring | chest capacitor `core` |
+| ripper / siren / crucible | mini-bosses (r8 / r13 / r23, then regular picks) | — | leap + scythe spin + dash / tower hacks + sonic ring + jammer / slag fields + slam + flame | `core` |
+* **Schedule** — `bossesForRound(round, totalRounds, used)`: rounds 10–19 pick from tier 1 (incl. titan), 20–29 tier 2 (incl.
+  overseer), 30+ tier 3, no repeats within a run while a tier has fresh bosses; the final round of a 20+ round map and every
+  round ≥ 40 bring a second boss from the tier below. `WaveDirector.usedBosses / roundBosses`; the round banner names them.
+* **HP** — boss rounds keep the old boss curve (`enemyHpScale` × (1 + (round − 10)/30)); bosses, scripted mini-bosses and
+  pylons also scale with the squad (`BALANCE.playerMult`). Rewards: `def.credits / xp` (× killCreditMult / killXpMult, paid to
+  every wallet) — 1000–1800 Credits / 650–1100 XP base; bossesKilled feeds Silver. A bounty toast names the payout.
+* **Brain** (`bossBrain.js`, mixed into EnemyManager): `e.bk = {phase, mv, cds, gcd, intro, stagger, shielded, weakOpen}`.
+  `_bossStep` runs before the normal AI; intro (2 s, banner + shake, no control lock), stagger (1.2 s) on each phase
+  change (banner, `boss_phase` stinger, `rig.setPhase(i)`, `onEnter` moves fire at once, armour / speed / cooldown / weak
+  overrides). One move at a time (`kit.moves`, per-phase masks + cooldowns + global cooldown); `lock` moves suspend the lane
+  AI, others run alongside the regular `def.attack`. Moves: ring, slam (+ jump), barrage, field, beam, spin, charge, burrow,
+  summon, shieldgen, hack, nova, strafe, siege, bays. All damaging moves are telegraphed first. Damage: `_weakMult(e, part)`
+  (phase weak mult, gated by `weakOpen` for `weakGated`), `e.armorNow`, shield resist (sparks + "destroy the pylons" hint),
+  weak-spot hits count as crits. `enemies.bosses` = alive bosses (double rounds), `bossAlive = bosses[0]`.
+* **Telegraphs** (`bossFx.js`, `enemies.bfx`): pooled additive ground meshes — circle (fills), line (fills along), wave
+  (outline, then expanding shock ring), beam (thin pulsing line → thick beam), tether; plus pylon power links and the
+  shield shell. Drawn on the minimap too. Prewarmed in `Game._prewarm` (`bfx.prewarmGroup`).
+* **Rig additions** (all `bosses2/*` rigs extend HeavyRig): `setPhase(i)` (cumulative, idempotent: plates break off, weak
+  points glow, damage emitters) and `anim.{phase, move, moveStage ('tele'|'act'), moveT, weakOpen, shielded}`; move =
+  `BOSS_MOVES` type or 'intro' / 'stagger'. Viewer: `viewer.html?kind=robot&id=<id>&phase=2&move=ring&stage=tele&mt=0.6`.
+* **Co-op** — snapshot rows of scripted robots append `[phase, bflags (1 weak open, 2 shielded, 4 untargetable), move,
+  stage, moveT]`; `s.tg` carries telegraph rows (`netTelegraphs()` / `netApplyTelegraphs()`); clients call `setPhase`, mirror
+  armour / weak mult for local hit feedback. Banners/notifies are forwarded (`team: true`).
+* **HUD** — boss bar phase pips at the thresholds, phase line (`Phase 2/3 · title · SHIELDED / WEAK POINT EXPOSED`), a
+  compact second bar on double-boss rounds. Bestiary lists phases / moves / weak point for kit bosses.
+* **Audio** — reuses existing ids; placeholders `boss_telegraph`, `boss_phase` in `sfx.js` (TODO(@aduracak)).
+* **Tests** — `node scripts/bosses-smoke.mjs <url> [outDir] [ids]`: every kit boss through all phases (moves fire,
+  telegraphs, damage dealt, weak point bonus, gated weak point shut, kill, payout, cleanup, corpse removed, screenshot).
+  `coop-smoke.mjs` step "scripted boss mirrors on the client" (citadel: model, pylons + shield, phase 2, telegraphs, weak mult).
