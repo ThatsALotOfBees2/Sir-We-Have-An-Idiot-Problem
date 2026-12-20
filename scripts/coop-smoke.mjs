@@ -180,6 +180,8 @@ await step('client hitscan through the real weapon path', async () => {
 });
 
 await step('every robot type mirrors on the client (models, modes, attacks, domes)', async () => {
+  // client is not in god mode: keep it alive (and its lives intact) for the later steps
+  await B.evaluate(() => { window.__GAME__.ctx.player.god = true; });
   // host: the whole roster in front of gate 0, fully held (no waves), immortal for the test
   const ids = await A.evaluate(() => {
     const g = window.__GAME__, ctx = g.ctx, E = g.enemies, gate = ctx.chokepoints.list[0].cp.dist;
@@ -222,6 +224,7 @@ await step('every robot type mirrors on the client (models, modes, attacks, dome
   await B.screenshot({ path: `${out}/client_roster.png` });
   await A.evaluate(() => { const g = window.__GAME__; for (let i = 0; i < 4; i++) g.killAll(); const c = g.ctx.chokepoints.list[0]; c.hp = c.maxHp; });
   await until(B, () => window.__GAME__.ctx.enemies.list.length === 0, null, 10000, 'client roster cleared');
+  await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.god = false; p.health = p.maxHealth; });
 });
 
 await step('round, gates, economy, modifiers sync', async () => {
