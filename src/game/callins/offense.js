@@ -213,7 +213,7 @@ export const OFFENSE_HANDLERS = {
           blast(ctx, at.setY(at.y + 0.5), P.radius, P.damage, { type: P.damageType });
         }
         ctx.audio?.play('mortar_whistle', { position: lane.pointAt(d, 0, _b) });
-        S.addZone(lane.pointAt(Math.max(2, d - P.rowSpacing), 0, new THREE.Vector3()), P.rowSpacing * 0.8, P.rowInterval, 0xff5a3c, 'strike');
+        if (row < P.rows - 1) S.addZone(lane.pointAt(Math.max(2, d - P.rowSpacing), 0, new THREE.Vector3()), P.rowSpacing * 0.8, P.rowInterval, 0xff5a3c, 'strike');
         row++;
       }
       return row < P.rows;

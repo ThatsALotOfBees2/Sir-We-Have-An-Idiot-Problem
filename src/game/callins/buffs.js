@@ -18,8 +18,16 @@ export function applyBuff(ctx, g = {}) {
     p.overshieldMax = Math.max(p.overshieldMax || 0, p.overshield);
     ctx.audio?.play('shield_up', { volume: 0.6 });
   }
-  if (+g.sp > 1 && +g.spT > 0) { p.speedBoostMult = Math.min(1.6, +g.sp); p.speedBoostT = Math.max(p.speedBoostT || 0, Math.min(180, +g.spT)); }
-  if (+g.ar > 0 && +g.ar < 1 && +g.arT > 0) { p.armorBuffMult = Math.max(0.4, +g.ar); p.armorBuffT = Math.max(p.armorBuffT || 0, Math.min(180, +g.arT)); }
+  // overlapping boosts: a stronger one replaces the active one (with its own duration), an equal one
+  // extends it, a weaker one is ignored while the stronger lasts
+  if (+g.sp > 1 && +g.spT > 0) {
+    const m = Math.min(1.6, +g.sp), t = Math.min(180, +g.spT), cur = p.speedBoostT > 0 ? p.speedBoostMult : 1;
+    if (m > cur) { p.speedBoostMult = m; p.speedBoostT = t; } else if (m === cur) p.speedBoostT = Math.max(p.speedBoostT, t);
+  }
+  if (+g.ar > 0 && +g.ar < 1 && +g.arT > 0) {
+    const m = Math.max(0.4, +g.ar), t = Math.min(180, +g.arT), cur = p.armorBuffT > 0 ? p.armorBuffMult : 1;
+    if (m < cur) { p.armorBuffMult = m; p.armorBuffT = t; } else if (m === cur) p.armorBuffT = Math.max(p.armorBuffT, t);
+  }
   if (+g.life > 0) { if (p.addLife) p.addLife(Math.min(3, +g.life | 0)); else p.lives += 1; }
   if (g.txt) ctx.events.emit('notify', { text: String(g.txt).slice(0, 80), kind: 'good', duration: 2 });
   if (!g.quiet) ctx.audio?.play('purchase', { volume: 0.7 });

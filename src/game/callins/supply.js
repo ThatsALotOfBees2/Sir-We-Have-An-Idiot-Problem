@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { PROP_FACTORIES } from '../../models/props.js';
 import { giveBuff } from './buffs.js';
-import { payAll } from '../../net/wallets.js';
+import { payAll, walletFor } from '../../net/wallets.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
@@ -26,6 +26,15 @@ function pod(S, pos, tick, { maxLife = 120, smoke = true } = {}) {
     net: () => S._netRow(nid, 'drop_pod', rig.root, { t: life }),
   });
   return rig;
+}
+
+/** Call-in had nothing to act on: give the caller their Credits back and tell them. */
+function refund(ctx, pid, paid, text) {
+  const w = walletFor(ctx, pid);
+  if (w && paid > 0) w.addCredits(paid, 'refund');
+  const msg = paid > 0 ? `${text} — ${paid} Credits refunded` : text;
+  if (pid && ctx.net?.isHost && pid !== ctx.net.selfPid) ctx.net.grant(pid, { k: 'buff', txt: msg, quiet: true });
+  else ctx.events.emit('notify', { text: msg, kind: 'warn', duration: 2.5 });
 }
 
 /** Squad members ({pid, local, lives, out}) with their reinforcement counts. */
@@ -66,7 +75,8 @@ export const SUPPLY_HANDLERS = {
         tick = 0.5;
         for (const who of S._playersNear(pos, P.radius)) {
           giveBuff(ctx, who, { heal: P.hps * 0.5, quiet: true });
-          if (beamT <= 0 && who.position) ctx.effects.beam(_a.copy(pos).setY(pos.y + 1.8), _b.copy(who.position).setY(who.position.y + 1), { color: 0x4dff9a, duration: 0.25, width: 0.8 });
+          const wp = who.position || (who.local ? ctx.player.position : null);
+          if (beamT <= 0 && wp) ctx.effects.beam(_a.copy(pos).setY(pos.y + 1.8), _b.copy(wp).setY(who.position.y + 1), { color: 0x4dff9a, duration: 0.25, width: 0.8 });
         }
         if (beamT <= 0) beamT = 1;
       }
@@ -84,10 +94,10 @@ export const SUPPLY_HANDLERS = {
   },
 
   // ---- three welding drones on the frontline (active) gate
-  gatecrew(S, def, pos) {
+  gatecrew(S, def, pos, dir, pid, paid) {
     const ctx = S.ctx, P = def.params, cps = ctx.chokepoints;
     const g = cps.active?.();
-    if (!g || g.destroyed) { ctx.events.emit('notify', { text: 'No standing gate to repair', kind: 'warn' }); return; }
+    if (!g || g.destroyed) { refund(ctx, pid, paid, 'No standing gate to repair'); return; }
     const gi = g.index;
     for (let i = 0; i < P.drones; i++) {
       const rig = PROP_FACTORIES.repair_drone({});
@@ -125,8 +135,9 @@ export const SUPPLY_HANDLERS = {
     pod(S, pos, (dt, life) => life < 4, { maxLife: 5 });
     ctx.effects.beam(pos.clone().setY(pos.y + 120), pos, { color: 0x4da3ff, duration: 0.5, width: 4 });
     giveBuff(ctx, who, { life: 1, txt: '+1 reinforcement' });
-    const name = who.local ? 'you' : (ctx.net?.playerName?.(who.pid) || 'a squad-mate');
-    ctx.events.emit('notify', { text: `Reinforcement delivered to ${name}`, kind: 'good', duration: 2.5, team: true });
+    // co-op: the team toast names the player (it is forwarded verbatim to every client)
+    const name = !ctx.net ? 'you' : (ctx.net.playerName?.(who.pid) || 'a squad-mate');
+    ctx.events.emit('notify', { text: `Reinforcement delivered to ${name}`, kind: 'good', duration: 2.5, team: !!ctx.net });
   },
 
   // ---- drilling cache that pays every wallet when it finishes
@@ -142,8 +153,10 @@ export const SUPPLY_HANDLERS = {
       sparks -= dt;
       if (sparks <= 0 && !guarded) { sparks = 0.3; ctx.effects.sparks(_a.copy(pos).setY(pos.y + 0.4), 3, 0xffcc40); }
       if (drilled >= P.drill) {
-        payAll(ctx, P.credits, P.xp, 'salvage');
-        ctx.events.emit('notify', { text: `Salvage cache cracked: +${P.credits} Credits, +${P.xp} XP each`, kind: 'good', duration: 3, team: true });
+        // the haul is split across the squad (no free money from stacking caches in co-op)
+        const n = Math.max(1, ctx.net?.roster?.length || 1), cr = Math.round(P.credits / n), xp = Math.round(P.xp / n);
+        payAll(ctx, cr, xp, 'salvage');
+        ctx.events.emit('notify', { text: `Salvage cache cracked: +${cr} Credits, +${xp} XP each`, kind: 'good', duration: 3, team: true });
         ctx.audio?.play('credits', { position: pos });
         return false;
       }
@@ -152,19 +165,19 @@ export const SUPPLY_HANDLERS = {
   },
 
   // ---- repair + overclock towers in range
-  towerpulse(S, def, pos) {
+  towerpulse(S, def, pos, dir, pid, paid) {
     const ctx = S.ctx, P = def.params;
     ctx.effects.explosion(pos.clone().setY(pos.y + 1), 4, { color: 0x4da3ff, shake: false });
     let n = 0;
     for (const T of S.towers.list) {
       if (!T.alive || T.position.distanceTo(pos) > P.radius) continue;
       T.hp = Math.min(T.maxHp, T.hp + T.maxHp * P.heal);
-      T.buffDmg = Math.max(T.ampT > 0 ? T.buffDmg : 0, P.dmg); T.buffRate = Math.max(T.ampT > 0 ? T.buffRate : 0, P.rate);
-      T.ampT = Math.max(T.ampT || 0, P.dur);
+      T.pulseDmg = P.dmg; T.pulseRate = P.rate; T.pulseT = Math.max(T.pulseT || 0, P.dur);
       ctx.effects.beam(_a.copy(pos).setY(pos.y + 1), _b.copy(T.position).setY(T.position.y + 1.2), { color: 0x4da3ff, duration: 0.35, width: 1, jagged: true });
       n++;
     }
     ctx.audio?.play('repair_zap', { position: pos });
-    ctx.events.emit('notify', { text: n ? `Maintenance pulse: ${n} tower${n > 1 ? 's' : ''} patched + overclocked` : 'Maintenance pulse: no towers in range', kind: n ? 'good' : 'warn', duration: 2 });
+    if (!n) { refund(ctx, pid, paid, 'Maintenance pulse: no towers in range'); return; }
+    ctx.events.emit('notify', { text: `Maintenance pulse: ${n} tower${n > 1 ? 's' : ''} patched + overclocked`, kind: 'good', duration: 2 });
   },
 };

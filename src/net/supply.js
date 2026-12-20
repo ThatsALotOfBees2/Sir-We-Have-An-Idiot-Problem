@@ -20,7 +20,12 @@ export function supplyCost(ctx, kind, gate = -1) {
     case 'life': return BALANCE.reinforcementCost;
   }
   const sd = SUPPLY_BY_ID[kind];
-  if (sd) return sd.towers && !ctx.stratagems?.towers?.list?.some((t) => t.alive && t.hp < t.maxHp - 1) ? -1 : sd.cost;
+  if (sd) {
+    if (!sd.towers) return sd.cost;
+    const hurt = ctx.net?.isClient ? (ctx.net.deployables?.towers?.() || []).some((t) => t.hp01 < 0.99)
+      : ctx.stratagems?.towers?.list?.some((t) => t.alive && t.hp < t.maxHp - 1);
+    return hurt ? sd.cost : -1;
+  }
   return -1;
 }
 

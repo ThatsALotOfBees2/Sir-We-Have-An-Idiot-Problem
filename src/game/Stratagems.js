@@ -449,7 +449,7 @@ export class Stratagems {
       case 'shield': this._deployShield(def, pos); break;
       default: {
         const h = CALLIN_HANDLERS[def.kind];
-        if (h) h(this, def, pos.clone(), throwDir && throwDir.lengthSq() > 1e-6 ? throwDir.clone().setY(0).normalize() : new THREE.Vector3(0, 0, 1), pid);
+        if (h) h(this, def, pos.clone(), throwDir && throwDir.lengthSq() > 1e-6 ? throwDir.clone().setY(0).normalize() : new THREE.Vector3(0, 0, 1), pid, paid);
         else console.warn('[stratagems] unhandled kind', def.kind);
       }
     }

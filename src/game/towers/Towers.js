@@ -57,8 +57,9 @@ export class Tower {
     ctx.audio?.play('turret_deploy', { position: pos });
   }
 
-  get dmgMult() { return this.ctx.mods.stats.turretDamageMult * (1 + (this.ampT > 0 ? this.buffDmg : 0)); }
-  get rateMult() { return 1 + (this.ampT > 0 ? this.buffRate : 0); }
+  // amp tower buff + Maintenance Pulse call-in (pulseT/pulseDmg/pulseRate, game/callins/supply.js): the stronger wins
+  get dmgMult() { return this.ctx.mods.stats.turretDamageMult * (1 + Math.max(this.ampT > 0 ? this.buffDmg : 0, this.pulseT > 0 ? this.pulseDmg : 0)); }
+  get rateMult() { return 1 + Math.max(this.ampT > 0 ? this.buffRate : 0, this.pulseT > 0 ? this.pulseRate : 0); }
   get rangeMult() { return 1 + (this.radarT > 0 ? this.buffRange : 0); }
   get alive() { return this.hp > 0 && this.dead == null && !this.removed; }
   get name() { return this.sdef.name; }
@@ -99,6 +100,7 @@ export class Tower {
   update(dt) {
     this.t += dt;
     if (this.ampT > 0) this.ampT -= dt;
+    if (this.pulseT > 0) this.pulseT -= dt;
     if (this.radarT > 0) this.radarT -= dt;
     if (this.dead != null) {
       this.dead += dt;

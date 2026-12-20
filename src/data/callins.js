@@ -48,10 +48,10 @@ const OFFENSE = {
     params: { shells: 6, radius: 10, interval: 0.3, damage: 240, blast: 4, patch: 4, patchTime: 9, dps: 55, damageType: 'fire' },
   },
   smoke_screen: {
-    name: 'Smoke Screen', kind: 'smoke', code: ['R', 'D', 'D', 'L'], creditCost: 90, cooldown: 25, callInDelay: 1.5,
+    name: 'Smoke Screen', kind: 'smoke', code: ['R', 'D', 'D', 'L'], creditCost: 110, cooldown: 45, callInDelay: 1.5,
     silverCost: 500, incoming: 'orbital', zone: 11, icon: 'smoke_screen',
-    desc: 'A 11 m smoke wall for 18 s. Robots cannot see through it to shoot, and blunder 20% slower inside. No damage.',
-    params: { radius: 11, duration: 18, slow: 0.2 },
+    desc: 'A 11 m smoke wall for 15 s. Robots cannot see through it to shoot, and blunder 20% slower inside. No damage.',
+    params: { radius: 11, duration: 15, slow: 0.2 },
   },
   strafing_run: {
     name: 'Strafing Run', kind: 'gunrun', code: ['U', 'R', 'R', 'L', 'D'], creditCost: 220, cooldown: 28, callInDelay: 2.5,
@@ -92,8 +92,8 @@ const OFFENSE = {
   hunter_drones: {
     name: 'Hunter-Killer Drones', kind: 'drones', code: ['U', 'L', 'R', 'U', 'D'], creditCost: 260, cooldown: 40, callInDelay: 2,
     silverCost: 2200, incoming: 'pod', zone: 0, icon: 'hunter_drones',
-    desc: '4 attack drones hunt robots within 30 m for 22 s, zapping 95 energy every 0.6 s. Prefer flyers and snipers.',
-    params: { drones: 4, range: 30, duration: 22, damage: 95, rate: 0.6, speed: 14, damageType: 'energy' },
+    desc: '4 attack drones hunt robots within 30 m for 16 s, zapping 55 energy every 0.6 s. Prefer flyers and snipers.',
+    params: { drones: 4, range: 30, duration: 16, damage: 55, rate: 0.6, speed: 14, damageType: 'energy' },
   },
   sunbreaker: {
     name: 'Sunbreaker Warhead', kind: 'nuke', code: ['U', 'U', 'D', 'D', 'L', 'R', 'L', 'R'], creditCost: 1800, cooldown: 240, callInDelay: 8,
@@ -191,8 +191,8 @@ const SUPPLY = {
   salvage_cache: {
     name: 'Salvage Cache', kind: 'cache', code: ['L', 'R', 'L', 'R', 'D'], creditCost: 120, cooldown: 90, callInDelay: 3,
     silverCost: 600, incoming: 'pod', who: 'squad', icon: 'salvage_cache',
-    desc: 'Squad: the pod drills for 25 s (robots within 6 m stall it), then pays 90 Credits + 70 XP into EVERY squad wallet.',
-    params: { drill: 25, guard: 6, credits: 90, xp: 70 },
+    desc: 'Squad: the pod drills for 25 s (robots within 6 m stall it), then pays 150 Credits + 110 XP, split evenly across the squad wallets.',
+    params: { drill: 25, guard: 6, credits: 150, xp: 110 },
   },
   tower_pulse: {
     name: 'Maintenance Pulse', kind: 'towerpulse', code: ['L', 'D', 'R', 'U', 'L'], creditCost: 160, cooldown: 45, callInDelay: 1.5,
