@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pause — Holo Command</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+.veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,9,18,.88) 0, rgba(3,9,18,.7) 40%, rgba(3,9,18,.55)); }
+.L { position: absolute; left: 64px; top: 64px; width: 360px; bottom: 48px; display: flex; flex-direction: column; }
+.L .big { margin: 10px 0 0; font: 800 64px/.95 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--holo-100); text-shadow: var(--glow-text); }
+.runinfo { display: flex; gap: 18px; margin-top: 14px; }
+.runinfo div .label { display: block; margin-bottom: 5px; }
+.runinfo b { font: 700 17px/1 var(--font-display); color: var(--c-text); }
+.menu { display: flex; flex-direction: column; gap: 6px; margin-top: 28px; }
+.mi { --c: 10px; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 18px; font: 700 16px/1 var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--c-text-2);
+  background: rgba(6,18,32,.55); box-shadow: inset 0 0 0 1px var(--line-faint); clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); }
+.mi .ic { width: 20px; height: 20px; }
+.mi .key { margin-left: auto; }
+.mi.on { color: var(--c-text-on-holo); background: linear-gradient(180deg, #7ff3fd, #29cde0); box-shadow: 0 0 22px rgba(69,227,242,.4); }
+.mi.on .key { background: rgba(2,22,28,.2); color: var(--c-text-on-holo); border-color: rgba(2,22,28,.4); box-shadow: none; }
+.mi.sel { color: var(--holo-100); background: linear-gradient(90deg, rgba(31,196,216,.2), rgba(12,40,64,.6)); box-shadow: inset 0 0 0 1px var(--line-strong), inset 3px 0 0 var(--holo-400); }
+.mi.danger { color: #ff9a9a; box-shadow: inset 0 0 0 1px rgba(255,75,75,.4); background: rgba(60,10,16,.45); }
+.abandon-note { margin-top: 8px; font: 500 13px/1.4 var(--font-body); color: var(--c-text-3); }
+.R { position: absolute; left: 470px; top: 64px; right: 64px; }
+.qs { padding: 16px 20px; }
+.qrow { display: grid; grid-template-columns: 170px 1fr 64px; gap: 14px; align-items: center; height: 34px; }
+.qrow .k { font: 600 14px/1 var(--font-body); color: var(--c-text); }
+.ctl { margin-top: 14px; padding: 16px 20px; }
+.cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.cr { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 30px; border-bottom: 1px solid var(--line-faint); }
+.cr span.a { font: 500 14px/1 var(--font-body); color: var(--c-text-2); white-space: nowrap; }
+.cr .ks { display: flex; gap: 4px; align-items: center; font: 600 11px/1 var(--font-display); color: var(--c-text-3); }
+.cr .ks .ic { width: 16px; height: 16px; color: var(--holo-200); }
+.mods { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+</style></head>
+<body><main class="screen "><div class="bg bg--modal"><img src="img/scene_modal.jpg" alt=""></div><div class="veil"></div>
+  <section class="L">
+    <span class="tag tag--warning" style="align-self:flex-start"><svg class="ic " style="width:11px;height:11px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></svg> Co-op · the battle continues</span>
+    <h1 class="big">Menu</h1><div class="label" style="margin-top:8px;color:var(--c-text-2);letter-spacing:.1em">Solo runs show PAUSED and freeze the game</div>
+    <div class="runinfo">
+      <div><span class="label">Theatre</span><b>Rust Canyon</b></div>
+      <div><span class="label">Round</span><b>07 / 20</b></div>
+      <div><span class="label">Time</span><b>12:48</b></div>
+    </div>
+    <nav class="menu">
+      <div class="mi on"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>Resume<span class="key ">Esc</span></div>
+      <div class="mi sel"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01" /> <path d="M12 12h.01" /> <path d="M14 8h.01" /> <path d="M16 12h.01" /> <path d="M18 8h.01" /> <path d="M6 8h.01" /> <path d="M7 16h10" /> <path d="M8 12h.01" /> <rect width="20" height="16" x="2" y="4" rx="2" /></svg>Controls</div>
+      <div class="mi"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></svg>Settings</div>
+      <div class="mi"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></svg>Squad · K7Q4-XB</div>
+    </nav>
+    <div style="margin-top:auto">
+      <div class="mi danger"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></svg>End run for squad</div>
+      <p class="abandon-note">Everyone still earns Silver for rounds cleared — about <span class="cur cur--silver cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>+148</span> for you.</p>
+    </div>
+  </section>
+  <section class="R">
+    <div class="sect"><span class="label">Quick settings</span><span class="label" style="color:var(--c-text-2)">full options in Settings</span></div>
+    <div class="panel panel--lg qs">
+      <div class="qrow"><span class="k">Mouse sensitivity</span><div class="slider" style="--v:0.375"><div class="track"></div><span class="thumb"></span></div><span class="valbox">1.25</span></div>
+      <div class="qrow"><span class="k">Field of view</span><div class="slider" style="--v:0.7"><div class="track"></div><span class="thumb"></span></div><span class="valbox">95°</span></div>
+      <div class="qrow"><span class="k">Master volume</span><div class="slider" style="--v:0.8"><div class="track"></div><span class="thumb"></span></div><span class="valbox">80</span></div>
+    </div>
+    <div class="panel panel--lg ticks ctl">
+      <div class="sect"><span class="label">Controls reference</span><span class="label" style="color:var(--c-text-2)">rebind in Settings › Controls</span></div>
+      <div class="cgrid"><div class="cr"><span class="a">Move</span><span class="ks"><span class="key ">W</span><span class="key ">A</span><span class="key ">S</span><span class="key ">D</span></span></div><div class="cr"><span class="a">Look</span><span class="ks"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7" /> <path d="M12 6v4" /></svg></span></div><div class="cr"><span class="a">Fire / throw beacon</span><span class="ks"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path fill="currentColor" stroke="none" d="M12 3.2V9.4H6.2V9a5.8 5.8 0 0 1 5.8-5.8Z"/></svg></span></div><div class="cr"><span class="a">Aim down sights</span><span class="ks"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path fill="currentColor" stroke="none" d="M12 3.2V9.4h5.8V9A5.8 5.8 0 0 0 12 3.2Z"/></svg></span></div><div class="cr"><span class="a">Sprint (hold)</span><span class="ks"><span class="key ">Shift</span></span></div><div class="cr"><span class="a">Tactical sprint</span><span class="ks"><span class="key ">Shift</span><span>×2</span></span></div><div class="cr"><span class="a">Slide (while sprinting)</span><span class="ks"><span class="key ">C</span></span></div><div class="cr"><span class="a">Slide-jump</span><span class="ks"><span class="key ">C</span><span>+</span><span class="key ">Space</span></span></div><div class="cr"><span class="a">Jump</span><span class="ks"><span class="key ">Space</span></span></div><div class="cr"><span class="a">Crouch</span><span class="ks"><span class="key ">C</span></span></div><div class="cr"><span class="a">Reload</span><span class="ks"><span class="key ">R</span></span></div><div class="cr"><span class="a">Inspect weapon</span><span class="ks"><span class="key ">F</span></span></div><div class="cr"><span class="a">Primary / secondary / support</span><span class="ks"><span class="key ">1</span><span class="key ">2</span><span class="key ">3</span></span></div><div class="cr"><span class="a">Grenade</span><span class="ks"><span class="key ">G</span></span></div><div class="cr"><span class="a">Call-in code</span><span class="ks"><span class="key ">Q</span><span>+</span><span class="key ">WASD</span></span></div><div class="cr"><span class="a">Interact · terminal · sentry</span><span class="ks"><span class="key ">E</span></span></div><div class="cr"><span class="a">Supply panel</span><span class="ks"><span class="key ">B</span></span></div><div class="cr"><span class="a">Minimap zoom</span><span class="ks"><span class="key ">M</span></span></div></div>
+    </div>
+    <div class="mods"><span class="label" style="margin-right:6px">Run modifiers</span><span class="tag tag--common">Hollow Points ×3</span><span class="tag tag--rare">Headhunter</span><span class="tag tag--epic">Tesla Coils</span><span class="tag tag--common">Servo Boots ×2</span></div>
+  </section><div class="scan"></div></main></body></html>

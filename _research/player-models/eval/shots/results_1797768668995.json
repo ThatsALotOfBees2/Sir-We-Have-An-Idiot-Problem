@@ -1,0 +1,168 @@
+{
+ "mm04": {
+  "info": {
+   "clips": [],
+   "materials": [
+    "sm005_head:MeshStandardMaterial",
+    "sm005_helmet:MeshStandardMaterial",
+    "sm005_body:MeshStandardMaterial",
+    "sm005_equipment:MeshStandardMaterial"
+   ],
+   "textures": [
+    "map 1024x1024",
+    "normalMap 1024x1024",
+    "roughnessMap 1024x1024",
+    "metalnessMap 1024x1024",
+    "map 1024x512",
+    "normalMap 1024x512",
+    "roughnessMap 1024x512",
+    "metalnessMap 1024x512"
+   ],
+   "box": [
+    [
+     -0.678,
+     -0.003,
+     -0.252
+    ],
+    [
+     0.678,
+     1.845,
+     0.243
+    ]
+   ],
+   "bones": 80,
+   "fingerBones": 31,
+   "rigOk": []
+  },
+  "steps": [
+   "shot front",
+   "shot q34",
+   "shot face",
+   "shot hand_open",
+   {
+    "n": [
+     0.7737925226981309,
+     -0.6299968870498561,
+     0.0659473587337141
+    ],
+    "tsideLen": 0.014981969372137976
+   },
+   "shot hand_fist",
+   "shot hand_fist_palm",
+   null,
+   "ok idle_look_around dur 4.63 tracks 57",
+   "shot idle_q34"
+  ],
+  "logs": []
+ },
+ "casual": {
+  "info": {
+   "clips": [],
+   "materials": [
+    "body:MeshStandardMaterial",
+    "eyes:MeshStandardMaterial",
+    "eyelashes:MeshStandardMaterial",
+    "teeth:MeshStandardMaterial",
+    "tongue:MeshStandardMaterial",
+    "brows:MeshStandardMaterial",
+    "hair:MeshStandardMaterial",
+    "garment_male_casualsuit02:MeshStandardMaterial",
+    "garment_shoes01:MeshStandardMaterial"
+   ],
+   "textures": [
+    "map 256x256",
+    "map 1024x1024"
+   ],
+   "box": [
+    [
+     -0.913,
+     -0.003,
+     -0.127
+    ],
+    [
+     0.913,
+     1.751,
+     0.165
+    ]
+   ],
+   "bones": 65,
+   "fingerBones": 40,
+   "rigOk": []
+  },
+  "steps": [
+   "shot front",
+   "shot q34",
+   "shot face",
+   "shot hand_open",
+   {
+    "n": [
+     -0.002583064115654818,
+     -0.9998596321705004,
+     0.016554266388038242
+    ],
+    "tsideLen": 0.007621789887004033
+   },
+   "shot hand_fist",
+   "shot hand_fist_palm",
+   null,
+   "ok Jog_Fwd_Loop dur 0.93 tracks 132",
+   "shot ual_jog_q34",
+   "ok Rifle_Run dur 0.79 tracks 132",
+   "shot m2m_riflerun_q34"
+  ],
+  "logs": []
+ },
+ "kevin": {
+  "info": {
+   "clips": [
+    "Walk_Loop"
+   ],
+   "materials": [
+    "body:MeshStandardMaterial"
+   ],
+   "textures": [
+    "map 2048x2048",
+    "normalMap 2048x2048",
+    "roughnessMap 2048x2048",
+    "metalnessMap 2048x2048"
+   ],
+   "box": [
+    [
+     -0.886,
+     0,
+     -0.192
+    ],
+    [
+     0.887,
+     1.901,
+     0.26
+    ]
+   ],
+   "bones": 65,
+   "fingerBones": 40,
+   "rigOk": []
+  },
+  "steps": [
+   "shot front",
+   "shot q34",
+   "shot face",
+   "shot hand_open",
+   {
+    "n": [
+     0.0005182901385155591,
+     -0.9960507069235846,
+     0.08878468681230897
+    ],
+    "tsideLen": 0.02148548010379975
+   },
+   "shot hand_fist",
+   "shot hand_fist_palm",
+   null,
+   "ok Walk_Loop dur 1.33 tracks 53",
+   "shot walk_q34",
+   "ok Rifle_Run dur 0.79 tracks 132",
+   "shot m2m_riflerun_q34"
+  ],
+  "logs": []
+ }
+}

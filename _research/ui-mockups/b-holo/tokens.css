@@ -1,0 +1,171 @@
+/* =====================================================================
+   HOLO COMMAND — design tokens
+   "Sir, We Have An Idiot Problem" UI · Direction B
+   Fonts (both SIL OFL 1.1, self-hosted from @fontsource):
+     Oxanium (variable 200–800)      display, numerals, labels
+     Barlow Semi Condensed 400–700   body copy, descriptions
+   ===================================================================== */
+
+@font-face { font-family: "Oxanium"; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url("fonts/oxanium-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 400; font-display: swap; src: url("fonts/barlow-semi-condensed-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: swap; src: url("fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: swap; src: url("fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  /* ---------- raw palette ---------- */
+  --navy-950: #030810;
+  --navy-900: #06101c;
+  --navy-850: #081626;
+  --navy-800: #0b1d31;
+  --navy-700: #10294a;
+  --navy-600: #173760;
+
+  --holo-100: #dcfdff;
+  --holo-200: #b2f7ff;
+  --holo-300: #7ff0fb;
+  --holo-400: #45e3f2;   /* primary projection colour */
+  --holo-500: #1fc4d8;
+  --holo-600: #12909f;
+  --holo-700: #0b5d6a;
+  --holo-800: #083a45;
+
+  --steel-100: #e8eef5;
+  --steel-200: #c3cfdc;
+  --steel-300: #93a5b8;
+  --steel-400: #6b7f95;
+  --steel-500: #4a5b6e;
+
+  /* ---------- semantic colour ---------- */
+  --c-text:        #e6f6fb;
+  --c-text-2:      #a9c3d1;       /* secondary copy */
+  --c-text-3:      #6f8ca0;       /* captions, disabled-ish */
+  --c-text-on-holo:#02161c;       /* text on filled cyan buttons */
+
+  --c-friendly:    var(--holo-400);
+  --c-friendly-2:  #7ff0fb;
+  --c-hostile:     #ff4b5f;
+  --c-hostile-2:   #ff8a96;
+  --c-boss:        #ff3d7a;
+
+  --c-credits:     #ffc94a;       /* ¢ — in-run, earned by kills */
+  --c-xp:          #a594ff;       /* XP — in-run, shop terminals  */
+  --c-silver:      #d5e2ef;       /* ◆ — meta, main menu unlocks  */
+
+  --c-success:     #4df0a3;
+  --c-warning:     #ffb03a;
+  --c-danger:      #ff4b4b;
+  --c-info:        var(--holo-400);
+
+  /* call-in categories */
+  --c-offense:     #ff6a45;
+  --c-defense:     #4fe39b;
+  --c-supply:      #4fa8ff;
+
+  /* rarity tiers */
+  --c-common:      #9db3c6;
+  --c-rare:        #4f9dff;
+  --c-epic:        #d56bff;
+  --c-legendary:   #ffb53a;
+
+  /* sentry tiers (visual upgrade ladder: steel -> cyan -> violet -> gold) */
+  --c-tier-1: #9db3c6;
+  --c-tier-2: #45e3f2;
+  --c-tier-3: #4f9dff;
+  --c-tier-4: #d56bff;
+  --c-tier-5: #ffc94a;
+
+  /* ---------- surfaces ---------- */
+  --surface-0: rgba(4, 12, 22, 0.55);      /* HUD backing plates  */
+  --surface-1: rgba(6, 18, 32, 0.78);      /* panels               */
+  --surface-2: rgba(10, 30, 52, 0.82);     /* raised / cards       */
+  --surface-3: rgba(16, 44, 74, 0.9);      /* hover                */
+  --surface-scrim: rgba(2, 7, 14, 0.62);   /* modal backdrop       */
+  --surface-glass-blur: 14px;
+
+  /* ---------- lines ---------- */
+  --line-faint:  rgba(69, 227, 242, 0.12);
+  --line:        rgba(69, 227, 242, 0.28);
+  --line-strong: rgba(69, 227, 242, 0.6);
+  --line-hot:    var(--holo-300);
+  --line-w: 1px;
+
+  /* ---------- glow ---------- */
+  --glow-text-sm: 0 0 6px rgba(69, 227, 242, 0.45);
+  --glow-text:    0 0 10px rgba(69, 227, 242, 0.55), 0 0 2px rgba(178, 247, 255, 0.6);
+  --glow-box:     0 0 0 1px rgba(69, 227, 242, 0.25), 0 0 18px rgba(69, 227, 242, 0.18);
+  --glow-box-hot: 0 0 0 1px rgba(127, 240, 251, 0.7), 0 0 24px rgba(69, 227, 242, 0.45);
+  --shadow-hud:   0 1px 2px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.45); /* text over 3D */
+  --shadow-panel: 0 18px 48px rgba(0, 0, 0, 0.55);
+
+  /* ---------- typography ---------- */
+  --font-display: "Oxanium", "Barlow Semi Condensed", system-ui, sans-serif;
+  --font-body:    "Barlow Semi Condensed", "Oxanium", system-ui, sans-serif;
+
+  --fs-2xs: 10px;   /* micro labels — use sparingly, uppercase only */
+  --fs-xs:  11px;
+  --fs-sm:  12px;
+  --fs-md:  14px;
+  --fs-base:15px;
+  --fs-lg:  17px;
+  --fs-xl:  20px;
+  --fs-2xl: 26px;
+  --fs-3xl: 34px;
+  --fs-4xl: 46px;
+  --fs-5xl: 64px;
+  --fs-6xl: 88px;
+
+  --tracking-label: 0.16em;
+  --tracking-wide:  0.08em;
+  --tracking-tight: -0.01em;
+
+  /* ---------- spacing (4px grid) ---------- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px; --sp-5: 20px;
+  --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
+  --safe-x: 28px; --safe-y: 22px;  /* HUD safe area at 1280x720; scales with HUD scale */
+
+  /* ---------- shape ---------- */
+  --cut-sm: 6px;    /* chamfer size */
+  --cut:    12px;
+  --cut-lg: 20px;
+  --radius-pill: 999px;
+  --radius-sm: 2px;
+
+  /* ---------- motion ---------- */
+  --dur-instant: 60ms;
+  --dur-fast:   120ms;
+  --dur-base:   200ms;
+  --dur-slow:   320ms;
+  --dur-boot:   420ms;   /* panel "projection" open */
+  --ease-out:   cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in:    cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-snap:  cubic-bezier(0.2, 1.4, 0.4, 1);   /* slight overshoot for pips/ticks */
+  --ease-linear: linear;
+
+  /* ---------- z layers ---------- */
+  --z-world:     10;   /* world-space labels */
+  --z-hud:       20;
+  --z-hud-top:   30;   /* crosshair, hit markers */
+  --z-callin:    40;
+  --z-toast:     50;
+  --z-modal:     60;
+  --z-menu:      70;
+  --z-tooltip:   80;
+  --z-system:    90;   /* fps counter, click-to-resume */
+
+  /* ---------- HUD scale ---------- */
+  --hud-scale: 1;
+}
+
+/* colour-blind remaps: only hostile / friendly / success / danger move */
+:root[data-cb="deutan"], :root[data-cb="protan"] {
+  --c-friendly: #3fa9ff; --c-hostile: #ff9a1f; --c-hostile-2: #ffc07a; --c-success: #3fa9ff; --c-danger: #ff9a1f;
+}
+:root[data-cb="tritan"] {
+  --c-friendly: #3fe0d0; --c-hostile: #ff4f8a; --c-success: #3fe0d0; --c-danger: #ff4f8a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-boot: 0ms; }
+}

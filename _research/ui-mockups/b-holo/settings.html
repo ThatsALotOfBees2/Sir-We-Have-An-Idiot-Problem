@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings — Holo Command</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+.st-title { position: absolute; left: 48px; top: 88px; display: flex; align-items: baseline; gap: 16px; }
+.rail { position: absolute; left: 48px; top: 136px; width: 208px; display: flex; flex-direction: column; gap: 6px; }
+.rtab { --c: 8px; position: relative; display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; color: var(--c-text-3);
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); background: rgba(6,18,32,.5); box-shadow: inset 0 0 0 1px var(--line-faint); }
+.rtab .ic { width: 20px; height: 20px; }
+.rtab b { display: block; font: 700 14px/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--c-text-2); }
+.rtab small { display: block; margin-top: 4px; font: 500 12px/1 var(--font-body); color: var(--c-text-3); }
+.rtab .dot { margin-left: auto; width: 6px; height: 6px; background: var(--c-warning); border-radius: 50%; box-shadow: 0 0 6px var(--c-warning); }
+body[data-tab=graphics] .rtab[data-t=graphics], body[data-tab=gameplay] .rtab[data-t=gameplay], body[data-tab=audio] .rtab[data-t=audio], body[data-tab=controls] .rtab[data-t=controls], body[data-tab=hud] .rtab[data-t=hud] {
+  color: var(--holo-300); background: linear-gradient(90deg, rgba(31,196,216,.22), rgba(12,40,64,.7)); box-shadow: inset 0 0 0 1px var(--line-strong), inset 3px 0 0 var(--holo-400); }
+body[data-tab=graphics] .rtab[data-t=graphics] b, body[data-tab=gameplay] .rtab[data-t=gameplay] b, body[data-tab=audio] .rtab[data-t=audio] b, body[data-tab=controls] .rtab[data-t=controls] b, body[data-tab=hud] .rtab[data-t=hud] b { color: var(--holo-100); text-shadow: var(--glow-text-sm); }
+.rail .acct { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-faint); display: flex; flex-direction: column; gap: 8px; }
+.pane { display: none; }
+body[data-tab=graphics] .pane[data-t=graphics], body[data-tab=gameplay] .pane[data-t=gameplay], body[data-tab=audio] .pane[data-t=audio], body[data-tab=controls] .pane[data-t=controls], body[data-tab=hud] .pane[data-t=hud] { display: block; }
+.opts { position: absolute; left: 276px; top: 136px; width: 620px; height: 512px; padding: 12px 20px; }
+.opts.wide { width: 956px; }
+.grp { display: flex; align-items: center; gap: 10px; height: 22px; margin-top: 6px; }
+.grp:first-child { margin-top: 0; }
+.grp .label { color: var(--holo-400); }
+.grp::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+.opt { position: relative; display: grid; grid-template-columns: 210px 1fr; align-items: center; height: 29px; padding: 0 10px 0 14px; margin: 0 -10px; }
+.opt .k { font: 600 14px/1 var(--font-body); color: var(--c-text); white-space: nowrap; }
+.opt .k em { font-style: normal; font-size: 12px; color: var(--c-text-3); margin-left: 6px; }
+.opt .ctl { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
+.opt .ctl .slider { flex: 1; max-width: 250px; }
+.opt.chg::before { content: ""; position: absolute; left: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; background: var(--c-warning); transform: rotate(45deg); box-shadow: 0 0 6px var(--c-warning); }
+.opt.focus { background: linear-gradient(90deg, rgba(31,196,216,.16), rgba(31,196,216,.03)); box-shadow: inset 2px 0 0 var(--holo-400); }
+.opt.focus .k { color: var(--holo-100); }
+.opt .note { font: 500 12px/1 var(--font-body); color: var(--c-text-3); }
+.info { position: absolute; left: 916px; top: 136px; width: 316px; height: 512px; padding: 18px 20px; }
+.info h3 { margin: 8px 0 0; font: 700 20px/1.1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--holo-100); }
+.info p { margin: 10px 0 0; font: 500 14px/1.45 var(--font-body); color: var(--c-text-2); }
+.info .kv { display: flex; justify-content: space-between; align-items: center; height: 30px; border-bottom: 1px solid var(--line-faint); }
+.info .kv .label { color: var(--c-text-2); }
+.cost { display: flex; gap: 3px; } .cost i { width: 16px; height: 6px; background: rgba(147,165,184,.2); transform: skewX(-20deg); } .cost i.on { background: var(--c-warning); box-shadow: 0 0 6px var(--c-warning); }
+.stfoot { position: absolute; left: 48px; right: 48px; top: 664px; display: flex; align-items: center; gap: 12px; }
+.stfoot .unsaved { display: flex; align-items: center; gap: 8px; font: 600 12px/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--c-warning); }
+.stfoot .unsaved i { width: 6px; height: 6px; background: var(--c-warning); transform: rotate(45deg); }
+/* preset row */
+.preset { display: flex; align-items: center; gap: 14px; padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line-faint); }
+.preset .seg > span { padding: 0 12px; height: 28px; }
+.preset .seg > span.custom { color: var(--c-warning); box-shadow: inset 0 0 0 1px rgba(255,176,58,.5); }
+/* fps sim chart */
+.aocmp { position: relative; height: 96px; margin-top: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.aocmp img { position: absolute; width: 900px; left: -250px; top: -250px; filter: brightness(1.15) contrast(.9); }
+.aocmp .on { position: absolute; inset: 0 0 0 50%; overflow: hidden; }
+.aocmp .on img { left: -388px; filter: contrast(1.25) brightness(.95) saturate(1.1); }
+.aocmp i { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--holo-300); box-shadow: 0 0 8px var(--holo-400); }
+.aocmp span { position: absolute; top: 6px; padding: 2px 6px; font: 700 10px/1 var(--font-display); letter-spacing: .14em; color: var(--holo-100); background: rgba(3,9,18,.75); }
+.aocmp .l { left: 6px; } .aocmp .r { right: 6px; }
+.fpsbox { margin-top: 12px; padding: 12px; background: rgba(4,14,24,.55); box-shadow: inset 0 0 0 1px var(--line-faint); }
+.fpsbox svg { width: 100%; height: 64px; }
+/* controls */
+.bind-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.bhead { display: grid; grid-template-columns: 1fr 92px 92px; gap: 8px; padding: 0 10px 6px 14px; }
+.bind { position: relative; display: grid; grid-template-columns: 1fr 76px 76px; gap: 6px; align-items: center; height: 29px; padding: 0 10px 0 14px; margin: 0 -10px; }
+.bind .a { font: 600 13.5px/1 var(--font-body); color: var(--c-text); white-space: nowrap; }
+.kb { height: 24px; display: flex; align-items: center; justify-content: center; gap: 4px; font: 700 12px/1 var(--font-display); letter-spacing: .06em; color: var(--holo-100); background: rgba(4,14,24,.7); box-shadow: inset 0 0 0 1px var(--line); text-transform: uppercase; }
+.kb.empty { color: var(--steel-500); box-shadow: inset 0 0 0 1px var(--line-faint); }
+.kb .ic { width: 14px; height: 14px; }
+.bind.conf { background: linear-gradient(90deg, rgba(255,75,75,.16), transparent); box-shadow: inset 2px 0 0 var(--c-danger); }
+.bind.conf .kb.hit { color: #ffd0d0; background: rgba(90,14,20,.7); box-shadow: inset 0 0 0 1px var(--c-danger), 0 0 10px rgba(255,75,75,.4); }
+.bind.conf .a::after { content: "!"; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 8px; font: 800 10px/1 var(--font-display); color: #fff; background: var(--c-danger); vertical-align: 1px; }
+.bind.listen { background: linear-gradient(90deg, rgba(31,196,216,.18), transparent); box-shadow: inset 2px 0 0 var(--holo-400); }
+.bind.listen .kb.cap { color: var(--c-text-on-holo); background: var(--holo-300); box-shadow: 0 0 14px var(--holo-400); font-size: 10px; letter-spacing: .12em; }
+/* hud tab */
+.xprev { position: relative; height: 170px; margin-top: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.xprev img { position: absolute; width: 1280px; left: -500px; top: -285px; filter: brightness(1.12); }
+.xprev .x { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.xprev .x i { position: absolute; background: #b6ff5a; box-shadow: 0 0 0 1px rgba(0,0,0,.65); }
+.chips { display: flex; gap: 6px; }
+.chip { width: 34px; height: 28px; display: grid; place-items: center; color: var(--c-text-2); background: rgba(4,14,24,.7); box-shadow: inset 0 0 0 1px var(--line-faint); }
+.chip.on { color: var(--holo-100); box-shadow: inset 0 0 0 1px var(--holo-300), 0 0 10px rgba(69,227,242,.35); background: rgba(31,196,216,.18); }
+.chip svg { width: 18px; height: 18px; }
+.sw { width: 22px; height: 22px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.sw.on { box-shadow: 0 0 0 2px var(--navy-900), 0 0 0 3px var(--holo-200); }
+.cbprev { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 10px; }
+.cbprev div { display: flex; align-items: center; gap: 8px; padding: 7px 9px; background: rgba(4,14,24,.55); font: 600 11px/1 var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--c-text-2); }
+.cbprev i { width: 14px; height: 14px; }
+.meter { display: flex; align-items: flex-end; gap: 3px; height: 40px; }
+.meter i { flex: 1; background: var(--holo-400); opacity: .8; }
+</style></head>
+<body><main class="screen "><div class="bg bg--menu"><img src="img/menu_backdrop.jpg" alt=""></div><header class="mhead">
+    <div class="logo"><svg class="ic mark"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7Z"/><path d="M12 5.2 18 8.6v6.8L12 18.8 6 15.4V8.6Z" opacity=".45"/><path stroke-width="2.2" d="M12 8v5.2"/><path fill="currentColor" stroke="none" d="M10.8 15.2h2.4v2.4h-2.4Z"/></svg><div class="wm">Sir, we have an<br><em>idiot</em> problem</div></div>
+    <nav class="mnav"><a class=""><small>01</small>Deploy</a><a class=""><small>02</small>Loadout</a><a class=""><small>03</small>Armory</a><a class=""><small>04</small>Co-op <span class="tag tag--success" style="height:16px;padding:0 5px">2/4</span></a><a class=""><small>05</small>Bestiary</a><a class="on"><small>06</small>Settings</a></nav>
+    <div class="grow"></div>
+    <div class="wallet"><span class="label">Silver</span><span class="cur cur--silver "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>2,450</span></div>
+    <div class="profile"><span class="avatar"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg></span><div><div class="nm">Trooper-07</div><div class="rk">Lance Corporal</div></div></div>
+  </header>
+  <div class="st-title"><h1 class="title">Settings</h1><span class="sub">Changes preview live. Nothing is saved until you apply.</span></div>
+  <nav class="rail"><div class="rtab" data-t="graphics"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /> <line x1="8" x2="16" y1="21" y2="21" /> <line x1="12" x2="12" y1="17" y2="21" /></svg><div><b>Graphics</b><small>Quality & performance</small></div><span class="dot"></span></div><div class="rtab" data-t="gameplay"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></svg><div><b>Gameplay</b><small>Aim, movement, feedback</small></div><span class="dot"></span></div><div class="rtab" data-t="audio"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg><div><b>Audio</b><small>Volumes & behaviour</small></div></div><div class="rtab" data-t="controls"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01" /> <path d="M12 12h.01" /> <path d="M14 8h.01" /> <path d="M16 12h.01" /> <path d="M18 8h.01" /> <path d="M6 8h.01" /> <path d="M7 16h10" /> <path d="M8 12h.01" /> <rect width="20" height="16" x="2" y="4" rx="2" /></svg><div><b>Controls</b><small>Key bindings</small></div><span class="dot"></span></div><div class="rtab" data-t="hud"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></svg><div><b>HUD</b><small>Layout, crosshair, colour</small></div></div>
+    <div class="acct"><span class="label">Profile</span><span class="btn btn--sm btn--ghost" style="justify-content:flex-start"><svg class="ic " style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg> Reset all settings</span><span class="btn btn--sm btn--danger" style="justify-content:flex-start"><svg class="ic " style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></svg> Reset progress…</span></div></nav><section class="pane" data-t="graphics">
+    <div class="panel panel--lg opts">
+      <div class="preset"><span class="label" style="color:var(--holo-300)">Preset</span><span class="seg"><span>Low</span><span>Medium</span><span>High</span><span>Ultra</span><span>Auto</span><span class="custom">Custom</span></span><span class="grow"></span><span class="note" style="font:500 12px var(--font-body);color:var(--c-text-3);white-space:nowrap">Auto → High</span></div>
+      <div class="grp"><span class="label">Display & performance</span></div>
+      <div class="opt chg"><span class="k">Resolution scale</span><span class="ctl"><div class="slider" style="--v:0.7;--d:1"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">85%</span></span></div>
+      <div class="opt "><span class="k">Frame rate limit</span><span class="ctl"><span class="note">V-sync is set by your browser / OS</span><span class="stepper"><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></b><span style="display:flex;align-items:center;justify-content:center;gap:8px">144 FPS</span><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></b></span></span></div>
+      <div class="opt "><span class="k">Show FPS counter</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="grp"><span class="label">Lighting & effects</span></div>
+      <div class="opt "><span class="k">Shadows</span><span class="ctl"><span class="stepper"><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></b><span style="display:flex;align-items:center;justify-content:center;gap:8px">High<span class="pips mini" ><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span></span><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></b></span></span></div>
+      <div class="opt focus"><span class="k">Ambient occlusion</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt "><span class="k">Bloom</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt chg"><span class="k">Motion effects <em>blur, chromatic</em></span><span class="ctl"><span class="toggle-lbl ">OFF</span><span class="toggle "></span></span></div>
+      <div class="opt "><span class="k">Film grain</span><span class="ctl"><div class="slider" style="--v:0.2;--d:0.3"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">20%</span></span></div>
+      <div class="grp"><span class="label">Detail</span></div>
+      <div class="opt "><span class="k">Texture quality</span><span class="ctl"><span class="stepper"><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></b><span style="display:flex;align-items:center;justify-content:center;gap:8px">High<span class="pips mini" ><i class="on"></i><i class="on"></i><i class="on"></i></span></span><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></b></span></span></div>
+      <div class="opt "><span class="k">Anti-aliasing</span><span class="ctl"><span class="seg"><span class="">Off</span><span class="">FXAA</span><span class="on">SMAA</span><span class="">TAA</span></span></span></div>
+      <div class="opt "><span class="k">Vegetation density</span><span class="ctl"><div class="slider" style="--v:0.7;--d:0.7"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">70%</span></span></div>
+      <div class="opt "><span class="k">Particle density</span><span class="ctl"><div class="slider" style="--v:0.8;--d:0.8"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">80%</span></span></div>
+    </div>
+    <aside class="panel panel--lg ticks info">
+      <span class="label label--holo">Ambient occlusion</span>
+      <h3>Contact shadows</h3>
+      <p>Darkens creases where geometry meets — robot joints, gate seams, rubble. Big depth boost, moderate GPU cost.</p>
+      <div style="margin-top:14px">
+        <div class="kv"><span class="label">Performance cost</span><span class="cost"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+        <div class="kv"><span class="label">Applies</span><span class="label" style="color:var(--c-text)">Instantly</span></div>
+        <div class="kv"><span class="label">Default (High)</span><span class="label" style="color:var(--c-text)">On</span></div>
+      </div>
+      <div class="aocmp"><img src="img/scene_clean.png" alt=""><div class="on"><img src="img/scene_clean.png" alt=""></div><span class="l">Off</span><span class="r">On</span><i></i></div>
+      <div class="fpsbox">
+        <div class="row" style="justify-content:space-between"><span class="label">Live frame time</span><span class="num" style="font-size:14px;color:var(--c-success)">7.9 ms · 126 FPS</span></div>
+        <svg viewBox="0 0 270 64" preserveAspectRatio="none"><path d="M0 20 H270" stroke="rgba(255,176,58,.5)" stroke-dasharray="3 3"/><text x="268" y="16" text-anchor="end" font-family="Oxanium" font-size="8" fill="#ffb03a">144 cap</text>
+          <path d="M0 40 L10 38 20 41 30 36 40 39 50 37 60 42 70 38 80 35 90 39 100 37 110 40 120 30 130 38 140 36 150 39 160 37 170 41 180 38 190 36 200 39 210 38 220 40 230 37 240 39 250 36 260 38 270 37" fill="none" stroke="#4df0a3" stroke-width="1.5"/></svg>
+      </div>
+    </aside></section><section class="pane" data-t="gameplay">
+    <div class="panel panel--lg opts">
+      <div class="grp"><span class="label">Camera & aim</span></div>
+      <div class="opt focus chg"><span class="k">Field of view <em>horizontal</em></span><span class="ctl"><div class="slider" style="--v:0.7;--d:0.4"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">95°</span></span></div>
+      <div class="opt "><span class="k">Mouse sensitivity</span><span class="ctl"><div class="slider" style="--v:0.37500000000000006;--d:0.28571428571428575"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">1.25</span></span></div>
+      <div class="opt "><span class="k">ADS sensitivity multiplier</span><span class="ctl"><div class="slider" style="--v:0.5333333333333333;--d:0.6666666666666666"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">0.80×</span></span></div>
+      <div class="opt "><span class="k">Invert Y axis</span><span class="ctl"><span class="toggle-lbl ">OFF</span><span class="toggle "></span></span></div>
+      <div class="grp"><span class="label">Movement & input</span></div>
+      <div class="opt "><span class="k">Aim down sights</span><span class="ctl"><span class="seg"><span class="on">Hold</span><span class="">Toggle</span></span></span></div>
+      <div class="opt chg"><span class="k">Crouch</span><span class="ctl"><span class="seg"><span class="">Hold</span><span class="on">Toggle</span></span></span></div>
+      <div class="opt "><span class="k">Sprint</span><span class="ctl"><span class="seg"><span class="on">Hold</span><span class="">Toggle</span></span></span></div>
+      <div class="opt "><span class="k">Auto tactical sprint <em>double-tap not needed</em></span><span class="ctl"><span class="toggle-lbl ">OFF</span><span class="toggle "></span></span></div>
+      <div class="grp"><span class="label">Combat feedback</span></div>
+      <div class="opt "><span class="k">Damage numbers</span><span class="ctl"><span class="seg"><span class="">Off</span><span class="">Per hit</span><span class="on">Stacked</span></span></span></div>
+      <div class="opt "><span class="k">Hit markers</span><span class="ctl"><span class="seg"><span class="">Off</span><span class="">Visual</span><span class="on">Visual + sound</span></span></span></div>
+      <div class="opt "><span class="k">Camera shake intensity</span><span class="ctl"><div class="slider" style="--v:0.7;--d:1"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">70%</span></span></div>
+      <div class="opt "><span class="k">Head bob</span><span class="ctl"><div class="slider" style="--v:0.5;--d:1"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">50%</span></span></div>
+    </div>
+    <aside class="panel panel--lg ticks info">
+      <span class="label label--holo">Field of view</span>
+      <h3>95° horizontal</h3>
+      <p>Wider shows more of the lane and your flanks; narrower makes distant robots bigger. Over 100° may feel fish-eyed on small screens.</p>
+      <svg viewBox="0 0 276 150" style="width:100%;height:150px;margin-top:12px">
+        <defs><radialGradient id="fov" cx=".5" cy="1" r="1"><stop offset="0" stop-color="#45e3f2" stop-opacity=".35"/><stop offset="1" stop-color="#45e3f2" stop-opacity="0"/></radialGradient></defs>
+        <path d="M138 140 L24.503915888795746 10 A 140 140 0 0 1 251.49608411120425 10 Z" fill="url(#fov)" stroke="#45e3f2" stroke-width="1.2"/>
+        <path d="M138 140 L50.73363835756288 10 M138 140 L225.26636164243712 10" stroke="#93a5b8" stroke-dasharray="3 3"/>
+        <circle cx="138" cy="140" r="4" fill="#e6f6fb"/>
+        <text x="138" y="62" text-anchor="middle" font-family="Oxanium" font-weight="700" font-size="22" fill="#dcfdff">95°</text>
+        <text x="138" y="122" text-anchor="middle" font-family="Oxanium" font-size="9" letter-spacing="1.5" fill="#93a5b8">- - - DEFAULT 80°</text></svg>
+      <div class="kv"><span class="label">Range</span><span class="label" style="color:var(--c-text)">60° – 110°</span></div>
+      <div class="kv"><span class="label">ADS zoom</span><span class="label" style="color:var(--c-text)">Scales with FOV</span></div>
+    </aside></section><section class="pane" data-t="audio">
+    <div class="panel panel--lg opts">
+      <div class="grp"><span class="label">Volume</span></div>
+      <div class="opt "><span class="k">Master</span><span class="ctl"><div class="slider" style="--v:0.8;"><div class="track"></div><span class="thumb"></span></div><span class="valbox">80</span></span></div>
+      <div class="opt focus"><span class="k">Music</span><span class="ctl"><div class="slider" style="--v:0.45;"><div class="track"></div><span class="thumb"></span></div><span class="valbox">45</span></span></div>
+      <div class="opt "><span class="k">Sound effects</span><span class="ctl"><div class="slider" style="--v:0.9;"><div class="track"></div><span class="thumb"></span></div><span class="valbox">90</span></span></div>
+      <div class="opt "><span class="k">Interface</span><span class="ctl"><div class="slider" style="--v:0.6;"><div class="track"></div><span class="thumb"></span></div><span class="valbox">60</span></span></div>
+      <div class="opt "><span class="k">Voice & announcer</span><span class="ctl"><div class="slider" style="--v:0.75;"><div class="track"></div><span class="thumb"></span></div><span class="valbox">75</span></span></div>
+      <div class="grp"><span class="label">Behaviour</span></div>
+      <div class="opt "><span class="k">Mute when window unfocused</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt "><span class="k">Announcer subtitles</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt "><span class="k">Low-health heartbeat</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt "><span class="k">Dynamic range</span><span class="ctl"><span class="seg"><span class="on">Full</span><span class="">Night</span><span class="">Compressed</span></span></span></div>
+      <div class="grp"><span class="label">Output</span></div>
+      <div class="opt "><span class="k">Device</span><span class="ctl"><span class="select">System default <svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5"/></svg></span></span></div>
+      <div class="opt "><span class="k">Test sound</span><span class="ctl"><span class="btn btn--sm"><svg class="ic " style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg> Play announcer line</span></span></div>
+    </div>
+    <aside class="panel panel--lg ticks info">
+      <span class="label label--holo">Music</span>
+      <h3>Dynamic score</h3>
+      <p>The soundtrack escalates with the wave and drops to a low drone in intermissions. Boss themes are mixed 3 dB hotter. Sorry in advance.</p>
+      <div style="margin-top:16px" class="label">Live mix</div>
+      <div class="meter" style="margin-top:8px"><i style="height:50%"></i><i style="height:70%"></i><i style="height:40%"></i><i style="height:90%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:30%"></i><i style="height:55.00000000000001%"></i><i style="height:75%"></i><i style="height:45%"></i><i style="height:65%"></i><i style="height:35%"></i><i style="height:85%"></i><i style="height:50%"></i><i style="height:60%"></i><i style="height:40%"></i></div>
+      <div class="kv" style="margin-top:10px"><span class="label">Peak</span><span class="label" style="color:var(--c-success)">-6.2 dB</span></div>
+    </aside></section><section class="pane" data-t="controls">
+    <div class="panel panel--lg opts" style="width:664px">
+      <div class="row" style="margin-bottom:8px"><span class="seg"><span class="on">Keyboard & mouse</span><span>Gamepad</span></span><span class="grow"></span><span class="label">Click a key to rebind · right-click to clear</span></div>
+      <div class="bind-cols" style="grid-template-columns:1fr"></div>
+      <div class="bind-cols"><div><div class="grp"><span class="label">Movement</span></div><div class="bind "><span class="a">Move forward</span><span class="kb ">W</span><span class="kb ">↑</span></div><div class="bind "><span class="a">Move back</span><span class="kb ">S</span><span class="kb ">↓</span></div><div class="bind "><span class="a">Strafe left</span><span class="kb ">A</span><span class="kb ">←</span></div><div class="bind "><span class="a">Strafe right</span><span class="kb ">D</span><span class="kb ">→</span></div><div class="bind "><span class="a">Jump</span><span class="kb ">Space</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Crouch / slide</span><span class="kb ">C</span><span class="kb ">Ctrl</span></div><div class="bind "><span class="a">Sprint</span><span class="kb ">Shift</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Tactical sprint</span><span class="kb ">Shift ×2</span><span class="kb empty">—</span></div><div class="grp"><span class="label">Call-ins & world</span></div><div class="bind "><span class="a">Call-in menu (hold)</span><span class="kb ">Q</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Interact / upgrade</span><span class="kb ">E</span><span class="kb empty">—</span></div><div class="bind listen"><span class="a">Supply panel</span><span class="kb cap">Press key</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Recall sentry</span><span class="kb ">X</span><span class="kb empty">—</span></div></div><div><div class="grp"><span class="label">Combat</span></div><div class="bind "><span class="a">Fire</span><span class="kb "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path fill="currentColor" stroke="none" d="M12 3.2V9.4H6.2V9a5.8 5.8 0 0 1 5.8-5.8Z"/></svg>LMB</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Aim down sights</span><span class="kb "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><rect x="5.5" y="2.5" width="13" height="19" rx="6.5"/><path d="M12 2.5V10M5.5 10h13"/><path fill="currentColor" stroke="none" d="M12 3.2V9.4h5.8V9A5.8 5.8 0 0 0 12 3.2Z"/></svg>RMB</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Reload</span><span class="kb ">R</span><span class="kb empty">—</span></div><div class="bind conf"><span class="a">Grenade</span><span class="kb hit">F</span><span class="kb ">G</span></div><div class="bind conf"><span class="a">Inspect weapon</span><span class="kb hit">F</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Primary weapon</span><span class="kb ">1</span><span class="kb ">Wh ↑</span></div><div class="bind "><span class="a">Secondary weapon</span><span class="kb ">2</span><span class="kb ">Wh ↓</span></div><div class="bind "><span class="a">Support weapon</span><span class="kb ">3</span><span class="kb empty">—</span></div><div class="grp"><span class="label">Interface</span></div><div class="bind "><span class="a">Minimap zoom</span><span class="kb ">M</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Scoreboard / squad</span><span class="kb ">Tab</span><span class="kb empty">—</span></div><div class="bind "><span class="a">Pause</span><span class="kb ">Esc</span><span class="kb empty">—</span></div></div></div>
+    </div>
+    <aside class="panel panel--lg ticks info" style="left:956px;width:276px">
+      <span class="label" style="color:var(--c-danger)"><svg class="ic " style="width:12px;height:12px;display:inline;vertical-align:-2px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></svg> 1 conflict</span>
+      <h3>F is bound twice</h3>
+      <p><b style="color:var(--c-text)">Grenade</b> and <b style="color:var(--c-text)">Inspect weapon</b> both use F. Only the first action in the list will fire.</p>
+      <div class="col" style="margin-top:14px;gap:8px">
+        <span class="btn btn--sm btn--primary" style="justify-content:flex-start"><svg class="ic " style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg> Swap: Inspect → G</span>
+        <span class="btn btn--sm" style="justify-content:flex-start"><svg class="ic " style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></svg> Unbind Inspect</span>
+      </div>
+      <hr class="rule" style="margin:18px 0 14px">
+      <span class="label label--holo">Listening</span>
+      <p style="margin-top:6px">Press a key for <b style="color:var(--c-text)">Supply panel</b>. <span class="key ">Esc</span> cancel · <span class="key ">Del</span> clear.</p>
+      <div class="col" style="margin-top:14px;gap:8px"><span class="btn btn--sm btn--ghost" style="justify-content:flex-start"><svg class="ic " style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /></svg> Reset to defaults</span></div>
+    </aside></section><section class="pane" data-t="hud">
+    <div class="panel panel--lg opts">
+      <div class="grp"><span class="label">Layout</span></div>
+      <div class="opt "><span class="k">HUD scale</span><span class="ctl"><div class="slider" style="--v:0.5;--d:0.5"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">100%</span></span></div>
+      <div class="opt "><span class="k">Safe-area margin</span><span class="ctl"><div class="slider" style="--v:0.3;--d:0.3"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">28 px</span></span></div>
+      <div class="opt "><span class="k">Minimap size</span><span class="ctl"><span class="seg"><span class="">S</span><span class="on">M</span><span class="">L</span></span></span></div>
+      <div class="opt "><span class="k">Minimap orientation</span><span class="ctl"><span class="seg"><span class="on">Rotate with view</span><span class="">North up</span></span></span></div>
+      <div class="grp"><span class="label">Crosshair</span></div>
+      <div class="opt focus"><span class="k">Style</span><span class="ctl"><span class="chips"><span class="chip on"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></svg></span><span class="chip"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /></svg></span><span class="chip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></span><span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg></span></span></span></div>
+      <div class="opt chg"><span class="k">Colour</span><span class="ctl"><span class="row" style="gap:8px"><span class="sw " style="background:#eafcff"></span><span class="sw " style="background:#45e3f2"></span><span class="sw on" style="background:#b6ff5a"></span><span class="sw " style="background:#ffd84a"></span><span class="sw " style="background:#ff5ad1"></span></span></span></div>
+      <div class="opt "><span class="k">Size / gap</span><span class="ctl"><div class="slider" style="--v:0.45;"><div class="track"></div><span class="thumb"></span></div><span class="valbox">10 px</span></span></div>
+      <div class="opt "><span class="k">Outline</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt "><span class="k">Opacity</span><span class="ctl"><div class="slider" style="--v:0.9;--d:1"><div class="track"><span class="def"></span></div><span class="thumb"></span></div><span class="valbox">90%</span></span></div>
+      <div class="opt "><span class="k">Centre dot</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="grp"><span class="label">Accessibility</span></div>
+      <div class="opt chg"><span class="k">Colour-blind mode</span><span class="ctl"><span class="stepper"><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></b><span style="display:flex;align-items:center;justify-content:center;gap:8px">Deuteranopia<span class="pips mini" ><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><b><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></b></span></span></div>
+      <div class="opt "><span class="k">Show tutorial hints</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+      <div class="opt "><span class="k">Damage direction indicator</span><span class="ctl"><span class="toggle-lbl on">ON</span><span class="toggle on"></span></span></div>
+    </div>
+    <aside class="panel panel--lg ticks info">
+      <span class="label label--holo">Live preview</span>
+      <div class="xprev"><img src="img/scene_clean.png" alt=""><div class="x"><i style="left:-1px;top:-16px;width:2px;height:9px"></i><i style="left:-1px;top:7px;width:2px;height:9px"></i><i style="top:-1px;left:-16px;width:9px;height:2px"></i><i style="top:-1px;left:7px;width:9px;height:2px"></i><i style="left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%"></i></div></div>
+      <div class="row" style="margin-top:14px;justify-content:space-between"><span class="label">Palette</span><span class="tag tag--warning">Deuteranopia</span></div>
+      <div class="cbprev">
+        <div><i style="background:#3fa9ff"></i>Friendly</div><div><i style="background:#ff9a1f"></i>Hostile</div>
+        <div><i style="background:#3fa9ff;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>Squad</div><div><i style="background:#ff9a1f;transform:rotate(45deg) scale(.8)"></i>Boss</div>
+      </div>
+      <p style="font-size:13px">Shapes back up every colour: hostiles are diamonds, friendlies are chevrons.</p>
+    </aside></section>
+  <div class="stfoot">
+    <span class="unsaved"><i></i>4 unsaved changes</span>
+    <span class="grow"></span>
+    <span class="btn btn--ghost"><span class="key ">R</span> Reset tab to default</span>
+    <span class="btn"><span class="key ">Esc</span> Back</span>
+    <span class="btn btn--primary" style="min-width:170px">Apply <span class="key key--dark">Enter</span></span>
+  </div>
+  <script>document.body.dataset.tab = (location.search.match(/(graphics|gameplay|audio|controls|hud)/) || [, 'graphics'])[1];</script><div class="scan"></div></main></body></html>

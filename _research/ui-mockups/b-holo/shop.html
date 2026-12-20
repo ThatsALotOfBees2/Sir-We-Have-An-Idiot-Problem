@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Upgrade terminal — Holo Command</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+.modal { position: absolute; padding: 22px 26px; animation: holo-boot var(--dur-boot) var(--ease-out) both; }
+.mh { display: flex; align-items: flex-start; gap: 16px; }
+.mh .emb { width: 48px; height: 48px; display: grid; place-items: center; color: var(--holo-300); background: radial-gradient(circle, rgba(69,227,242,.25), rgba(4,14,24,.4) 70%); box-shadow: inset 0 0 0 1px var(--line-strong);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.mh .emb svg { width: 24px; height: 24px; }
+.mh .sub { margin-top: 6px; }
+.mh .bal { margin-left: auto; text-align: right; }
+.mh .bal .label { display: block; margin-bottom: 6px; }
+.mfootrow { display: flex; align-items: center; gap: 12px; }
+.ghost-hud { position: absolute; inset: 0; opacity: .25; filter: blur(1px); pointer-events: none; }
+
+.shop { left: 96px; top: 70px; width: 1088px; height: 580px; }
+.offers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px; }
+.of { --c: 14px; position: relative; height: 340px; padding: 0; display: flex; flex-direction: column;
+  --panel-line: linear-gradient(180deg, var(--rc), color-mix(in srgb, var(--rc) 25%, transparent) 40%, color-mix(in srgb, var(--rc) 45%, transparent)); }
+.of .rh { height: 4px; background: var(--rc); box-shadow: 0 0 14px var(--rc); }
+.of .bd { padding: 14px 18px 18px; display: flex; flex-direction: column; flex: 1; }
+.of .ico { width: 72px; height: 72px; margin: 8px auto 10px; display: grid; place-items: center; color: var(--rc);
+  background: radial-gradient(circle, color-mix(in srgb, var(--rc) 30%, transparent), transparent 68%); position: relative; }
+.of .ico::before { content: ""; position: absolute; inset: 4px; border: 1px solid color-mix(in srgb, var(--rc) 55%, transparent); transform: rotate(45deg); }
+.of .ico svg { width: 34px; height: 34px; filter: drop-shadow(0 0 8px var(--rc)); }
+.of h3 { margin: 0; text-align: center; font: 700 19px/1.1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--c-text); }
+.of p { margin: 8px 0 0; text-align: center; font: 500 14.5px/1.35 var(--font-body); color: var(--c-text-2); min-height: 40px; }
+.of .nx { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding: 7px 10px; background: rgba(4,14,24,.5); }
+.of .nx .v { white-space: nowrap; font: 600 12px/1 var(--font-display); letter-spacing: .04em; color: var(--holo-200); }
+.of .stk { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.of .stk .pips i.on { background: var(--rc); box-shadow: 0 0 6px var(--rc); }
+.of .btn { margin-top: 12px; }
+.of.max { opacity: .72; }
+.of.max .ico { filter: grayscale(.4); }
+.of.short .btn .cur { color: var(--c-danger); }
+.rar { display: flex; justify-content: space-between; align-items: center; }
+.owned { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.owned .tag { height: 24px; font-size: 10px; }
+.owned .tag b { color: var(--c-text); font-weight: 700; margin-left: 2px; }
+</style></head>
+<body><main class="screen "><div class="bg bg--modal"><img src="img/scene_modal.jpg" alt=""></div>
+  <section class="panel panel--lg ticks modal shop">
+    <div class="mh">
+      <span class="emb"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v2" /> <path d="M12 2v2" /> <path d="M17 20v2" /> <path d="M17 2v2" /> <path d="M2 12h2" /> <path d="M2 17h2" /> <path d="M2 7h2" /> <path d="M20 12h2" /> <path d="M20 17h2" /> <path d="M20 7h2" /> <path d="M7 20v2" /> <path d="M7 2v2" /> <rect x="4" y="4" width="16" height="16" rx="2" /> <rect x="8" y="8" width="8" height="8" rx="1" /></svg></span>
+      <div><span class="label label--holo">Upgrade terminal · Gate 3 · team-shared</span><h1 class="title" style="margin-top:6px">Field modifiers</h1>
+        <p class="sub">Modifiers last for this run. Every purchase raises that modifier's price by 12%.</p></div>
+      <div class="bal"><span class="label">Squad XP</span><span class="cur cur--xp cur--lg"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5Z"/><path fill="currentColor" stroke="none" d="M19 17.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>186</span></div>
+    </div>
+    <div class="offers"><div class="panel of  short" style="--rc:var(--c-epic)">
+      <div class="rh"></div>
+      <div class="bd">
+        <div class="rar"><span class="tag tag--epic">epic</span><span class="label" style="color:var(--c-epic)">New offer</span></div>
+        <div class="ico"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" /></svg></div>
+        <h3>Tesla Coils</h3><p>10% of hits arc lightning to 2 nearby robots.</p>
+        <div class="nx"><span class="label">Next</span><span class="v">10% → 20% chance</span></div>
+        <div class="stk"><span class="label">Stacks</span><span class="row" style="gap:8px"><span class="pips " ><i class="on"></i><i class=""></i></span><span class="num" style="font-size:13px;color:var(--c-text-2)">1/2</span></span></div>
+        <span class="btn is-disabled btn--block">Need 60 more<span class="sep"></span><span class="cur cur--xp cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5Z"/><path fill="currentColor" stroke="none" d="M19 17.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>246</span></span>
+      </div></div><div class="panel of  " style="--rc:var(--c-rare)">
+      <div class="rh"></div>
+      <div class="bd">
+        <div class="rar"><span class="tag tag--rare">rare</span></div>
+        <div class="ico"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /></svg></div>
+        <h3>Headhunter</h3><p>+50% headshot damage.</p>
+        <div class="nx"><span class="label">Next</span><span class="v">+100% → +150%</span></div>
+        <div class="stk"><span class="label">Stacks</span><span class="row" style="gap:8px"><span class="pips " ><i class="on"></i><i class="on"></i><i class=""></i></span><span class="num" style="font-size:13px;color:var(--c-text-2)">2/3</span></span></div>
+        <span class="btn btn--xp btn--block is-hover" style="--btn-fill:rgba(70,56,150,.8);--btn-line:#c9bfff;box-shadow:inset 0 0 0 1px #c9bfff,0 0 20px rgba(165,148,255,.45)">Buy<span class="sep"></span><span class="cur cur--xp cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5Z"/><path fill="currentColor" stroke="none" d="M19 17.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>138</span></span>
+      </div></div><div class="panel of max " style="--rc:var(--c-common)">
+      <div class="rh"></div>
+      <div class="bd">
+        <div class="rar"><span class="tag tag--common">common</span></div>
+        <div class="ico"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M9 21.5V9.2c0-3 1.4-5.4 3-7 1.6 1.6 3 4 3 7v12.3Z"/><path d="M9 17.5h6"/></svg></div>
+        <h3>Hollow Points</h3><p>+12% weapon damage.</p>
+        <div class="nx"><span class="label">Total</span><span class="v">+60% damage</span></div>
+        <div class="stk"><span class="label">Stacks</span><span class="row" style="gap:8px"><span class="pips " ><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="num" style="font-size:13px;color:var(--c-text-2)">5/5</span></span></div>
+        <span class="btn is-disabled btn--block"><svg class="ic " style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg> Maxed out</span>
+      </div></div><div class="panel of  " style="--rc:var(--c-common)">
+      <div class="rh"></div>
+      <div class="bd">
+        <div class="rar"><span class="tag tag--common">common</span></div>
+        <div class="ico"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M5.5 21V10.5L7.2 6l1.7 4.5V21ZM10.3 21V10.5L12 6l1.7 4.5V21ZM15.1 21V10.5L16.8 6l1.7 4.5V21Z"/><path d="M5.5 17.5h3.4M10.3 17.5h3.4M15.1 17.5h3.4"/></svg></div>
+        <h3>Bandolier</h3><p>+40% reserve ammo and +1 grenade capacity.</p>
+        <div class="nx"><span class="label">Next</span><span class="v">0 → +40% reserve</span></div>
+        <div class="stk"><span class="label">Stacks</span><span class="row" style="gap:8px"><span class="pips " ><i class=""></i><i class=""></i><i class=""></i></span><span class="num" style="font-size:13px;color:var(--c-text-2)">0/3</span></span></div>
+        <span class="btn btn--xp btn--block " >Buy<span class="sep"></span><span class="cur cur--xp cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5Z"/><path fill="currentColor" stroke="none" d="M19 17.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>40</span></span>
+      </div></div></div>
+    <div class="mfootrow" style="margin-top:18px">
+      <span class="btn btn--xp"><svg class="ic " style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M20 7.5A8.5 8.5 0 0 0 4.2 9M4 16.5A8.5 8.5 0 0 0 19.8 15"/><path d="M20.5 3v4.8h-4.8M3.5 21v-4.8h4.8"/></svg> Reroll<span class="sep"></span><span class="cur cur--xp cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5Z"/><path fill="currentColor" stroke="none" d="M19 17.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z"/></svg>25</span></span>
+      <div class="owned"><span class="label" style="align-self:center;margin:0 4px 0 10px">Owned</span><span class="tag tag--common">Hollow Points<b>×5</b></span><span class="tag tag--rare">Headhunter<b>×2</b></span><span class="tag tag--epic">Volatile Rounds</span><span class="tag tag--epic">Tesla Coils</span><span class="tag tag--epic">Second Wind</span><span class="tag tag--epic">Adamant Core</span><span class="tag tag--common">Servo Boots<b>×2</b></span></div>
+      <span class="btn"><span class="key ">Esc</span> Close</span>
+    </div>
+  </section><div class="scan"></div></main></body></html>

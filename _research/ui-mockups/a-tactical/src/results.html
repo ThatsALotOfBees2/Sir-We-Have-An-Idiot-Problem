@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Results — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+  .screen { --res: var(--success); }
+  .screen.is-defeat { --res: var(--danger); }
+  .screen:not(.is-defeat) .lose, .screen.is-defeat .win { display: none !important; }
+  .bg { background-image: url(assets/scene_combat.jpg); filter: blur(16px) saturate(.6) brightness(.42); transform: scale(1.1); }
+  .shade { position: absolute; inset: 0; z-index: -1; background: radial-gradient(90% 80% at 20% 30%, color-mix(in srgb, var(--res) 12%, transparent), transparent 60%), linear-gradient(90deg, rgba(5,7,9,.7), rgba(5,7,9,.2) 60%, rgba(5,7,9,.6)); }
+  .left { position: absolute; left: 64px; top: 52px; width: 700px; }
+  .res { font-stretch: 62%; font-weight: 850; font-size: 128px; line-height: .8; letter-spacing: .02em; text-transform: uppercase; color: var(--res); margin-top: 10px; }
+  .why { margin-top: 18px; font-size: 16px; color: var(--fg-2); }
+  .why b { color: var(--fg-1); font-weight: 600; }
+  .stats { margin-top: 30px; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line-2); }
+  .stats > div { padding: 14px 0 14px; border-bottom: 1px solid var(--line-1); }
+  .stats > div:not(:nth-child(4n+1)) { padding-left: 18px; border-left: 1px solid var(--line-1); }
+  .stats .v { font-size: 34px; margin-top: 6px; }
+  .stats .v small { font-size: 18px; color: var(--fg-3); font-weight: 600; }
+  .kills { margin-top: 22px; }
+  .kb { display: grid; grid-template-columns: 110px 1fr 44px; align-items: center; gap: 12px; height: 22px; font-size: 13px; }
+  .kb .bar { height: 4px; } .kb .bar > i { background: var(--fg-2); }
+  .kb .n { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--fg-1); }
+  .right { position: absolute; right: 56px; top: 64px; width: 400px; padding: 22px 24px 22px; border-top: 2px solid var(--silver); }
+  .ln { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line-1); font-size: 13.5px; }
+  .ln .q { font-family: var(--font-mono); font-size: 11px; color: var(--fg-3); }
+  .ln .v { font-stretch: 80%; font-weight: 700; font-size: 16px; color: var(--silver); min-width: 56px; text-align: right; }
+  .ln.mult .v { color: var(--fg-1); }
+  .ln.neg .v { color: var(--fg-3); }
+  .tot { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 16px; }
+  .tot .cur { font-size: 54px; font-stretch: 66%; font-weight: 800; line-height: .9; }
+  .tot .cur .i { width: 34px; height: 34px; }
+  .newbal { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line-1); background: rgba(0,0,0,.2); display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .unl { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .unl div { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--fg-2); }
+  .unl div b { color: var(--fg-1); font-weight: 600; }
+  .actions { position: absolute; right: 56px; bottom: 44px; display: flex; gap: 10px; }
+</style></head>
+<body><!--@icons-->
+<div class="screen grain" id="s">
+  <div class="bg"></div><div class="shade"></div>
+
+  <section class="left">
+    <div class="row"><span class="badge" style="color:var(--res)">Run complete</span><span class="label">Rust Canyon · Solo · Trooper-07</span></div>
+    <div class="res win">Victory</div>
+    <div class="res lose">Defeat</div>
+    <p class="why win"><b>Core held through round 20.</b> The robots have filed a formal complaint.</p>
+    <p class="why lose"><b>Core destroyed in round 13.</b> Silver is still paid for every round you cleared.</p>
+
+    <div class="stats">
+      <div><div class="label label--micro">Rounds</div><div class="num v win">20<small> / 20</small></div><div class="num v lose">12<small> / 20</small></div></div>
+      <div><div class="label label--micro">Kills</div><div class="num v win">412</div><div class="num v lose">238</div></div>
+      <div><div class="label label--micro">Bosses</div><div class="num v win">2</div><div class="num v lose">1</div></div>
+      <div><div class="label label--micro">Time</div><div class="num v win">24:12</div><div class="num v lose">14:47</div></div>
+      <div><div class="label label--micro">Headshots</div><div class="num v">96</div></div>
+      <div><div class="label label--micro">Accuracy</div><div class="num v">41<small>%</small></div></div>
+      <div><div class="label label--micro">Call-ins</div><div class="num v">31</div></div>
+      <div><div class="label label--micro">Credits earned</div><div class="num v t-credits">18,420</div></div>
+    </div>
+
+    <div class="kills">
+      <div class="sect" style="margin-bottom:8px"><span class="label">Kills by type</span><span class="rule"></span></div>
+      <div class="kb"><span>Scrapper</span><div class="bar"><i style="width:100%"></i></div><span class="n">184</span></div>
+      <div class="kb"><span>Skitter</span><div class="bar"><i style="width:52%"></i></div><span class="n">96</span></div>
+      <div class="kb"><span>Ranger</span><div class="bar"><i style="width:31%"></i></div><span class="n">57</span></div>
+      <div class="kb"><span>Bulwark</span><div class="bar"><i style="width:17%"></i></div><span class="n">31</span></div>
+      <div class="kb"><span>Phantom</span><div class="bar"><i style="width:9%"></i></div><span class="n">17</span></div>
+      <div class="kb"><span>Titan</span><div class="bar"><i style="width:2%;background:var(--hostile)"></i></div><span class="n">1</span></div>
+    </div>
+  </section>
+
+  <aside class="right glass glass--strong">
+    <div class="row"><span class="label">Silver earned</span><span class="grow"></span><span class="label label--micro">Meta currency</span></div>
+    <div style="margin-top:12px">
+      <div class="ln"><span>Rounds cleared</span><span class="q win">20 × 25</span><span class="q lose">12 × 25</span><span class="v win">500</span><span class="v lose">300</span></div>
+      <div class="ln"><span>Robots destroyed</span><span class="q win">412 × 0.5</span><span class="q lose">238 × 0.5</span><span class="v win">206</span><span class="v lose">119</span></div>
+      <div class="ln"><span>Bosses</span><span class="q win">2 × 50</span><span class="q lose">1 × 50</span><span class="v win">100</span><span class="v lose">50</span></div>
+      <div class="ln win"><span>Victory bonus</span><span class="q"></span><span class="v">250</span></div>
+      <div class="ln lose neg"><span>Victory bonus</span><span class="q">not this time</span><span class="v">—</span></div>
+      <div class="ln mult"><span>Map multiplier</span><span class="q">Rust Canyon</span><span class="v">×1.00</span></div>
+    </div>
+    <div class="tot"><span class="label">Total</span><span class="cur cur--silver win">{{i:silver}}1,056</span><span class="cur cur--silver lose">{{i:silver}}469</span></div>
+    <div class="newbal"><span class="label label--micro">Balance</span><span class="grow"></span><span class="mono" style="color:var(--fg-3)">1,640</span>{{i:arrow-right:i--s}}<span class="cur cur--silver win" style="font-size:16px">2,696</span><span class="cur cur--silver lose" style="font-size:16px">2,109</span></div>
+    <div class="unl">
+      <div class="label label--micro" style="margin-top:4px">Now affordable in the Armory</div>
+      <div>{{i:map-pin:i--s}}<b>Frostline Relay</b><span class="grow"></span><span class="cur cur--silver" style="font-size:13px">{{i:silver}}1,200</span></div>
+      <div>{{i:crosshair:i--s}}<b>SG-12 Breaker</b><span class="grow"></span><span class="cur cur--silver" style="font-size:13px">{{i:silver}}800</span></div>
+      <div class="win">{{i:crosshair:i--s}}<b>DMR-3 Longbow</b><span class="grow"></span><span class="cur cur--silver" style="font-size:13px">{{i:silver}}1,000</span></div>
+    </div>
+  </aside>
+
+  <div class="actions">
+    <button class="btn">{{i:refresh-cw:i--s}}Redeploy</button>
+    <button class="btn btn--primary" style="min-width:220px">Return to base <span class="key">Enter</span></button>
+  </div>
+</div>
+<script>if (location.hash === '#defeat') { document.getElementById('s').classList.add('is-defeat'); const k = [110, 58, 34, 19, 10, 1]; document.querySelectorAll('.kb .n').forEach((n, i) => { n.textContent = k[i]; }); document.querySelectorAll('.kb .bar i').forEach((b, i) => { b.style.width = (k[i] / 110 * 100) + '%'; }); }</script>
+</body></html>

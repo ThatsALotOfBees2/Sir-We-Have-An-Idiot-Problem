@@ -1,0 +1,99 @@
+<div class="hud">
+  <!-- top centre: round / state / chokepoints -->
+  <div class="h-top glass glass--s">
+    <div class="h-round">
+      <div><div class="label label--micro" style="text-align:right">Round</div><div class="rn"><b>07</b><small>/ 20</small></div></div>
+      <div class="sep"></div>
+      <div class="state"><span class="s1 t-hostile">Combat</span><span class="label label--micro" style="color:var(--fg-2)">34 hostiles remaining</span></div>
+    </div>
+    <div class="gates">
+      <div class="gate dead"><div class="gl"><span>G1</span><span>LOST</span></div><div class="bar"></div></div>
+      <div class="gate active hit"><div class="gl"><span>G2 ◂</span><span>64%</span></div><div class="bar"><i style="width:64%"></i></div></div>
+      <div class="gate"><div class="gl"><span>G3</span><span>100</span></div><div class="bar"><i style="width:100%"></i></div></div>
+      <div class="gate"><div class="gl"><span>G4</span><span>100</span></div><div class="bar"><i style="width:100%"></i></div></div>
+      <div class="gate core"><div class="gl"><span>CORE</span><span>100</span></div><div class="bar"><i style="width:100%"></i></div></div>
+    </div>
+  </div>
+
+  <!-- boss -->
+  <div class="boss hud-boss">
+    <div class="top"><span class="nm">Titan</span><span class="label label--micro" style="color:var(--fg-2)">Boss · Heavy assault</span><span class="grow"></span><span class="mono" style="font-size:12px;font-weight:700">71%</span></div>
+    <div class="bar"><i class="ghost" style="width:76%"></i><i style="width:71%"></i><span class="ticks"></span></div>
+  </div>
+
+  <!-- squad -->
+  <div class="squad glass glass--s">
+    <div class="hd"><span class="label label--micro" style="color:var(--fg-2)">Squad</span><span class="label label--micro">· K7QX ·</span><span class="label label--micro">42 ms</span></div>
+    <div class="mate me"><span class="n"><span class="dot"></span>Trooper-07</span><span class="st">YOU</span><div class="bar"><i style="width:74%"></i></div></div>
+    <div class="mate"><span class="n"><span class="dot"></span>Bravo</span><span class="st">HOST</span><div class="bar"><i style="width:92%"></i></div></div>
+    <div class="mate low"><span class="n"><span class="dot"></span>Kettle</span><span class="st">23 · 61ms</span><div class="bar"><i style="width:23%"></i></div></div>
+    <div class="mate down"><span class="n"><span class="dot"></span>Mx. Oops</span><span class="st t-danger">DOWN · 6s</span><div class="bar"></div></div>
+  </div>
+
+  <!-- minimap -->
+  <div class="mm"><div class="disc"></div><!--@include:_minimap.svg--></div>
+  <div class="mm-foot"><span class="label label--micro">032° NNE</span><span class="label label--micro"><span class="key" style="height:16px;min-width:16px;font-size:9px">M</span> Wide</span></div>
+
+  <!-- economy -->
+  <div class="eco glass glass--s">
+    <div class="row" style="gap:8px"><span class="pop">+35</span><span class="cur cur--cr">{{i:cr}}1,240</span></div>
+    <span class="cur cur--xp xpv">{{i:xp}}3,024 <span class="label label--micro t-xp" style="margin-left:2px">XP</span></span>
+  </div>
+
+  <!-- feed -->
+  <div class="feed">
+    <div class="fe sys">{{i:terminal}}Terminal online at G3 — modifiers for XP</div>
+    <div class="fe"><span class="who">Bravo</span>{{i:crosshair}}<span class="vic">Ranger</span></div>
+    <div class="fe"><span class="who">MG Sentry</span>{{i:sentry_mg}}<span class="vic">Scrapper ×3</span></div>
+    <div class="fe old"><span class="who">You</span>{{i:skull}}<span class="vic">Bulwark</span><span class="label label--micro t-signal">HEAD</span></div>
+  </div>
+
+  <!-- centre -->
+  <div class="ddir"><!--@include:_ddir.svg--></div>
+  <div class="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+  <div class="hm head"><i></i><i></i><i></i><i></i></div>
+  <span class="dmgnum crit" style="left:662px;top:318px">48</span>
+  <span class="dmgnum" style="left:688px;top:338px;opacity:.6">24</span>
+
+  <div class="prompt glass glass--s"><span class="key key--l key--signal">E</span><span class="t">Upgrade terminal</span><span class="s">Spend XP on run modifiers</span></div>
+
+  <!-- bottom left -->
+  <div class="vitals">
+    <div class="row1">
+      <div class="ico">{{i:health}}</div>
+      <span class="hpn">74</span><span class="hpm">/ 100</span>
+      <div class="reinf"><div class="label label--micro">Reinforcements</div><div class="p"><i></i><i></i><i></i><i class="off"></i></div></div>
+    </div>
+    <div class="hpbar">
+      <div class="armor bar"><i style="width:60%"></i></div>
+      <div class="bar bar--seg"><i class="ghost" style="width:82%"></i><i style="width:74%"></i></div>
+    </div>
+    <div class="stam">{{i:sprint}}<div class="bar"><i style="width:58%"></i></div><span class="label label--micro t-warning">Tac sprint</span></div>
+  </div>
+
+  <!-- bottom centre: call-ins -->
+  <div class="cstrip">
+    <div class="slots">
+      <div class="cs def">{{i:sentry_mg}}<span class="n">1</span></div>
+      <div class="cs sup">{{i:resupply}}<span class="n">2</span></div>
+      <div class="cs off">{{i:orbital_lance}}<div class="cd" style="--p:62%">31s</div><span class="n">3</span></div>
+      <div class="cs def">{{i:mine_field}}<span class="n">4</span></div>
+      <div class="cs off">{{i:ems_pulse}}<span class="n">5</span></div>
+      <div class="cs off poor">{{i:eagle_carpet}}<span class="n">6</span></div>
+      <div class="cs def">{{i:tesla_tower}}<div class="cd" style="--p:20%">72s</div><span class="n">7</span></div>
+      <div class="cs def">{{i:sentry_mortar}}<span class="n">8</span></div>
+    </div>
+    <div class="label label--micro" style="color:var(--fg-2)">Hold <span class="key" style="height:16px;min-width:16px;font-size:9px">Q</span> call-in</div>
+  </div>
+
+  <!-- bottom right: weapon -->
+  <div class="wep">
+    <div class="nm"><span class="label label--micro">Auto</span>AR-7 Warden</div>
+    <div class="ammo"><b>24</b><small>/ 224</small></div>
+    <div class="mag"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div>
+    <div class="misc">
+      <div class="slotsw"><span class="on">1 AR-7</span><span>2 P-9</span><span>3 RL-8</span></div>
+      <div class="nades"><span class="key" style="height:16px;min-width:16px;font-size:9px">G</span>{{i:grenade}}<i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip e"></i></div>
+    </div>
+  </div>
+</div>

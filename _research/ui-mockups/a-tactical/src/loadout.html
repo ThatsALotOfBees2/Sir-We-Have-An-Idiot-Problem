@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Loadout — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="menu.css">
+<style>
+  .shade { background: linear-gradient(90deg, rgba(5,7,9,.97) 0, rgba(5,7,9,.9) 300px, rgba(5,7,9,.78) 600px, rgba(5,7,9,.7) 100%), linear-gradient(180deg, rgba(5,7,9,.3), rgba(5,7,9,.85)); }
+  .hdr { position: absolute; left: 392px; top: 36px; }
+  .hdr .h2 { font-size: 34px; margin-top: 6px; }
+  .colL { position: absolute; left: 392px; top: 124px; width: 352px; display: flex; flex-direction: column; gap: 10px; }
+  .colR { position: absolute; left: 760px; right: 40px; top: 124px; }
+  .wc { position: relative; padding: 14px 16px; }
+  .wc .slot { display: flex; align-items: center; gap: 8px; }
+  .wc .art { height: 72px; display: grid; place-items: center; margin: 4px 0 6px; background: radial-gradient(60% 70% at 50% 55%, rgba(190,210,230,.13), transparent 70%); }
+  .wc .art img { max-height: 68px; max-width: 280px; filter: brightness(1.5) contrast(.95) drop-shadow(0 8px 10px rgba(0,0,0,.6)); }
+  .wc .nm { font-stretch: 76%; font-weight: 800; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; line-height: 1; }
+  .sb { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 10px; height: 18px; }
+  .sb .bar { height: 4px; } .sb .bar > i { background: var(--fg-1); }
+  .sb .n { font-family: var(--font-mono); font-size: 11px; text-align: right; }
+  .wc.sec { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center; }
+  .wc.sec .art { height: 60px; margin: 0; } .wc.sec .art img { max-height: 50px; }
+  .chg { position: absolute; right: 12px; top: 12px; }
+  .slots8 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .s8 { position: relative; display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; height: 72px; padding: 0 12px; border: 1px solid var(--line-2); background: rgba(10,13,16,.6); }
+  .s8 .ic { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line-2); }
+  .s8 .ic .i { width: 21px; height: 21px; }
+  .s8.off .ic { color: var(--cat-offense); } .s8.def .ic { color: var(--cat-defense); } .s8.sup .ic { color: var(--cat-supply); }
+  .s8 .nm { font-stretch: 82%; font-weight: 700; font-size: 14.5px; letter-spacing: .03em; display: flex; align-items: center; justify-content: space-between; }
+  .s8 .mt { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .s8 .no { position: absolute; left: 4px; top: 3px; font-family: var(--font-mono); font-size: 9px; color: var(--fg-4); }
+  .s8.empty { border-style: dashed; background: transparent; grid-template-columns: 1fr; text-align: center; color: var(--fg-3); }
+  .s8.focus { border: 1px solid var(--signal); background: var(--signal-lo); color: var(--fg-1); }
+  .pool { position: absolute; left: 392px; right: 40px; top: 488px; }
+  .pgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  .pt { position: relative; display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: center; height: 54px; padding: 0 9px; border: 1px solid var(--line-1); background: rgba(10,13,16,.62); }
+  .pt .i { width: 20px; height: 20px; }
+  .pt.off > .i { color: var(--cat-offense); } .pt.def > .i { color: var(--cat-defense); } .pt.sup > .i { color: var(--cat-supply); }
+  .pt .nm { font-stretch: 84%; font-weight: 650; font-size: 13px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pt .mt { margin-top: 5px; display: flex; align-items: center; justify-content: space-between; }
+  .pt .code > .ar { width: 13px; height: 13px; } .pt .code > .ar .i { width: 9px; height: 9px; } .pt .code { gap: 2px; }
+  .pt.eq { border-color: var(--line-3); }
+  .pt.eq::after { content: attr(data-slot); position: absolute; right: 6px; top: 5px; font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--signal); }
+  .pt.lock > .i { color: var(--fg-4); }
+  .pt.lock .nm { color: var(--fg-3); }
+  .pt.hov { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); background: rgba(40,24,10,.7); }
+  .pt .cur { font-size: 12px; gap: 4px; }
+  .pt .cur .i { width: 11px; height: 11px; }
+  .pt.lock.afford .cur { color: var(--silver); }
+  .pt.lock:not(.afford) .cur { color: var(--fg-3); }
+</style></head>
+<body><!--@icons-->
+<div class="screen grain">
+  <div class="bg"></div><div class="shade"></div>
+  <!--@include:_rail.html {"@deploy":"","@coop":"","@cnt":"0/4","@loadout":"on"}-->
+
+  <div class="top">
+    <div class="who"><div class="av">{{i:user}}</div><div><div class="name">Trooper-07</div><div class="label label--micro">Callsign</div></div></div>
+    <div class="glass glass--s wallet"><span class="label label--micro">Silver</span><span class="cur cur--silver">{{i:silver}}1,640</span></div>
+  </div>
+
+  <div class="hdr">
+    <div class="label">Loadout · persists between runs</div>
+    <div class="h2">Loadout</div>
+    <p class="body-s" style="margin-top:4px">Locked gear is bought in the Armory with Silver. Call-in codes are fixed — learn them.</p>
+  </div>
+
+  <div class="colL">
+    <section class="glass wc">
+      <div class="slot"><span class="label label--micro">Primary</span><span class="label label--micro" style="color:var(--fg-2)">· Assault rifle</span></div>
+      <button class="btn btn--s chg">{{i:refresh-cw:i--s}}Change</button>
+      <div class="art"><img src="assets/w_ar_warden.png" alt=""></div>
+      <div class="nm">AR-7 Warden</div>
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:2px">
+        <div class="sb"><span class="label label--micro">Damage</span><div class="bar"><i style="width:48%"></i></div><span class="n">24</span></div>
+        <div class="sb"><span class="label label--micro">RPM</span><div class="bar"><i style="width:60%"></i></div><span class="n">600</span></div>
+        <div class="sb"><span class="label label--micro">Mag</span><div class="bar"><i style="width:45%"></i></div><span class="n">32</span></div>
+        <div class="sb"><span class="label label--micro">Range</span><div class="bar"><i style="width:70%"></i></div><span class="n">140</span></div>
+      </div>
+    </section>
+    <section class="glass wc sec">
+      <div class="art"><img src="assets/w_p_sidekick.png" alt=""></div>
+      <div><div class="slot"><span class="label label--micro">Sidearm</span><span class="label label--micro" style="color:var(--fg-2)">· Pistol</span></div>
+        <div class="nm" style="font-size:19px;margin-top:4px">P-9 Sidekick</div>
+        <div class="label label--micro" style="margin-top:6px;color:var(--fg-2)">32 dmg · 420 rpm · 15 mag</div></div>
+      <button class="btn btn--s chg">{{i:refresh-cw:i--s}}</button>
+    </section>
+  </div>
+
+  <section class="colR">
+    <div class="sect"><span class="label">Call-in slots</span><span class="rule"></span><span class="label label--micro"><span style="color:var(--fg-1)">5</span> / 8 equipped</span></div>
+    <div class="slots8">
+      <div class="s8 def"><span class="no">1</span><div class="ic">{{i:sentry_mg}}</div><div><div class="nm">MG Sentry<span class="cur cur--cr" style="font-size:12px">{{i:cr}}150</span></div><div class="mt">{{code:DURRU}}<span class="label label--micro">60s</span></div></div></div>
+      <div class="s8 sup"><span class="no">2</span><div class="ic">{{i:resupply}}</div><div><div class="nm">Resupply Pod<span class="cur cur--cr" style="font-size:12px">{{i:cr}}60</span></div><div class="mt">{{code:DDUR}}<span class="label label--micro">50s</span></div></div></div>
+      <div class="s8 off"><span class="no">3</span><div class="ic">{{i:orbital_lance}}</div><div><div class="nm">Orbital Lance<span class="cur cur--cr" style="font-size:12px">{{i:cr}}220</span></div><div class="mt">{{code:RRU}}<span class="label label--micro">80s</span></div></div></div>
+      <div class="s8 def"><span class="no">4</span><div class="ic">{{i:mine_field}}</div><div><div class="nm">Mine Field<span class="cur cur--cr" style="font-size:12px">{{i:cr}}130</span></div><div class="mt">{{code:DLUR}}<span class="label label--micro">60s</span></div></div></div>
+      <div class="s8 off"><span class="no">5</span><div class="ic">{{i:ems_pulse}}</div><div><div class="nm">EMS Pulse<span class="cur cur--cr" style="font-size:12px">{{i:cr}}150</span></div><div class="mt">{{code:RRLD}}<span class="label label--micro">70s</span></div></div></div>
+      <div class="s8 empty focus"><span class="no">6</span><div><div class="label" style="color:var(--signal)">{{i:plus:i--s}} Choose a call-in</div><div class="label label--micro" style="margin-top:6px">Pick from the armory below</div></div></div>
+      <div class="s8 empty"><span class="no">7</span><div class="label label--micro">Empty slot</div></div>
+      <div class="s8 empty"><span class="no">8</span><div class="label label--micro">Empty slot</div></div>
+    </div>
+  </section>
+
+  <section class="pool">
+    <div class="sect"><span class="label">Call-in armory</span><span class="rule"></span><span class="label label--micro">6 owned · 9 locked · <span style="color:var(--cat-offense)">■</span> offense <span style="color:var(--cat-defense)">■</span> defense <span style="color:var(--cat-supply)">■</span> supply</span></div>
+    <div class="pgrid">
+      <div class="pt def eq" data-slot="1">{{i:sentry_mg}}<div><div class="nm">MG Sentry</div><div class="mt">{{code:DURRU}}</div></div></div>
+      <div class="pt sup eq" data-slot="2">{{i:resupply}}<div><div class="nm">Resupply Pod</div><div class="mt">{{code:DDUR}}</div></div></div>
+      <div class="pt off eq" data-slot="3">{{i:orbital_lance}}<div><div class="nm">Orbital Lance</div><div class="mt">{{code:RRU}}</div></div></div>
+      <div class="pt def eq" data-slot="4">{{i:mine_field}}<div><div class="nm">Mine Field</div><div class="mt">{{code:DLUR}}</div></div></div>
+      <div class="pt off eq" data-slot="5">{{i:ems_pulse}}<div><div class="nm">EMS Pulse</div><div class="mt">{{code:RRLD}}</div></div></div>
+      <div class="pt sup hov">{{i:repair_drone}}<div><div class="nm">Gate Repair Drone</div><div class="mt">{{code:UDUD}}<span class="label label--micro t-signal">Equip</span></div></div></div>
+      <div class="pt lock afford">{{i:hardwall}}<div><div class="nm">Hardwall Barricade</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}500</span></div></div></div>
+      <div class="pt lock afford">{{i:eagle_carpet}}<div><div class="nm">Carpet Bomber</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}1,200</span></div></div></div>
+      <div class="pt lock afford">{{i:shield_dome}}<div><div class="nm">Bulwark Dome</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}1,400</span></div></div></div>
+      <div class="pt lock afford">{{i:sentry_mortar}}<div><div class="nm">Mortar Sentry</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}1,500</span></div></div></div>
+      <div class="pt lock">{{i:tesla_tower}}<div><div class="nm">Tesla Tower</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}1,800</span></div></div></div>
+      <div class="pt lock">{{i:heavy_launcher}}<div><div class="nm">Heavy Launcher</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}2,000</span></div></div></div>
+      <div class="pt lock">{{i:napalm_strike}}<div><div class="nm">Napalm Strike</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}2,200</span></div></div></div>
+      <div class="pt lock">{{i:railcannon}}<div><div class="nm">Railcannon Strike</div><div class="mt"><span class="cur">{{i:lock:i--s}} {{i:silver}}3,000</span></div></div></div>
+      <div class="pt sup eq" data-slot="—" style="opacity:.0"></div>
+    </div>
+  </section>
+</div>
+</body></html>

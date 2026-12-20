@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Co-op lobby — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  .m-bg::after { background: linear-gradient(180deg, rgba(11,12,9,.86), rgba(11,12,9,.78) 50%, rgba(11,12,9,.94)); }
+  .wrap { position: absolute; left: 32px; right: 32px; top: 86px; bottom: 50px; display: grid; grid-template-columns: 300px 1fr; grid-template-rows: auto auto 1fr auto; gap: 14px 20px; }
+  .title { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 16px; }
+  .title .fk-h2 { font-size: 40px; }
+  .room { --ch: 14px; padding: 16px 18px 18px; grid-row: span 2; }
+  .code { display: flex; gap: 6px; margin: 12px 0 14px; }
+  .code span { width: 54px; height: 66px; display: grid; place-items: center; font: 900 46px/1 var(--font-display); color: var(--accent); background: rgba(0,0,0,.5); border: 1px solid var(--line-2); border-bottom: 3px solid var(--accent); }
+  .room .fk-btn { width: 100%; }
+  .room .copied { display: flex; align-items: center; gap: 6px; margin-top: 8px; font: 700 12px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--success); }
+  .room hr { border: 0; border-top: 1px dashed var(--line-2); margin: 16px 0; }
+  .room .kv { display: flex; justify-content: space-between; font: 600 14px/1 var(--font-ui); color: var(--text-2); margin-bottom: 9px; }
+  .room .kv b { color: var(--text); font-weight: 700; }
+  .callsign { display: flex; gap: 6px; margin-top: 8px; }
+  .callsign .fk-input { flex: 1; height: 36px; font-size: 16px; }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .slot { --ch: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; height: 236px; }
+  .slot .who { display: flex; align-items: center; gap: 10px; }
+  .slot .av { width: 44px; height: 44px; display: grid; place-items: center; background: var(--c-olive-600); clip-path: polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
+  .slot .av svg { width: 28px; height: 28px; }
+  .slot .nm { font: 800 19px/1 var(--font-ui); letter-spacing: .02em; }
+  .slot .nm small { display: block; font: 700 11px/1 var(--font-ui); letter-spacing: .12em; color: var(--text-3); text-transform: uppercase; margin-top: 4px; }
+  .slot .gear { font: 600 14px/1.35 var(--font-ui); color: var(--text-2); }
+  .slot .gear b { color: var(--text); font-weight: 700; display: block; }
+  .slot .cis { display: flex; gap: 3px; flex-wrap: wrap; }
+  .slot .cis span { width: 22px; height: 22px; display: grid; place-items: center; background: rgba(0,0,0,.35); border-bottom: 2px solid var(--cat); }
+  .slot .cis span svg { width: 14px; height: 14px; }
+  .slot .st { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+  .slot.me { --edge: var(--accent); }
+  .slot.empty { --fill: repeating-linear-gradient(-45deg, rgba(244,239,224,.025) 0 10px, transparent 10px 20px), rgba(15,17,12,.7); align-items: center; justify-content: center; text-align: center; color: var(--text-3); }
+  .slot.empty .plus { width: 44px; height: 44px; border: 1px dashed var(--line-3); display: grid; place-items: center; font: 900 28px/1 var(--font-display); color: var(--text-3); }
+  .maps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .mc { --ch: 8px; height: 104px; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px; position: relative; }
+  .mc::after { content: ''; position: absolute; inset: 1px; z-index: -1; clip-path: inherit; background: linear-gradient(0deg, rgba(11,12,9,.95), rgba(11,12,9,.1)); }
+  .mc .img { position: absolute; inset: 1px; z-index: -1; background-size: cover; background-position: center; }
+  .mc .n { font: 800 16px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .mc .m { display: flex; gap: 8px; align-items: center; margin-top: 5px; font: 700 11px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+  .mc.sel { --edge: var(--accent); }
+  .mc.sel .chk { position: absolute; right: 8px; top: 8px; }
+  .mc.locked .img { filter: grayscale(1) brightness(.45); }
+  .mc.locked .n { color: var(--text-3); }
+  .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+  .warn { display: flex; align-items: center; gap: 8px; font: 600 14px/1 var(--font-ui); color: var(--warning); }
+</style>
+</head>
+<body data-page="coop">
+<!--@include icons-->
+<div class="screen">
+  <div class="m-bg"></div>
+  <div class="m-grain"></div>
+  <!--@include topbar-->
+  <div class="wrap">
+    <div class="title">
+      <div><div class="fk-stamp" style="color:var(--accent)">Co-op · you are hosting</div><h2 class="fk-h2" style="margin-top:6px">Squad lobby</h2></div>
+      <div class="fk-body" style="margin-bottom:3px">Credits, XP and modifiers are shared. Loadouts and Silver are yours. Friendly fire is off, emotionally.</div>
+    </div>
+
+    <div class="room fk-panel fk-panel--glass">
+      <div class="fk-stamp">Room code</div>
+      <div class="code"><span>K</span><span>7</span><span>Q</span><span>2</span></div>
+      <button class="fk-btn">{{ic:copy}} Copy code <span class="fk-key fk-key--sm">C</span></button>
+      <div class="copied">{{ic:check}} Copied to clipboard</div>
+      <hr>
+      <div class="kv"><span>Transport</span><b>Online · WebRTC</b></div>
+      <div class="kv"><span>Squad</span><b>3 / 4</b></div>
+      <div class="kv"><span>Your ping</span><b>host</b></div>
+      <hr>
+      <div class="fk-stamp">Your callsign</div>
+      <div class="callsign"><div class="fk-input">Trooper-07</div><button class="fk-btn fk-btn--sm" style="width:auto;height:36px">Rename</button></div>
+    </div>
+
+    <div>
+      <div class="fk-head" style="margin-bottom:10px"><span class="fk-stamp" style="color:var(--text)">Squad roster</span><div class="fk-rule fk-rule--dash"></div><span class="fk-stamp">3 / 4</span></div>
+      <div class="slots">
+        <div class="slot me fk-panel fk-panel--raised">
+          <div class="who"><span class="av">{{ic:trooper}}</span><div class="nm">Trooper-07<small>You · host</small></div></div>
+          <div class="gear"><b>AR-7 Warden</b>P-9 Sidekick</div>
+          <div class="cis"><span style="--cat:var(--cat-defense)">{{ci:sentry_mg}}</span><span style="--cat:var(--cat-supply)">{{ci:resupply}}</span><span style="--cat:var(--cat-offense)">{{ci:orbital_lance}}</span><span style="--cat:var(--cat-defense)">{{ci:mine_field}}</span><span style="--cat:var(--cat-offense)">{{ci:eagle_carpet}}</span><span style="--cat:var(--cat-supply)">{{ci:repair_drone}}</span><span style="--cat:var(--cat-offense)">{{ci:ems_pulse}}</span><span style="--cat:var(--cat-defense)">{{ci:sentry_mortar}}</span></div>
+          <div class="st"><span class="fk-chip fk-chip--accent">{{ic:crown}} Host</span><span class="fk-stamp">—</span></div>
+        </div>
+        <div class="slot fk-panel fk-panel--raised">
+          <div class="who"><span class="av">{{ic:trooper}}</span><div class="nm">Bravo-Six<small>Player 2</small></div></div>
+          <div class="gear"><b>SG-12 Breaker</b>R-44 Verdict</div>
+          <div class="cis"><span style="--cat:var(--cat-defense)">{{ci:tesla_tower}}</span><span style="--cat:var(--cat-defense)">{{ci:hardwall}}</span><span style="--cat:var(--cat-supply)">{{ci:resupply}}</span><span style="--cat:var(--cat-offense)">{{ci:napalm_strike}}</span><span style="--cat:var(--cat-supply)">{{ci:shield_dome}}</span></div>
+          <div class="st"><span class="fk-chip fk-chip--ok">{{ic:check}} Ready</span><span class="fk-stamp">{{ic:signal}} 42 ms</span></div>
+        </div>
+        <div class="slot fk-panel fk-panel--raised">
+          <div class="who"><span class="av" style="background:var(--c-ink-600)">{{ic:trooper}}</span><div class="nm">Kowalski<small>Player 3</small></div></div>
+          <div class="gear"><b>DMR-3 Longbow</b>MP-7 Stinger</div>
+          <div class="cis"><span style="--cat:var(--cat-offense)">{{ci:railcannon}}</span><span style="--cat:var(--cat-offense)">{{ci:orbital_lance}}</span><span style="--cat:var(--cat-supply)">{{ci:heavy_launcher}}</span></div>
+          <div class="st"><span class="fk-chip fk-chip--warn">Not ready</span><span class="fk-stamp" style="color:var(--warning)">{{ic:signal}} 188 ms</span></div>
+        </div>
+        <div class="slot empty fk-panel">
+          <span class="plus">+</span>
+          <div style="font:700 15px/1.2 var(--font-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--text-2)">Open slot</div>
+          <div style="font:500 13px/1.3 var(--font-ui)">Share code <b style="color:var(--accent)">K7Q2</b><br>to fill this desk.</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="fk-head" style="margin-bottom:10px"><span class="fk-stamp" style="color:var(--text)">Battlefield · host picks</span><div class="fk-rule fk-rule--dash"></div><span class="fk-stamp">From your unlocked theatres</span></div>
+      <div class="maps">
+        <div class="mc sel fk-panel"><div class="img" style="background-image:url(bg/map-rust.jpg)"></div><span class="chk fk-chip fk-chip--accent">{{ic:check}}</span><div class="n">Rust Canyon</div><div class="m"><span class="fk-diff" data-d="1"><i class="on"></i><i></i><i></i><i></i><i></i></span>20 rds · ×1.0</div></div>
+        <div class="mc fk-panel"><div class="img" style="background-image:url(bg/map-frost.jpg)"></div><div class="n">Frostline Relay</div><div class="m"><span class="fk-diff" data-d="2"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>25 rds · ×1.35</div></div>
+        <div class="mc locked fk-panel"><div class="img" style="background-image:url(bg/map-neon.jpg)"></div><div class="n">{{ic:lock}} Neon District</div><div class="m">Not unlocked</div></div>
+        <div class="mc locked fk-panel"><div class="img" style="background-image:url(bg/map-iron.jpg)"></div><div class="n">{{ic:lock}} Ironworks</div><div class="m">Not unlocked</div></div>
+        <div class="mc locked fk-panel"><div class="img" style="background-image:url(bg/map-dam.jpg)"></div><div class="n">{{ic:lock}} Overgrown Dam</div><div class="m">Not unlocked</div></div>
+      </div>
+    </div>
+
+    <div class="bar">
+      <button class="fk-btn fk-btn--danger">{{ic:exit}} Leave squad</button>
+      <span class="fk-spacer"></span>
+      <span class="warn">{{ic:warning}} Kowalski is not ready. Deploying anyway is legal, technically.</span>
+      <button class="fk-btn fk-btn--primary fk-btn--lg" style="min-width:300px;justify-content:space-between"><span>Deploy squad <span class="sub">2/3 ready</span></span><svg class="ic" style="width:22px;height:22px"><use href="#i-play"/></svg></button>
+    </div>
+  </div>
+  <footer class="m-foot"><span>Lobby K7Q2 · peer-to-peer</span><span class="fk-spacer"></span><span class="hint"><span class="fk-key fk-key--sm">Esc</span> Back</span></footer>
+</div>
+</body>
+</html>

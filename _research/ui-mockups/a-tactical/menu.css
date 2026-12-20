@@ -1,0 +1,29 @@
+/* Shared main-menu shell: backdrop, left rail, top bar. Depends on tokens + components. */
+  .bg { background-image: url(assets/menu_scene.jpg); background-size: 1800px auto; background-position: -560px -190px; filter: saturate(.85) brightness(.8) contrast(1.05); }
+  .shade { position: absolute; inset: 0; z-index: -1;
+    background:
+      linear-gradient(90deg, rgba(5,7,9,.97) 0, rgba(5,7,9,.9) 300px, rgba(5,7,9,.35) 560px, rgba(5,7,9,.05) 760px, rgba(5,7,9,.45) 100%),
+      linear-gradient(180deg, rgba(5,7,9,.55) 0, rgba(5,7,9,0) 22%, rgba(5,7,9,0) 48%, rgba(5,7,9,.92) 72%, rgba(5,7,9,.98) 100%); }
+  /* left rail */
+  .rail { position: absolute; left: 48px; top: 44px; bottom: 36px; width: 300px; display: flex; flex-direction: column; }
+  .tagline { margin-top: 14px; font-size: 13px; color: var(--fg-2); max-width: 260px; line-height: 1.45; }
+  .nav { margin-top: 44px; display: flex; flex-direction: column; }
+  .nav a { position: relative; display: flex; align-items: center; gap: 14px; height: 44px; padding-left: 18px; color: var(--fg-2); text-decoration: none;
+    font-stretch: 78%; font-weight: 650; font-size: 19px; letter-spacing: .09em; text-transform: uppercase; border-left: 1px solid var(--line-1); }
+  .nav a .n { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .1em; color: var(--fg-4); width: 18px; }
+  .nav a .meta { margin-left: auto; font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; color: var(--fg-3); }
+  .nav a.on { color: var(--fg-1); border-left: 2px solid var(--signal); padding-left: 17px; background: linear-gradient(90deg, var(--signal-lo), transparent 85%); }
+  .nav a.on .n { color: var(--signal); }
+  .nav a.hov { color: var(--fg-1); background: linear-gradient(90deg, rgba(255,255,255,.04), transparent 80%); }
+  .stats { margin-top: auto; display: grid; grid-template-columns: repeat(4, auto); gap: 18px; justify-content: start; }
+  .stats .v { font-size: 22px; } .stats .label { margin-top: 4px; }
+  .build { margin-top: 18px; color: var(--fg-4); }
+
+  /* top bar */
+  .top { position: absolute; top: 36px; right: 40px; display: flex; align-items: center; gap: 22px; }
+  .wallet { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; }
+  .wallet .cur { font-size: 20px; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .who .av { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line-3); color: var(--fg-2); }
+  .who .name { font-stretch: 80%; font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+

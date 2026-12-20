@@ -1,0 +1,193 @@
+/* ==========================================================================
+   FIELD KIT — design tokens
+   "Sir, We Have An Idiot Problem" UI, direction C.
+   Two families only (both SIL OFL 1.1, self-hosted from ./fonts):
+     - Big Shoulders Stencil Display  -> display / stamps / big numerals
+     - Barlow Condensed               -> everything else (labels, body, data)
+   ========================================================================== */
+
+@font-face { font-family: 'FK Stencil'; src: url('fonts/big-shoulders-stencil-display-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'FK Stencil'; src: url('fonts/big-shoulders-stencil-display-latin-800-normal.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'FK Stencil'; src: url('fonts/big-shoulders-stencil-display-latin-900-normal.woff2') format('woff2'); font-weight: 900; font-display: swap; }
+@font-face { font-family: 'FK Sans'; src: url('fonts/barlow-condensed-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'FK Sans'; src: url('fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'FK Sans'; src: url('fonts/barlow-condensed-latin-500-italic.woff2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'FK Sans'; src: url('fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'FK Sans'; src: url('fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'FK Sans'; src: url('fonts/barlow-condensed-latin-800-normal.woff2') format('woff2'); font-weight: 800; font-display: swap; }
+
+:root {
+  /* ---------------------------------------------------------------- raw palette
+     Painted steel, olive drab, bone-white stencil paint, one hazard yellow.   */
+  --c-ink-950: #0b0c09;   /* deepest shadow / text on yellow */
+  --c-ink-900: #121410;   /* page / scrim base */
+  --c-ink-850: #171a14;   /* panel */
+  --c-ink-800: #1d2019;   /* panel raised */
+  --c-ink-750: #24281f;   /* field / row */
+  --c-ink-700: #2d3227;   /* hover row, slider track */
+  --c-ink-600: #3a4033;   /* borders strong */
+  --c-olive-700: #3f4429;
+  --c-olive-600: #535a36;
+  --c-olive-500: #6d7547;
+  --c-olive-400: #8c9461;
+  --c-bone-50:  #f4efe0;  /* primary text, stencil paint */
+  --c-bone-200: #d9d3bf;
+  --c-bone-400: #a8a28c;  /* secondary text */
+  --c-bone-600: #77725f;  /* tertiary / disabled text */
+  --c-hazard-300: #ffe066;
+  --c-hazard-400: #ffd21a; /* THE accent */
+  --c-hazard-500: #f0b800;
+  --c-hazard-700: #8a6a00;
+  --c-red-400: #ff6a4d;
+  --c-red-500: #ff4a2b;
+  --c-red-700: #8f2412;
+  --c-orange-400: #ff9d2e;
+  --c-blue-400: #59bfff;
+  --c-blue-600: #1f6fa8;
+  --c-mint-400: #5fe3bf;
+  --c-green-400: #9bd94a;
+  --c-violet-400: #c590ff;
+  --c-steel-300: #d3dbe2;
+  --c-brass-400: #f2a93b;
+
+  /* ---------------------------------------------------------------- semantic colour */
+  --bg: var(--c-ink-900);
+  --surface-1: var(--c-ink-850);
+  --surface-2: var(--c-ink-800);
+  --surface-3: var(--c-ink-750);
+  --surface-hover: var(--c-ink-700);
+  --surface-hud: rgba(14, 16, 11, 0.72);      /* in-world HUD plates */
+  --surface-hud-strong: rgba(12, 14, 10, 0.86);
+  --scrim: rgba(9, 10, 7, 0.72);
+
+  --text: var(--c-bone-50);
+  --text-2: var(--c-bone-400);
+  --text-3: var(--c-bone-600);
+  --text-on-accent: var(--c-ink-950);
+
+  --accent: var(--c-hazard-400);
+  --accent-hi: var(--c-hazard-300);
+  --accent-lo: var(--c-hazard-500);
+  --accent-dim: rgba(255, 210, 26, 0.14);
+
+  --hostile: var(--c-red-500);
+  --friendly: var(--c-blue-400);
+  --neutral: var(--c-bone-200);
+  --credits: var(--c-brass-400);
+  --xp: var(--c-mint-400);
+  --silver: var(--c-steel-300);
+  --success: var(--c-green-400);
+  --warning: var(--c-orange-400);
+  --danger: var(--c-red-500);
+  --info: var(--c-blue-400);
+
+  --rarity-common: var(--c-bone-200);
+  --rarity-rare: var(--c-blue-400);
+  --rarity-epic: var(--c-violet-400);
+
+  /* call-in categories (stripe colour on call-in tiles) */
+  --cat-defense: var(--c-green-400);
+  --cat-supply: var(--c-blue-400);
+  --cat-offense: var(--c-red-400);
+
+  /* gate HP states */
+  --hp-ok: var(--c-bone-50);
+  --hp-warn: var(--c-orange-400);
+  --hp-crit: var(--c-red-500);
+
+  --line: rgba(244, 239, 224, 0.10);
+  --line-2: rgba(244, 239, 224, 0.18);
+  --line-3: rgba(244, 239, 224, 0.32);
+
+  /* ---------------------------------------------------------------- type */
+  --font-display: 'FK Stencil', 'Impact', sans-serif;
+  --font-ui: 'FK Sans', 'Arial Narrow', sans-serif;
+
+  --fs-micro: 11px;   /* stamped micro labels, always uppercase + tracking */
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;      /* body */
+  --fs-lg: 19px;
+  --fs-xl: 24px;
+  --fs-2xl: 32px;
+  --fs-3xl: 44px;
+  --fs-4xl: 64px;
+  --fs-5xl: 96px;
+
+  --lh-tight: 0.92;
+  --lh-snug: 1.15;
+  --lh-body: 1.35;
+
+  --track-stamp: 0.16em;  /* micro labels */
+  --track-label: 0.08em;  /* buttons, tabs */
+  --track-display: 0.01em;
+
+  /* ---------------------------------------------------------------- space (4px grid) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* ---------------------------------------------------------------- shape */
+  --r-0: 0;
+  --r-1: 2px;     /* almost everything: painted steel is square */
+  --r-2: 4px;
+  --r-pill: 999px;
+  --chamfer-s: 6px;   /* cut corners (clip-path) */
+  --chamfer-m: 10px;
+  --chamfer-l: 16px;
+
+  --bw: 1px;
+  --bw-strong: 2px;
+
+  /* ---------------------------------------------------------------- texture */
+  /* painted-metal grain: tiny SVG noise, layered at low alpha on panels */
+  --tex-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .9  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.14'/></svg>");
+  --tex-scuff: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='260'><g fill='none' stroke='%23f4efe0' stroke-linecap='round' opacity='.05'><path d='M20 40 l90 -6'/><path d='M260 210 l120 -14'/><path d='M300 30 l60 8'/><path d='M60 190 l40 10'/><path d='M180 120 l70 -3'/></g></svg>");
+  --tape-hazard: repeating-linear-gradient(-45deg, var(--c-hazard-400) 0 8px, var(--c-ink-950) 8px 16px);
+  --tape-hazard-fine: repeating-linear-gradient(-45deg, var(--c-hazard-400) 0 4px, var(--c-ink-950) 4px 8px);
+  --tape-danger: repeating-linear-gradient(-45deg, var(--c-red-500) 0 8px, var(--c-ink-950) 8px 16px);
+
+  /* ---------------------------------------------------------------- elevation / glow */
+  --sh-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 2px 6px rgba(0, 0, 0, 0.35);
+  --sh-2: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 30px rgba(0, 0, 0, 0.55);
+  --sh-3: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px rgba(0, 0, 0, 0.7);
+  --sh-text-hud: 0 1px 0 rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55);
+  --glow-accent: 0 0 0 1px var(--accent), 0 0 18px rgba(255, 210, 26, 0.35);
+  --glow-hostile: 0 0 14px rgba(255, 74, 43, 0.55);
+  --glow-friendly: 0 0 14px rgba(89, 191, 255, 0.5);
+
+  /* ---------------------------------------------------------------- motion */
+  --dur-instant: 60ms;   /* press feedback */
+  --dur-fast: 120ms;     /* hover */
+  --dur-base: 180ms;     /* open small things */
+  --dur-slow: 280ms;     /* panels / modals */
+  --dur-stamp: 340ms;    /* "stamp" slam for rubber-stamp labels */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+  --ease-snap: cubic-bezier(0.3, 1.5, 0.5, 1);   /* slight overshoot, mechanical latch */
+  --ease-linear: linear;
+
+  /* ---------------------------------------------------------------- z-layers */
+  --z-world-labels: 10;
+  --z-hud: 20;
+  --z-hud-overlay: 30;   /* hit marker, damage direction */
+  --z-callin: 40;
+  --z-toast: 50;
+  --z-modal-scrim: 60;
+  --z-modal: 70;
+  --z-tooltip: 80;
+  --z-system: 90;        /* pointer-lock prompt, disconnect notice */
+
+  /* ---------------------------------------------------------------- HUD scale (settings > HUD) */
+  --hud-scale: 1;
+}
+
+/* Colour-blind presets (Settings > HUD). Applied on <html data-cb="..."> */
+:root[data-cb='deutan'], :root[data-cb='protan'] {
+  --hostile: #ff8a1f;   /* orange */
+  --friendly: #4aa3ff;  /* blue */
+  --success: #4aa3ff;
+  --danger: #ff8a1f;
+}
+:root[data-cb='tritan'] {
+  --hostile: #ff3d6e;   /* magenta-red */
+  --friendly: #2ee6d6;  /* cyan */
+}

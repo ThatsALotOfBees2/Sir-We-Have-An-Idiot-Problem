@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loadout — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  .m-bg::after { background: linear-gradient(180deg, rgba(11,12,9,.9), rgba(11,12,9,.82) 50%, rgba(11,12,9,.95)); }
+  .wrap { position: absolute; left: 32px; right: 32px; top: 82px; bottom: 48px; display: grid; grid-template-columns: 340px 360px minmax(0,1fr); grid-template-rows: auto 1fr; gap: 12px 16px; }
+  .title { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 16px; }
+  .col-h { display: flex; align-items: center; gap: 10px; height: 20px; margin-bottom: 8px; }
+  .wcard { --ch: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .wcard .slotlbl { display: flex; justify-content: space-between; align-items: center; }
+  .wcard .sil { height: 70px; display: grid; place-items: center; margin: 8px 0 4px; color: var(--text); background: radial-gradient(ellipse at center, rgba(244,239,224,.07), transparent 70%); }
+  .wcard .sil svg { width: 210px; height: 66px; filter: drop-shadow(0 3px 0 rgba(0,0,0,.5)); }
+  .wcard .nm { font: 900 30px/0.85 var(--font-display); text-transform: uppercase; letter-spacing: .02em; }
+  .wcard .cls { font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); margin-top: 6px; }
+  .wcard .desc { font: 500 14px/1.3 var(--font-ui); color: var(--text-2); margin-top: 8px; }
+  .sb { display: grid; grid-template-columns: 70px 1fr 50px; gap: 10px; align-items: center; height: 20px; font: 700 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+  .sb .v { text-align: right; color: var(--text); font-size: 14px; letter-spacing: .02em; }
+  .sb .fk-bar { height: 6px; }
+  .stats { margin-top: 10px; }
+  .wcard.editing { --edge: var(--accent); }
+  .wcard.small { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; align-items: center; padding: 12px 14px; }
+  .wcard.small .sil { height: 44px; margin: 0; }
+  .wcard.small .sil svg { width: 104px; height: 34px; }
+  .wcard.small .nm { font-size: 22px; }
+
+  .wl { display: flex; flex-direction: column; gap: 4px; }
+  .wr { --ch: 6px; display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; height: 46px; padding: 0 12px 0 8px; }
+  .wr .ic.w { width: 70px; height: 22px; color: var(--text-2); }
+  .wr .n { font: 800 16px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .wr .c { font: 600 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin-top: 4px; }
+  .wr.eq { --edge: var(--accent); --fill: linear-gradient(90deg, rgba(255,210,26,.16), rgba(255,210,26,.03)), #1a1d15; }
+  .wr.eq .ic.w { color: var(--accent); }
+  .wr.locked .n { color: var(--text-2); }
+  .wr.locked .ic.w { color: var(--text-3); opacity: .6; }
+  .wr .fk-cur { font-size: 15px; }
+
+  .cslots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cs { --ch: 8px; display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 10px; align-items: center; height: 56px; padding: 0 8px 0 8px; }
+  .cs .ico { position: relative; } .cs .no { position: absolute; left: -2px; top: -3px; font: 900 13px/1 var(--font-display); color: var(--text-2); text-shadow: 0 1px 0 #000; }
+  .cs .ico { width: 40px; height: 40px; display: grid; place-items: center; background: rgba(0,0,0,.35); border-bottom: 3px solid var(--cat); }
+  .cs .ico svg { width: 24px; height: 24px; }
+  .cs .n { font: 800 14px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+  .cs .meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+  .cs .meta .k { font: 700 12px/1 var(--font-ui); color: var(--text-2); letter-spacing: .06em; white-space: nowrap; }
+  .cs.drag { --edge: var(--accent); transform: translate(3px,-3px) rotate(-1deg); box-shadow: var(--sh-2); }
+  .stock { display: flex; flex-direction: column; gap: 3px; }
+  .sr { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 10px; align-items: center; height: 32px; padding: 0 8px; background: rgba(0,0,0,.28); border-left: 3px solid var(--cat); }
+  .sr svg.ic { width: 18px; height: 18px; color: var(--text-2); }
+  .sr .n { font: 700 14px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .sr.locked .n { color: var(--text-3); }
+  .sr .fk-cur { font-size: 14px; }
+</style>
+</head>
+<body data-page="loadout">
+<!-- Field Kit icon sprite: original 24x24 line icons drawn for this project (no third-party set).
+     Stroke icons inherit currentColor; use <svg class="ic"><use href="#i-name"/></svg>. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <defs>
+    <!-- currencies -->
+    <symbol id="i-credits" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor" opacity=".22" stroke="none"/><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 9.2a3.6 3.6 0 1 0 0 5.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 6.8v2M12 15.2v2" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-xp" viewBox="0 0 24 24"><path d="M4 11l8-5 8 5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M4 16l8-5 8 5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M4 21l8-5 8 5" fill="none" stroke="currentColor" stroke-width="2.4" opacity=".55"/><rect x="10" y="1.5" width="4" height="4" fill="currentColor" transform="rotate(45 12 3.5)"/></symbol>
+    <symbol id="i-silver" viewBox="0 0 24 24"><path d="M12 2l9 8-9 12-9-12z" fill="currentColor" opacity=".25"/><path d="M12 2l9 8-9 12-9-12z M3 10h18 M8 10l4 12 4-12 M8 10l4-8 4 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+
+    <!-- vitals / combat -->
+    <symbol id="i-health" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/></symbol>
+    <symbol id="i-armor" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5.2-3.4 9.2-8 11-4.6-1.8-8-5.8-8-11V5z" fill="currentColor" opacity=".25"/><path d="M12 2l8 3v6c0 5.2-3.4 9.2-8 11-4.6-1.8-8-5.8-8-11V5z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-trooper" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0v1H7z" fill="currentColor"/><path d="M6 10h12" stroke="currentColor" stroke-width="2"/><rect x="9" y="11" width="6" height="4" fill="currentColor"/><path d="M5 22v-3c0-2.2 1.8-3.5 4-3.5h6c2.2 0 4 1.3 4 3.5v3z" fill="currentColor"/></symbol>
+    <symbol id="i-grenade" viewBox="0 0 24 24"><ellipse cx="11" cy="14.5" rx="6" ry="7" fill="currentColor"/><path d="M8.5 7h5V5h-5z" fill="currentColor"/><path d="M13.5 6h3.5l2 3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 13h11M5.5 16.5h11" stroke="#000" stroke-opacity=".45" stroke-width="1.2"/></symbol>
+    <symbol id="i-bullet" viewBox="0 0 24 24"><path d="M9 21V9c0-3 1.4-5.5 3-7 1.6 1.5 3 4 3 7v12z" fill="currentColor"/><path d="M8 17h8" stroke="#000" stroke-opacity=".5" stroke-width="1.4"/></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2.5c-5 0-8 3.4-8 7.6 0 2.6 1.2 4.4 3 5.4V19h10v-3.5c1.8-1 3-2.8 3-5.4 0-4.2-3-7.6-8-7.6z" fill="currentColor"/><rect x="7.4" y="9" width="3.4" height="3.4" fill="#000" opacity=".8"/><rect x="13.2" y="9" width="3.4" height="3.4" fill="#000" opacity=".8"/><path d="M9 19v3M12 19v3M15 19v3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="11" fill="currentColor"/><rect x="8" y="9.5" width="8" height="3" fill="#000" opacity=".75"/><rect x="10.5" y="10" width="3" height="2" fill="currentColor"/><path d="M12 6V3M9 17v4M15 17v4M3 9v5M21 9v5" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-boss" viewBox="0 0 24 24"><path d="M3 7l4 3 5-6 5 6 4-3-2 12H5z" fill="currentColor"/><rect x="9" y="12" width="6" height="3" fill="#000" opacity=".7"/></symbol>
+    <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 21V5h4v16M17 21V5h4v16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 8h10M7 12h10M7 16h10" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 21h20" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-core" viewBox="0 0 24 24"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></symbol>
+    <symbol id="i-sprint" viewBox="0 0 24 24"><path d="M13 2L5 13h6l-2 9 10-13h-6z" fill="currentColor"/></symbol>
+
+    <!-- interface -->
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10 2h4l.6 2.8 2 .9 2.4-1.6 2.9 2.9-1.6 2.4.9 2 2.8.6v4l-2.8.6-.9 2 1.6 2.4-2.9 2.9-2.4-1.6-2 .9L14 22h-4l-.6-2.8-2-.9-2.4 1.6-2.9-2.9 1.6-2.4-.9-2L0 14v-4l2.8-.6.9-2L2.1 5l2.9-2.9 2.4 1.6 2-.9z" transform="translate(1 0) scale(.92)" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-squad" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6z" fill="currentColor"/><circle cx="17" cy="7" r="2.6" fill="currentColor" opacity=".6"/><path d="M15 13.2c3.6-.6 7 1.4 7 5.8h-6" fill="currentColor" opacity=".6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" fill="currentColor"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="11" y="14" width="2" height="4" fill="#000" opacity=".7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M3.5 12.5l5.5 5.5L20.5 6.5" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 4H4v12" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" fill="currentColor"/><rect x="14" y="4" width="5" height="16" fill="currentColor"/></symbol>
+    <symbol id="i-reroll" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.4M4 13a8 8 0 0 0 14.6 4.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 2.5v5h5M20 21.5v-5h-5" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6.5V12l3.8 2.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><rect x="3" y="15" width="3.5" height="6" fill="currentColor"/><rect x="8.5" y="11" width="3.5" height="10" fill="currentColor"/><rect x="14" y="7" width="3.5" height="14" fill="currentColor"/><rect x="19.5" y="3" width="2.5" height="18" fill="currentColor" opacity=".3"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 18V7l5 4 4-6 4 6 5-4v11z" fill="currentColor"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4H4v16h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 12h11M17 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 16v5" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-joystick" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3.5" fill="currentColor"/><path d="M12 9.5V16" stroke="currentColor" stroke-width="2.4"/><path d="M3 16h18v5H3z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 9h2M9 9h2M13 9h2M17 9h2M5 12.5h2M9 12.5h2M13 12.5h2M17 12.5h2M7 16h10" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-hud" viewBox="0 0 24 24"><path d="M2 8V3h5M17 3h5v5M22 16v5h-5M7 21H2v-5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 2l10.5 19h-21z" fill="currentColor"/><rect x="10.8" y="8" width="2.4" height="7" fill="#000"/><rect x="10.8" y="16.6" width="2.4" height="2.4" fill="#000"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11" y="10" width="2.2" height="8" fill="currentColor"/><rect x="11" y="6" width="2.2" height="2.2" fill="currentColor"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 3.5a5 5 0 0 0-4.6 6.9L3 17.3 6.7 21l6.9-6.9a5 5 0 0 0 6.9-4.6l-3 3-3.3-.6-.6-3.3z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 3l9 11h-5.5v7h-7v-7H3z" fill="currentColor"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v8M5.5 10h13" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 3v15M16 6v15" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><path d="M7 2h4l1 6-3 1zM17 2h-4l-1 6 3 1z" fill="currentColor" opacity=".6"/><circle cx="12" cy="15" r="6.5" fill="currentColor"/><path d="M12 11.5l1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.3-2.3 1.3.5-2.5-1.8-1.7 2.5-.3z" fill="#000" opacity=".6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-range" viewBox="0 0 24 24"><path d="M3 21L21 3" stroke="currentColor" stroke-width="2"/><path d="M3 15v6h6M21 9V3h-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-firerate" viewBox="0 0 24 24"><path d="M3 7h8M3 12h12M3 17h8" stroke="currentColor" stroke-width="2.4"/><path d="M15 5l6 7-6 7" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+    <symbol id="i-damage" viewBox="0 0 24 24"><path d="M12 1l2.6 7.2L22 9.4l-5.8 4.7 2 7.4L12 17.3 5.8 21.5l2-7.4L2 9.4l7.4-1.2z" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.2 5.8 21l1.6-7L2 9.2l7.1-.6z" fill="currentColor"/></symbol>
+
+    <!-- call-ins -->
+    <symbol id="ci-sentry_mg" viewBox="0 0 24 24"><rect x="6" y="6" width="10" height="7" fill="currentColor"/><path d="M16 8h7M16 11h6" stroke="currentColor" stroke-width="1.8"/><rect x="9.5" y="13" width="3" height="3" fill="currentColor"/><path d="M11 16l-6 6M11 16l6 6M11 16v6" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ci-resupply" viewBox="0 0 24 24"><path d="M12 1v5" stroke="currentColor" stroke-width="2"/><path d="M5 9l7-3 7 3v10l-7 4-7-4z" fill="currentColor"/><path d="M5 9l7 3 7-3M12 12v11" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.6"/></symbol>
+    <symbol id="ci-orbital_lance" viewBox="0 0 24 24"><path d="M10 1h4v14h-4z" fill="currentColor"/><path d="M12 15l-4 4M12 15l4 4M12 15v7M4 22h16" stroke="currentColor" stroke-width="2"/><path d="M6 6l-3-2M18 6l3-2M6 10H2M18 10h4" stroke="currentColor" stroke-width="1.6" opacity=".7"/></symbol>
+    <symbol id="ci-repair_drone" viewBox="0 0 24 24"><path d="M2 5h7M15 5h7M5.5 5v3M18.5 5v3" stroke="currentColor" stroke-width="2"/><rect x="6" y="8" width="12" height="5" fill="currentColor"/><path d="M12 13v3" stroke="currentColor" stroke-width="2"/><path d="M8 22l3-3.5h2L16 22M9.5 16.5h5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="ci-mine_field" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="9" ry="4" fill="currentColor"/><rect x="9" y="9.5" width="6" height="4" fill="currentColor"/><path d="M12 9.5V6M9 5l3 1 3-1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="ci-hardwall" viewBox="0 0 24 24"><path d="M1 8h22v12H1z" fill="currentColor"/><path d="M1 14h22M7 8v6M17 8v6M12 14v6" stroke="#000" stroke-opacity=".55" stroke-width="1.6"/><path d="M3 8l2-4h14l2 4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ci-ems_pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"/></symbol>
+    <symbol id="ci-eagle_carpet" viewBox="0 0 24 24"><path d="M12 1l2 5 8 4v2l-8-1.5V15l3 2v1.5l-5-1-5 1V17l3-2v-4.5L2 12v-2l8-4z" fill="currentColor"/><circle cx="6" cy="21" r="1.4" fill="currentColor"/><circle cx="12" cy="22" r="1.4" fill="currentColor"/><circle cx="18" cy="21" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="ci-sentry_mortar" viewBox="0 0 24 24"><path d="M8 15l7-12 3 1.7-7 12z" fill="currentColor"/><path d="M4 21l6-5M18 21l-6-5M3 21h18" stroke="currentColor" stroke-width="2"/><circle cx="10.5" cy="16" r="2.4" fill="currentColor"/></symbol>
+    <symbol id="ci-tesla_tower" viewBox="0 0 24 24"><path d="M10 9h4v9h-4z" fill="currentColor"/><path d="M8 11h8M8 14h8" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="5" r="3" fill="currentColor"/><path d="M5 22l3-4h8l3 4z" fill="currentColor"/><path d="M17 3l3-1-1 3 3 0M7 3L4 2l1 3-3 0" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="ci-shield_dome" viewBox="0 0 24 24"><path d="M2 20a10 10 0 0 1 20 0z" fill="currentColor" opacity=".3"/><path d="M2 20a10 10 0 0 1 20 0M2 20h20" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 20a5 7 0 0 1 10 0M12 10v10" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="ci-heavy_launcher" viewBox="0 0 24 24"><path d="M1 9h17v6H1z" fill="currentColor"/><path d="M18 8l5 4-5 4z" fill="currentColor"/><path d="M6 15v4h3v-4M12 15v3" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ci-napalm_strike" viewBox="0 0 24 24"><path d="M12 1c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 2.5-6 .5 2 1.5 3 2.5 3 0-3-1-5 1-9z" fill="currentColor"/><path d="M12 22a3 3 0 0 1-3-3c0-2 2-3 3-5 1 2 3 3 3 5a3 3 0 0 1-3 3z" fill="#000" opacity=".45"/></symbol>
+    <symbol id="ci-railcannon" viewBox="0 0 24 24"><path d="M11 1h2v16h-2z" fill="currentColor"/><path d="M7 4h10M8 8h8M9 12h6" stroke="currentColor" stroke-width="1.8"/><path d="M12 17l-6 5h12z" fill="currentColor"/></symbol>
+
+    <!-- weapon silhouettes (side profile, 64x20) -->
+    <symbol id="w-ar" viewBox="0 0 64 20"><g fill="currentColor"><path d="M1 8l11-2.2h2V11l-3 1.2-9.5 2.3L1 13z"/><rect x="13" y="5" width="23" height="6.5"/><rect x="15" y="3.3" width="20" height="1.7"/><rect x="21.5" y="1" width="7.5" height="2.3"/><rect x="36" y="5.5" width="14" height="5"/><rect x="50" y="5.8" width="2.4" height="1.4"/><rect x="50" y="7" width="10" height="1.8"/><rect x="59" y="6.3" width="4" height="3.2"/><path d="M17.5 11.5h4.2l-1.3 6.5h-4z"/><path d="M27 11.5h5l1.6 6.6-4.6 1z"/><path d="M21.7 11.5h5v1.4h-5z" opacity=".7"/></g><g fill="#000" opacity=".38"><rect x="24" y="6.6" width="5" height="1.5"/><rect x="38" y="7" width="2" height="2"/><rect x="42" y="7" width="2" height="2"/><rect x="46" y="7" width="2" height="2"/><rect x="16" y="3.6" width="1" height="1"/><rect x="19" y="3.6" width="1" height="1"/><rect x="31" y="3.6" width="1" height="1"/><rect x="34" y="3.6" width="1" height="1"/></g></symbol>
+    <symbol id="w-smg" viewBox="0 0 64 20"><path d="M8 6h6l2-2h18l1-2h4v2h8v3h6v2h-6v3H33l-2 8h-5l1-8h-4l-2 3h-4v-4l-4 2H8z" fill="currentColor"/></symbol>
+    <symbol id="w-shotgun" viewBox="0 0 64 20"><path d="M2 8h8l3-2h20l1-1h28v3H36v3h14v2H33l-3 2h-5l-1 4h-5l1-4h-3l-4 3H2z" fill="currentColor"/></symbol>
+    <symbol id="w-dmr" viewBox="0 0 64 20"><path d="M2 8h9l2-2h6V3h14v3h8v2h21v2H40v2h-5l-2 2h-3l-1 5h-5l1-5h-4l-3 3H2z" fill="currentColor"/><rect x="20" y="1" width="12" height="3" fill="currentColor"/></symbol>
+    <symbol id="w-lmg" viewBox="0 0 64 20"><path d="M2 7h8l2-2h26l2-2h8v3h14v3H47v4H36l-1 6h-5l1-6h-4l-1 3h-8v-3l-3 2H2z" fill="currentColor"/><rect x="22" y="12" width="10" height="7" fill="currentColor"/></symbol>
+    <symbol id="w-energy" viewBox="0 0 64 20"><path d="M4 8l6-3h30l4-3h8l6 4h4v4h-6l-4 3H38l-3 6h-5l1-6h-6l-4 3H4z" fill="currentColor"/><path d="M14 8h22" stroke="#000" stroke-opacity=".5" stroke-width="2"/></symbol>
+    <symbol id="w-launcher" viewBox="0 0 64 20"><path d="M4 6h52l4 2v4l-4 2H38l-2 5h-5l1-5h-6l-2 5h-5l1-5H4z" fill="currentColor"/></symbol>
+    <symbol id="w-pistol" viewBox="0 0 64 20"><g fill="currentColor"><path d="M17 3.5h29v5.2H17z"/><path d="M46 4.5h2v3h-2z"/><path d="M19 8.7h23v2.4H31l-1.2 1.2H25z"/><path d="M19.5 10.5h7.2l2 8.5h-6.6z"/><path d="M27.5 11.3h4.2l-1.2 2.7h-3z" opacity=".7"/></g><g stroke="#000" stroke-opacity=".38" stroke-width=".8"><path d="M20 4.5v3M21.8 4.5v3M23.6 4.5v3M25.4 4.5v3"/></g></symbol>
+    <symbol id="w-revolver" viewBox="0 0 64 20"><path d="M14 5h4l2-2h10v2h18v4H32l-1 3h-4l-3 7h-6l3-8h-4l-1-4z" fill="currentColor"/><circle cx="27" cy="8" r="3" fill="#000" opacity=".4"/></symbol>
+  </defs>
+</svg>
+
+<div class="screen">
+  <div class="m-bg"></div>
+  <div class="m-grain"></div>
+  <header class="m-top">
+  <div class="m-emblem"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 1h16l11 11v16L28 39H12L1 28V12z" fill="#ffd21a"/><path d="M12 1h16l11 11v16L28 39H12L1 28V12z" fill="none" stroke="#0b0c09" stroke-width="1.5" stroke-dasharray="0" opacity=".25"/><path d="M14 4.5h12l9.5 9.5v12L26 35.5H14L4.5 26V14z" fill="none" stroke="#0b0c09" stroke-width="1.6"/><rect x="11" y="13" width="18" height="12" fill="#0b0c09"/><rect x="14" y="16.5" width="5" height="4" fill="#ffd21a"/><rect x="21" y="17.5" width="5" height="2" fill="#ffd21a"/><path d="M20 13V8.5" stroke="#0b0c09" stroke-width="2"/><circle cx="20" cy="7.5" r="2" fill="#0b0c09"/><path d="M14 28h12" stroke="#0b0c09" stroke-width="2.5" stroke-dasharray="2.5 1.5"/></svg>
+<div class="wm">Sir, We Have<br><span>An Idiot</span> Problem</div></div>
+  <nav class="fk-tabs">
+    <button class="fk-tab" data-k="deploy">Deploy</button>
+    <button class="fk-tab" data-k="coop">Co-op <span class="count">2/4</span></button>
+    <button class="fk-tab" data-k="loadout">Loadout</button>
+    <button class="fk-tab" data-k="armory">Armory</button>
+    <button class="fk-tab" data-k="bestiary">Bestiary</button>
+  </nav>
+  <div class="fk-spacer"></div>
+  <div class="m-wallet"><div><span class="lbl">Silver</span><span class="fk-cur fk-cur--silver"><svg class="ic"><use href="#i-silver"/></svg>2,450</span></div></div>
+  <div class="m-profile">
+    <div class="avatar"><svg class="ic"><use href="#i-trooper"/></svg></div>
+    <div><div class="name">Trooper-07</div><div class="meta">14 runs · 3 wins</div></div>
+  </div>
+  <button class="fk-iconbtn" title="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+</header>
+
+  <div class="wrap">
+    <div class="title">
+      <div><div class="fk-stamp" style="color:var(--accent)">Form 22-K · equipment requisition</div><h2 class="fk-h2" style="margin-top:6px;font-size:38px">Field kit</h2></div>
+      <div class="fk-body" style="margin-bottom:3px">Pick what you carry. Locked gear is requisitioned with Silver. Sign in triplicate.</div>
+      <span class="fk-spacer"></span>
+      <button class="fk-btn fk-btn--sm" style="margin-bottom:2px"><svg class="ic"><use href="#i-reroll"/></svg> Reset to default</button>
+    </div>
+
+    <!-- issued weapons -->
+    <div>
+      <div class="col-h"><span class="fk-stamp" style="color:var(--text)">Issued weapons</span><div class="fk-rule"></div></div>
+      <div class="wcard editing fk-panel fk-panel--raised">
+        <div class="slotlbl"><span class="fk-chip fk-chip--accent">Primary · slot 1</span><span class="fk-stamp">Ballistic · full auto</span></div>
+        <div class="sil"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-ar"/></svg></div>
+        <div class="nm">AR-7 Warden</div>
+        <div class="cls">Assault rifle</div>
+        <div class="stats">
+          <div class="sb"><span>Damage</span><div class="fk-bar"><i style="--v:28%"></i></div><span class="v">24</span></div>
+          <div class="sb"><span>RPM</span><div class="fk-bar"><i style="--v:62%"></i></div><span class="v">600</span></div>
+          <div class="sb"><span>Mag</span><div class="fk-bar"><i style="--v:32%"></i></div><span class="v">32</span></div>
+          <div class="sb"><span>Reload</span><div class="fk-bar"><i style="--v:55%"></i></div><span class="v">2.1s</span></div>
+          <div class="sb"><span>Headshot</span><div class="fk-bar"><i style="--v:60%"></i></div><span class="v">×2.0</span></div>
+        </div>
+      </div>
+      <div class="wcard small fk-panel fk-panel--raised">
+        <div class="sil"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-pistol"/></svg></div>
+        <div><span class="fk-stamp">Secondary · slot 2</span><div class="nm" style="margin-top:5px">P-9 Sidekick</div></div>
+        <svg class="ic"><use href="#i-chevron"/></svg>
+      </div>
+    </div>
+
+    <!-- primary chooser -->
+    <div>
+      <div class="col-h"><span class="fk-stamp" style="color:var(--text)">Primary · 9 in catalogue</span><div class="fk-rule"></div><span class="fk-stamp">5 owned</span></div>
+      <div class="wl">
+        <div class="wr eq fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-ar"/></svg><div><div class="n">AR-7 Warden</div><div class="c">Assault rifle</div></div><span class="fk-chip fk-chip--accent"><svg class="ic"><use href="#i-check"/></svg> Equipped</span></div>
+        <div class="wr fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-smg"/></svg><div><div class="n">SMG-40 Hornet</div><div class="c">Submachine gun</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-shotgun"/></svg><div><div class="n">SG-12 Breaker</div><div class="c">Shotgun</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-dmr"/></svg><div><div class="n">DMR-3 Longbow</div><div class="c">Marksman rifle</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-lmg"/></svg><div><div class="n">LMG-90 Bulwark</div><div class="c">Light machine gun</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr locked fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-launcher"/></svg><div><div class="n">GL-6 Thumper</div><div class="c">Grenade launcher</div></div><span class="fk-cur fk-cur--silver"><svg class="ic"><use href="#i-silver"/></svg>2,000</span></div>
+        <div class="wr locked fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-energy"/></svg><div><div class="n">PX-2 Ember</div><div class="c">Plasma rifle</div></div><span class="fk-cur fk-cur--silver"><svg class="ic"><use href="#i-silver"/></svg>2,200</span></div>
+        <div class="wr locked fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-energy"/></svg><div><div class="n">ARC-5 Stormcaller</div><div class="c">Arc thrower</div></div><span class="fk-cur fk-cur--silver is-short"><svg class="ic"><use href="#i-silver"/></svg>2,600</span></div>
+        <div class="wr locked fk-panel"><svg class="ic w" viewBox="0 0 64 20"><use href="#w-dmr"/></svg><div><div class="n">RG-1 Lance</div><div class="c">Railgun</div></div><span class="fk-cur fk-cur--silver is-short"><svg class="ic"><use href="#i-silver"/></svg>3,500</span></div>
+      </div>
+    </div>
+
+    <!-- call-ins -->
+    <div>
+      <div class="col-h"><span class="fk-stamp" style="color:var(--text)">Call-in loadout</span><div class="fk-rule"></div><span class="fk-stamp" style="color:var(--accent)">8 / 8 slots</span></div>
+      <div class="cslots">
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-defense)"><span class="ico"><span class="no">1</span><svg class="ic"><use href="#ci-sentry_mg"/></svg></span><div><div class="n">MG Sentry</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">150¢ · 18s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-supply)"><span class="ico"><span class="no">2</span><svg class="ic"><use href="#ci-resupply"/></svg></span><div><div class="n">Resupply Pod</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">60¢ · 15s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-offense)"><span class="ico"><span class="no">3</span><svg class="ic"><use href="#ci-orbital_lance"/></svg></span><div><div class="n">Orbital Lance</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">220¢ · 24s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-defense)"><span class="ico"><span class="no">4</span><svg class="ic"><use href="#ci-mine_field"/></svg></span><div><div class="n">Mine Field</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">130¢ · 18s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-offense)"><span class="ico"><span class="no">5</span><svg class="ic"><use href="#ci-eagle_carpet"/></svg></span><div><div class="n">Carpet Bomber</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">300¢ · 33s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-supply)"><span class="ico"><span class="no">6</span><svg class="ic"><use href="#ci-repair_drone"/></svg></span><div><div class="n">Repair Drone</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">120¢ · 14s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-offense)"><span class="ico"><span class="no">7</span><svg class="ic"><use href="#ci-ems_pulse"/></svg></span><div><div class="n">EMS Pulse</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">150¢ · 21s</span></div></div></div>
+        <div class="cs drag fk-panel fk-panel--raised" style="--cat:var(--cat-defense)"><span class="ico"><span class="no" style="color:var(--accent)">8</span><svg class="ic"><use href="#ci-sentry_mortar"/></svg></span><div><div class="n">Mortar Sentry</div><div class="meta"><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i></span><span class="k">260¢ · 33s</span></div></div></div>
+      </div>
+      <div class="col-h" style="margin-top:14px"><span class="fk-stamp" style="color:var(--text)">Armory stock</span><div class="fk-rule"></div><span class="fk-stamp">Swap into slot 8</span></div>
+      <div class="stock">
+        <div class="sr" style="--cat:var(--cat-defense)"><svg class="ic"><use href="#ci-tesla_tower"/></svg><span class="n">Tesla Tower</span><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="fk-stamp">Owned</span></div>
+        <div class="sr" style="--cat:var(--cat-defense)"><svg class="ic"><use href="#ci-hardwall"/></svg><span class="n">Hardwall Barricade</span><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="fk-stamp">Owned</span></div>
+        <div class="sr locked" style="--cat:var(--cat-supply)"><svg class="ic"><use href="#ci-shield_dome"/></svg><span class="n">Bulwark Dome</span><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="fk-cur fk-cur--silver"><svg class="ic"><use href="#i-silver"/></svg>1,400</span></div>
+        <div class="sr locked" style="--cat:var(--cat-supply)"><svg class="ic"><use href="#ci-heavy_launcher"/></svg><span class="n">Heavy Launcher</span><span class="fk-code fk-code--sm"><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i></span><span class="fk-cur fk-cur--silver"><svg class="ic"><use href="#i-silver"/></svg>2,000</span></div>
+        <div class="sr locked" style="--cat:var(--cat-offense)"><svg class="ic"><use href="#ci-railcannon"/></svg><span class="n">Railcannon Strike</span><span class="fk-code fk-code--sm"><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow u"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow l"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow d"><svg><use href="#i-arrow-up"/></svg></i><i class="fk-arrow r"><svg><use href="#i-arrow-up"/></svg></i></span><span class="fk-cur fk-cur--silver is-short"><svg class="ic"><use href="#i-silver"/></svg>3,000</span></div>
+      </div>
+    </div>
+  </div>
+  <footer class="m-foot"><span>Changes save automatically · co-op squads see your kit in the lobby</span><span class="fk-spacer"></span><span class="hint"><span class="fk-key fk-key--sm">LMB</span> Equip</span><span class="hint"><span class="fk-key fk-key--sm">RMB</span> Inspect</span><span class="hint"><span class="fk-key fk-key--sm">Esc</span> Back</span></footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loadout — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  .m-bg::after { background: linear-gradient(180deg, rgba(11,12,9,.9), rgba(11,12,9,.82) 50%, rgba(11,12,9,.95)); }
+  .wrap { position: absolute; left: 32px; right: 32px; top: 82px; bottom: 48px; display: grid; grid-template-columns: 340px 360px minmax(0,1fr); grid-template-rows: auto 1fr; gap: 12px 16px; }
+  .title { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 16px; }
+  .col-h { display: flex; align-items: center; gap: 10px; height: 20px; margin-bottom: 8px; }
+  .wcard { --ch: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .wcard .slotlbl { display: flex; justify-content: space-between; align-items: center; }
+  .wcard .sil { height: 70px; display: grid; place-items: center; margin: 8px 0 4px; color: var(--text); background: radial-gradient(ellipse at center, rgba(244,239,224,.07), transparent 70%); }
+  .wcard .sil svg { width: 210px; height: 66px; filter: drop-shadow(0 3px 0 rgba(0,0,0,.5)); }
+  .wcard .nm { font: 900 30px/0.85 var(--font-display); text-transform: uppercase; letter-spacing: .02em; }
+  .wcard .cls { font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); margin-top: 6px; }
+  .wcard .desc { font: 500 14px/1.3 var(--font-ui); color: var(--text-2); margin-top: 8px; }
+  .sb { display: grid; grid-template-columns: 70px 1fr 50px; gap: 10px; align-items: center; height: 20px; font: 700 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
+  .sb .v { text-align: right; color: var(--text); font-size: 14px; letter-spacing: .02em; }
+  .sb .fk-bar { height: 6px; }
+  .stats { margin-top: 10px; }
+  .wcard.editing { --edge: var(--accent); }
+  .wcard.small { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; align-items: center; padding: 12px 14px; }
+  .wcard.small .sil { height: 44px; margin: 0; }
+  .wcard.small .sil svg { width: 104px; height: 34px; }
+  .wcard.small .nm { font-size: 22px; }
+
+  .wl { display: flex; flex-direction: column; gap: 4px; }
+  .wr { --ch: 6px; display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; height: 46px; padding: 0 12px 0 8px; }
+  .wr .ic.w { width: 70px; height: 22px; color: var(--text-2); }
+  .wr .n { font: 800 16px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .wr .c { font: 600 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin-top: 4px; }
+  .wr.eq { --edge: var(--accent); --fill: linear-gradient(90deg, rgba(255,210,26,.16), rgba(255,210,26,.03)), #1a1d15; }
+  .wr.eq .ic.w { color: var(--accent); }
+  .wr.locked .n { color: var(--text-2); }
+  .wr.locked .ic.w { color: var(--text-3); opacity: .6; }
+  .wr .fk-cur { font-size: 15px; }
+
+  .cslots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cs { --ch: 8px; display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 10px; align-items: center; height: 56px; padding: 0 8px 0 8px; }
+  .cs .ico { position: relative; } .cs .no { position: absolute; left: -2px; top: -3px; font: 900 13px/1 var(--font-display); color: var(--text-2); text-shadow: 0 1px 0 #000; }
+  .cs .ico { width: 40px; height: 40px; display: grid; place-items: center; background: rgba(0,0,0,.35); border-bottom: 3px solid var(--cat); }
+  .cs .ico svg { width: 24px; height: 24px; }
+  .cs .n { font: 800 14px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+  .cs .meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+  .cs .meta .k { font: 700 12px/1 var(--font-ui); color: var(--text-2); letter-spacing: .06em; white-space: nowrap; }
+  .cs.drag { --edge: var(--accent); transform: translate(3px,-3px) rotate(-1deg); box-shadow: var(--sh-2); }
+  .stock { display: flex; flex-direction: column; gap: 3px; }
+  .sr { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 10px; align-items: center; height: 32px; padding: 0 8px; background: rgba(0,0,0,.28); border-left: 3px solid var(--cat); }
+  .sr svg.ic { width: 18px; height: 18px; color: var(--text-2); }
+  .sr .n { font: 700 14px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .sr.locked .n { color: var(--text-3); }
+  .sr .fk-cur { font-size: 14px; }
+</style>
+</head>
+<body data-page="loadout">
+<!--@include icons-->
+<div class="screen">
+  <div class="m-bg"></div>
+  <div class="m-grain"></div>
+  <!--@include topbar-->
+  <div class="wrap">
+    <div class="title">
+      <div><div class="fk-stamp" style="color:var(--accent)">Form 22-K · equipment requisition</div><h2 class="fk-h2" style="margin-top:6px;font-size:38px">Field kit</h2></div>
+      <div class="fk-body" style="margin-bottom:3px">Pick what you carry. Locked gear is requisitioned with Silver. Sign in triplicate.</div>
+      <span class="fk-spacer"></span>
+      <button class="fk-btn fk-btn--sm" style="margin-bottom:2px">{{ic:reroll}} Reset to default</button>
+    </div>
+
+    <!-- issued weapons -->
+    <div>
+      <div class="col-h"><span class="fk-stamp" style="color:var(--text)">Issued weapons</span><div class="fk-rule"></div></div>
+      <div class="wcard editing fk-panel fk-panel--raised">
+        <div class="slotlbl"><span class="fk-chip fk-chip--accent">Primary · slot 1</span><span class="fk-stamp">Ballistic · full auto</span></div>
+        <div class="sil">{{w:ar}}</div>
+        <div class="nm">AR-7 Warden</div>
+        <div class="cls">Assault rifle</div>
+        <div class="stats">
+          <div class="sb"><span>Damage</span><div class="fk-bar"><i style="--v:28%"></i></div><span class="v">24</span></div>
+          <div class="sb"><span>RPM</span><div class="fk-bar"><i style="--v:62%"></i></div><span class="v">600</span></div>
+          <div class="sb"><span>Mag</span><div class="fk-bar"><i style="--v:32%"></i></div><span class="v">32</span></div>
+          <div class="sb"><span>Reload</span><div class="fk-bar"><i style="--v:55%"></i></div><span class="v">2.1s</span></div>
+          <div class="sb"><span>Headshot</span><div class="fk-bar"><i style="--v:60%"></i></div><span class="v">×2.0</span></div>
+        </div>
+      </div>
+      <div class="wcard small fk-panel fk-panel--raised">
+        <div class="sil">{{w:pistol}}</div>
+        <div><span class="fk-stamp">Secondary · slot 2</span><div class="nm" style="margin-top:5px">P-9 Sidekick</div></div>
+        {{ic:chevron}}
+      </div>
+    </div>
+
+    <!-- primary chooser -->
+    <div>
+      <div class="col-h"><span class="fk-stamp" style="color:var(--text)">Primary · 9 in catalogue</span><div class="fk-rule"></div><span class="fk-stamp">5 owned</span></div>
+      <div class="wl">
+        <div class="wr eq fk-panel">{{w:ar}}<div><div class="n">AR-7 Warden</div><div class="c">Assault rifle</div></div><span class="fk-chip fk-chip--accent">{{ic:check}} Equipped</span></div>
+        <div class="wr fk-panel">{{w:smg}}<div><div class="n">SMG-40 Hornet</div><div class="c">Submachine gun</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr fk-panel">{{w:shotgun}}<div><div class="n">SG-12 Breaker</div><div class="c">Shotgun</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr fk-panel">{{w:dmr}}<div><div class="n">DMR-3 Longbow</div><div class="c">Marksman rifle</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr fk-panel">{{w:lmg}}<div><div class="n">LMG-90 Bulwark</div><div class="c">Light machine gun</div></div><span class="fk-stamp">Owned</span></div>
+        <div class="wr locked fk-panel">{{w:launcher}}<div><div class="n">GL-6 Thumper</div><div class="c">Grenade launcher</div></div><span class="fk-cur fk-cur--silver">{{ic:silver}}2,000</span></div>
+        <div class="wr locked fk-panel">{{w:energy}}<div><div class="n">PX-2 Ember</div><div class="c">Plasma rifle</div></div><span class="fk-cur fk-cur--silver">{{ic:silver}}2,200</span></div>
+        <div class="wr locked fk-panel">{{w:energy}}<div><div class="n">ARC-5 Stormcaller</div><div class="c">Arc thrower</div></div><span class="fk-cur fk-cur--silver is-short">{{ic:silver}}2,600</span></div>
+        <div class="wr locked fk-panel">{{w:dmr}}<div><div class="n">RG-1 Lance</div><div class="c">Railgun</div></div><span class="fk-cur fk-cur--silver is-short">{{ic:silver}}3,500</span></div>
+      </div>
+    </div>
+
+    <!-- call-ins -->
+    <div>
+      <div class="col-h"><span class="fk-stamp" style="color:var(--text)">Call-in loadout</span><div class="fk-rule"></div><span class="fk-stamp" style="color:var(--accent)">8 / 8 slots</span></div>
+      <div class="cslots">
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-defense)"><span class="ico"><span class="no">1</span>{{ci:sentry_mg}}</span><div><div class="n">MG Sentry</div><div class="meta">{{code-sm:DURRU}}<span class="k">150¢ · 18s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-supply)"><span class="ico"><span class="no">2</span>{{ci:resupply}}</span><div><div class="n">Resupply Pod</div><div class="meta">{{code-sm:DDUR}}<span class="k">60¢ · 15s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-offense)"><span class="ico"><span class="no">3</span>{{ci:orbital_lance}}</span><div><div class="n">Orbital Lance</div><div class="meta">{{code-sm:RRU}}<span class="k">220¢ · 24s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-defense)"><span class="ico"><span class="no">4</span>{{ci:mine_field}}</span><div><div class="n">Mine Field</div><div class="meta">{{code-sm:DLUR}}<span class="k">130¢ · 18s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-offense)"><span class="ico"><span class="no">5</span>{{ci:eagle_carpet}}</span><div><div class="n">Carpet Bomber</div><div class="meta">{{code-sm:URDR}}<span class="k">300¢ · 33s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-supply)"><span class="ico"><span class="no">6</span>{{ci:repair_drone}}</span><div><div class="n">Repair Drone</div><div class="meta">{{code-sm:UDUD}}<span class="k">120¢ · 14s</span></div></div></div>
+        <div class="cs fk-panel fk-panel--raised" style="--cat:var(--cat-offense)"><span class="ico"><span class="no">7</span>{{ci:ems_pulse}}</span><div><div class="n">EMS Pulse</div><div class="meta">{{code-sm:RRLD}}<span class="k">150¢ · 21s</span></div></div></div>
+        <div class="cs drag fk-panel fk-panel--raised" style="--cat:var(--cat-defense)"><span class="ico"><span class="no" style="color:var(--accent)">8</span>{{ci:sentry_mortar}}</span><div><div class="n">Mortar Sentry</div><div class="meta">{{code-sm:DURRD}}<span class="k">260¢ · 33s</span></div></div></div>
+      </div>
+      <div class="col-h" style="margin-top:14px"><span class="fk-stamp" style="color:var(--text)">Armory stock</span><div class="fk-rule"></div><span class="fk-stamp">Swap into slot 8</span></div>
+      <div class="stock">
+        <div class="sr" style="--cat:var(--cat-defense)">{{ci:tesla_tower}}<span class="n">Tesla Tower</span>{{code-sm:DURULR}}<span class="fk-stamp">Owned</span></div>
+        <div class="sr" style="--cat:var(--cat-defense)">{{ci:hardwall}}<span class="n">Hardwall Barricade</span>{{code-sm:DDLR}}<span class="fk-stamp">Owned</span></div>
+        <div class="sr locked" style="--cat:var(--cat-supply)">{{ci:shield_dome}}<span class="n">Bulwark Dome</span>{{code-sm:DDLLR}}<span class="fk-cur fk-cur--silver">{{ic:silver}}1,400</span></div>
+        <div class="sr locked" style="--cat:var(--cat-supply)">{{ci:heavy_launcher}}<span class="n">Heavy Launcher</span>{{code-sm:DLRUL}}<span class="fk-cur fk-cur--silver">{{ic:silver}}2,000</span></div>
+        <div class="sr locked" style="--cat:var(--cat-offense)">{{ci:railcannon}}<span class="n">Railcannon Strike</span>{{code-sm:RULDR}}<span class="fk-cur fk-cur--silver is-short">{{ic:silver}}3,000</span></div>
+      </div>
+    </div>
+  </div>
+  <footer class="m-foot"><span>Changes save automatically · co-op squads see your kit in the lobby</span><span class="fk-spacer"></span><span class="hint"><span class="fk-key fk-key--sm">LMB</span> Equip</span><span class="hint"><span class="fk-key fk-key--sm">RMB</span> Inspect</span><span class="hint"><span class="fk-key fk-key--sm">Esc</span> Back</span></footer>
+</div>
+</body>
+</html>

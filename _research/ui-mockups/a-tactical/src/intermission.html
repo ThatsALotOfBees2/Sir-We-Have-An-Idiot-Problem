@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Supply panel — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="hud.css">
+<style>
+  .hud .prompt, .hud .hm, .hud .dmgnum, .hud .ddir, .hud .boss, .hud .feed, .hud .xh { display: none; }
+  .modal { position: absolute; left: 50%; top: 70px; width: 1040px; transform: translateX(-50%); z-index: var(--z-modal); border-top: 2px solid var(--credits); }
+  .modal-head .h2 { font-size: 34px; }
+  .timer { margin-left: auto; display: flex; align-items: flex-end; gap: 28px; }
+  .timer .t { font-stretch: 66%; font-weight: 800; font-size: 44px; line-height: .9; }
+  .timer .cur { font-size: 30px; font-stretch: 70%; }
+  .timer .cur .i { width: 22px; height: 22px; }
+  .sec { padding: 14px 26px 0; }
+  .gates5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 10px; }
+  .gc { padding: 12px 12px 12px; border: 1px solid var(--line-2); background: rgba(255,255,255,.025); }
+  .gc .hd { display: flex; align-items: center; gap: 8px; }
+  .gc .hd .i { color: var(--fg-3); }
+  .gc .nm { font-stretch: 78%; font-weight: 750; font-size: 17px; letter-spacing: .05em; text-transform: uppercase; }
+  .gc .pc { margin-left: auto; font-stretch: 72%; font-weight: 800; font-size: 20px; }
+  .gc .bar { margin: 10px 0 10px; height: 5px; }
+  .gc .bar > i { background: var(--success); }
+  .gc .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .gc .acts .btn { height: 30px; padding: 0 8px; font-size: 11.5px; letter-spacing: .05em; gap: 6px; justify-content: space-between; }
+  .gc .acts .btn .cur { font-size: 12px; }
+  .gc.dmg .bar > i { background: var(--warning); } .gc.dmg .pc { color: var(--warning); }
+  .gc.dead { background: repeating-linear-gradient(135deg, rgba(255,75,63,.06) 0 6px, transparent 6px 12px); border-color: rgba(255,75,63,.35); }
+  .gc.dead .nm, .gc.dead .pc { color: var(--danger); }
+  .gc.dead .lost { height: 30px; display: flex; align-items: center; font-size: 12px; color: var(--fg-2); }
+  .gc.here { box-shadow: inset 0 0 0 1px var(--signal-line); }
+  .sup3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .sc { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 12px 12px 12px 14px; border: 1px solid var(--line-2); background: rgba(255,255,255,.025); }
+  .sc .ic { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line-2); color: var(--fg-1); }
+  .sc .ic .i { width: 22px; height: 22px; }
+  .sc .nm { font-stretch: 80%; font-weight: 700; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; }
+  .sc .ds { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+  .sc .btn { min-width: 92px; height: 34px; }
+  .squadr { display: flex; gap: 8px; }
+  .sq { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 10px; border: 1px solid var(--line-2); font-size: 13px; font-weight: 600; }
+  .sq .d { width: 8px; height: 8px; }
+  .sq.ok { border-color: rgba(70,224,138,.4); } .sq.ok .d { background: var(--success); }
+  .sq.wait .d { background: transparent; outline: 1px solid var(--fg-3); }
+  .sq.dn { color: var(--fg-3); }
+</style></head>
+<body><!--@icons-->
+<div class="screen">
+  <div class="hud-bg" style="background-image:url(assets/scene_combat.jpg)"></div><div class="hud-vig"></div>
+  <!--@include:_hud.html {"Combat":"Intermission","t-hostile\">Intermission":"t-credits\">Intermission","34 hostiles remaining":"Next round in 18 s","07</b><small>/ 20":"10</b><small>/ 20"}-->
+  <div class="scrim"></div>
+
+  <section class="modal glass glass--strong glass--l">
+    <div class="modal-head">
+      <div>
+        <div class="row" style="gap:10px;margin-bottom:8px;color:var(--credits)">{{i:wrench}}<span class="label" style="color:var(--fg-2)">Intermission · Rounds 1 – 10 cleared</span></div>
+        <div class="h2">Supply panel</div>
+        <p class="body-s" style="margin-top:6px">Patch the gates, restock, and pretend round 11 will be easier.</p>
+      </div>
+      <div class="timer">
+        <div style="text-align:right"><div class="label label--micro">Next round</div><div class="t" style="margin-top:4px">0:18</div></div>
+        <div class="vdiv"></div>
+        <div style="text-align:right"><div class="label label--micro">Team credits</div><div class="cur cur--cr" style="margin-top:6px">{{i:cr}}1,240</div></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sect"><span class="label">Chokepoints</span><span class="rule"></span><span class="label label--micro">Repairs are permanent</span></div>
+      <div class="gates5">
+        <div class="gc dead"><div class="hd">{{i:gate}}<span class="nm">Gate 1</span><span class="pc">0%</span></div><div class="bar"></div><div class="lost">{{i:x:i--s}}&nbsp;Lost for good — fall back</div></div>
+        <div class="gc dmg here"><div class="hd">{{i:gate}}<span class="nm">Gate 2</span><span class="pc">64%</span></div><div class="bar bar--seg"><i style="width:64%"></i></div>
+          <div class="acts"><button class="btn btn--s"><span>+10%</span><span class="cur cur--cr">40</span></button><button class="btn btn--s btn--primary"><span>Full</span><span class="cur" style="color:var(--fg-inv)">144</span></button></div></div>
+        <div class="gc"><div class="hd">{{i:gate}}<span class="nm">Gate 3</span><span class="pc">92%</span></div><div class="bar bar--seg"><i style="width:92%"></i></div>
+          <div class="acts"><button class="btn btn--s"><span>+10%</span><span class="cur cur--cr">40</span></button><button class="btn btn--s"><span>Full</span><span class="cur cur--cr">32</span></button></div></div>
+        <div class="gc"><div class="hd">{{i:gate}}<span class="nm">Gate 4</span><span class="pc">100%</span></div><div class="bar bar--seg"><i style="width:100%"></i></div>
+          <div class="acts"><button class="btn btn--s is-disabled">+10%</button><button class="btn btn--s is-disabled">Full</button></div></div>
+        <div class="gc"><div class="hd">{{i:core}}<span class="nm">Core</span><span class="pc">100%</span></div><div class="bar bar--seg"><i style="width:100%"></i></div>
+          <div class="acts"><button class="btn btn--s is-disabled">+10%</button><button class="btn btn--s is-disabled">Full</button></div></div>
+      </div>
+    </div>
+
+    <div class="sec" style="padding-bottom:18px">
+      <div class="sect"><span class="label">Supplies</span><span class="rule"></span></div>
+      <div class="sup3">
+        <div class="sc"><div class="ic">{{i:ammo}}</div><div><div class="nm">Ammo crate</div><div class="ds">Refill all reserve ammo.</div></div><button class="btn btn--s"><span class="cur cur--cr">{{i:cr}}60</span></button></div>
+        <div class="sc"><div class="ic">{{i:grenade}}</div><div><div class="nm">Frag grenade</div><div class="ds">+1 frag · carrying 3 / 4</div></div><button class="btn btn--s"><span class="cur cur--cr">{{i:cr}}40</span></button></div>
+        <div class="sc"><div class="ic">{{i:reinforce}}</div><div><div class="nm">Reinforcement</div><div class="ds">+1 life · 3 left</div></div><button class="btn btn--s"><span class="cur cur--cr">{{i:cr}}600</span></button></div>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <span class="label label--micro" style="margin-right:4px">Squad</span>
+      <div class="squadr">
+        <span class="sq ok"><span class="d"></span>Trooper-07</span>
+        <span class="sq ok"><span class="d"></span>Bravo</span>
+        <span class="sq wait"><span class="d"></span>Kettle</span>
+        <span class="sq wait dn"><span class="d"></span>Mx. Oops <span class="label label--micro" style="margin-left:4px">shopping</span></span>
+      </div>
+      <span class="grow"></span>
+      <button class="btn btn--s">Close <span class="key">B</span></button>
+      <button class="btn btn--primary" style="min-width:230px">{{i:check:i--s}}Ready · 2 / 4 squad</button>
+    </div>
+  </section>
+</div>
+</body></html>

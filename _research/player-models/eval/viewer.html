@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#888}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const W = 900, H = 1200;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x7d8288);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.7;
+const key = new THREE.DirectionalLight(0xfff4e6, 2.2); key.position.set(2, 4, 3); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe0ff, 0.8); rim.position.set(-3, 2, -3); scene.add(rim);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: 0x5a5d60, roughness: 0.9 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.01, 100);
+
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+let model, gltf, mixer, action, rig, bind = new Map();
+const B = (n) => model.getObjectByName(n);
+
+const RIGS = {
+  biped: { head: 'Bip01_Head', hand: 'Bip01_R_Hand', pelvis: 'Bip01_Pelvis',
+    fingers: [0,1,2,3,4].map(f => ['', '1', '2'].map(s => `Bip01_R_Finger${f}${s}`)) },
+  ue: { head: 'Head', hand: 'hand_r', pelvis: 'pelvis',
+    fingers: ['thumb','index','middle','ring','pinky'].map(f => [1,2,3].map(i => `${f}_0${i}_r`)) },
+};
+
+window.api = {
+  async load(url, rigName) {
+    gltf = await loader.loadAsync(url);
+    model = gltf.scene; rig = RIGS[rigName];
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    scene.add(model);
+    model.traverse(o => { if (o.isBone) bind.set(o, o.quaternion.clone()); });
+    mixer = new THREE.AnimationMixer(model);
+    const info = { clips: gltf.animations.map(a => a.name), materials: [], textures: [] };
+    const texs = new Set();
+    model.traverse(o => { if (o.isMesh) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { info.materials.push(m.name + ':' + m.type + (m.transparent ? '(T)' : '')); ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap'].forEach(k => { if (m[k]) texs.add(k + ' ' + m[k].image.width + 'x' + m[k].image.height); }); }); } });
+    info.textures = [...texs];
+    const box = new THREE.Box3().setFromObject(model, true); info.box = [box.min.toArray(), box.max.toArray()].map(a => a.map(v => +v.toFixed(3)));
+    let bones = 0, fingerBones = 0; model.traverse(o => { if (o.isBone) { bones++; if (/finger|thumb|index|middle|ring|pinky/i.test(o.name)) fingerBones++; } });
+    info.bones = bones; info.fingerBones = fingerBones;
+    info.rigOk = [rig.head, rig.hand, ...rig.fingers.flat()].filter(n => !B(n));
+    return info;
+  },
+  resetPose() { if (action) { action.stop(); action = null; } bind.forEach((q, b) => b.quaternion.copy(q)); model.updateMatrixWorld(true); },
+  async play(url, name, t, retarget) {
+    let clips = gltf.animations, src = null;
+    if (url) { const g = await loader.loadAsync(url); clips = g.animations; src = g; }
+    let clip = clips.find(c => c.name === name);
+    if (!clip) return 'missing ' + name + ' in ' + clips.map(c => c.name);
+    if (retarget) {
+      let srcSkinned; src.scene.traverse(o => { if (o.isSkinnedMesh && !srcSkinned) srcSkinned = o; });
+      if (!srcSkinned) { const bs = []; src.scene.traverse(o => { if (o.isBone) bs.push(o); }); srcSkinned = src.scene; srcSkinned.skeleton = new THREE.Skeleton(bs); }
+      let tgt; model.traverse(o => { if (o.isSkinnedMesh && !tgt) tgt = o; });
+      const names = retarget.names; // target -> source
+      const sb = n => srcSkinned.skeleton.bones.find(b => b.name === n);
+      srcSkinned.skeleton.pose(); src.scene.updateMatrixWorld(true);
+      tgt.skeleton.pose(); model.updateMatrixWorld(true);
+      const localOffsets = {};
+      const wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+      const wpv = o => o.getWorldPosition(new THREE.Vector3());
+      for (const tb of tgt.skeleton.bones) {
+        const sn = names[tb.name]; if (!sn) continue; const s = sb(sn); if (!s) continue;
+        // swing: align target bone direction (to first mapped child) with source's
+        let swing = new THREE.Quaternion();
+        const tc = tb.children.find(c => c.isBone && names[c.name] && sb(names[c.name]) && !/Thigh|Clavicle/.test(c.name));
+        const childPref = retarget.child && retarget.child[tb.name];
+        const tcc = childPref ? model.getObjectByName(childPref) : tc;
+        if (tcc && !retarget.noSwing?.includes(tb.name)) {
+          const sc = sb(names[tcc.name]);
+          const td = wpv(tcc).sub(wpv(tb)).normalize(), sd = wpv(sc).sub(wpv(s)).normalize();
+          swing.setFromUnitVectors(td, sd);
+        }
+        const off = wq(s).invert().multiply(swing).multiply(wq(tb));
+        localOffsets[tb.name] = new THREE.Matrix4().makeRotationFromQuaternion(off);
+      }
+      clip = SkeletonUtils.retargetClip(tgt, srcSkinned, clip, { names, hip: retarget.hip, localOffsets, preserveBonePositions: true, useFirstFramePosition: false, hipInfluence: new THREE.Vector3(0, 1, 0) });
+      clip.tracks.forEach(t => { t.name = t.name.replace(/^\.bones\[([^\]]+)\]/, '$1'); });
+      // add back hip height
+      const pel = clip.tracks.find(t => t.name.endsWith('.position'));
+      if (false && pel) { tgt.skeleton.pose(); const hb = model.getObjectByName(pel.name.split('.')[0]); const p0 = hb.position.clone(); for (let i = 0; i < pel.values.length; i += 3) { pel.values[i] += p0.x; pel.values[i+1] += p0.y; pel.values[i+2] += p0.z; } }
+    } else if (url) {
+      // strip tracks for bones not present (e.g. head vs Head)
+      clip = clip.clone(); clip.tracks = clip.tracks.filter(tr => { const n = tr.name.split('.')[0]; return !!B(n) || (n === 'head' && B('Head')); }).map(tr => { if (tr.name.startsWith('head.')) { const c = tr.clone(); c.name = tr.name.replace('head.', 'Head.'); return c; } return tr; });
+      // drop root/pelvis translation to keep in place
+      clip.tracks = clip.tracks.filter(tr => !(tr.name.endsWith('.position') && !/pelvis|root/.test(tr.name)));
+    }
+    if (action) action.stop();
+    action = mixer.clipAction(clip, model); action.play(); mixer.setTime(t);
+    model.updateMatrixWorld(true);
+    return 'ok ' + clip.name + ' dur ' + clip.duration.toFixed(2) + ' tracks ' + clip.tracks.length;
+  },
+  fist(amount = 1) {
+    // works in any pose: curl each finger joint around the hand's lateral axis toward palm
+    const hand = B(rig.hand); model.updateMatrixWorld(true);
+    const wp = n => B(n).getWorldPosition(new THREE.Vector3());
+    const H0 = hand.getWorldPosition(new THREE.Vector3());
+    const M = wp(rig.fingers[2][0]), I = wp(rig.fingers[1][0]), P = wp(rig.fingers[4][0]), T = wp(rig.fingers[0][0]);
+    const d = M.clone().sub(H0).normalize();
+    const l = I.clone().sub(P).normalize();
+    // palm normal: thumb sits on palm side relative to the finger plane
+    let n = new THREE.Vector3().crossVectors(d, l).normalize();
+    const tside = T.clone().sub(H0); tside.addScaledVector(d, -tside.dot(d)); tside.addScaledVector(l, -tside.dot(l));
+    if (tside.dot(n) < 0) n.negate();
+    window.__palm = { n: n.toArray(), tsideLen: tside.length() };
+    const axisW = new THREE.Vector3().crossVectors(d, n).normalize(); // rotating d about axisW moves toward n
+    const angles = [[0.35, 0.5, 0.5], [1.3, 1.5, 1.1], [1.35, 1.55, 1.15], [1.4, 1.55, 1.15], [1.45, 1.55, 1.1]];
+    rig.fingers.forEach((chain, fi) => {
+      chain.forEach((bn, ji) => {
+        const b = B(bn); if (!b) return;
+        b.parent.updateWorldMatrix(true, false);
+        let ax = axisW.clone();
+        if (fi === 0) { // thumb: curl across palm
+          const tb = b.getWorldPosition(new THREE.Vector3()); const tc = b.children[0] ? b.children[0].getWorldPosition(new THREE.Vector3()) : tb.clone().add(d);
+          const td = tc.sub(tb).normalize(); ax = new THREE.Vector3().crossVectors(td, n).normalize();
+        }
+        const bw = b.getWorldQuaternion(new THREE.Quaternion());
+        const local = ax.clone().applyQuaternion(bw.clone().invert());
+        b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(local, angles[fi][ji] * amount));
+        b.updateWorldMatrix(false, true);
+      });
+    });
+    model.updateMatrixWorld(true);
+    return window.__palm;
+  },
+  cam(view) {
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model, true);
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    camera.fov = 30;
+    if (view === 'front' || view === 'q34' || view === 'back') {
+      const ang = view === 'front' ? 0 : view === 'q34' ? Math.PI / 4 : Math.PI;
+      const dist = s.y / 2 / Math.tan(THREE.MathUtils.degToRad(15)) * 1.12;
+      camera.position.set(c.x + Math.sin(ang) * dist, c.y, c.z + Math.cos(ang) * dist); camera.lookAt(c);
+    } else if (view === 'face') {
+      const h = B(rig.head).getWorldPosition(new THREE.Vector3()); h.y += 0.07;
+      camera.fov = 25; camera.position.set(h.x + 0.25, h.y + 0.03, h.z + 0.75); camera.lookAt(h);
+    } else if (view === 'hand' || view === 'handPalm') {
+      const hb = B(rig.hand); const h = hb.getWorldPosition(new THREE.Vector3());
+      const m = B(rig.fingers[2][1]).getWorldPosition(new THREE.Vector3());
+      const tgt = h.clone().lerp(m, 0.5);
+      const n = new THREE.Vector3().fromArray((window.__palm || { n: [0, 0, 1] }).n);
+      const off = view === 'handPalm' ? n.clone() : new THREE.Vector3(0.35, 0.25, 1).normalize();
+      camera.fov = 25; camera.position.copy(tgt).addScaledVector(off, 0.42); camera.lookAt(tgt);
+    }
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    return true;
+  },
+  stats() { return renderer.info.render; },
+};
+window.ready = true;
+</script></body></html>

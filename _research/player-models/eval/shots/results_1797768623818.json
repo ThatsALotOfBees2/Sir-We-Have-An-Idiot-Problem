@@ -1,0 +1,83 @@
+{
+ "mm01rt": {
+  "info": {
+   "clips": [],
+   "materials": [
+    "sm002_head:MeshStandardMaterial",
+    "sm002_helmet:MeshStandardMaterial",
+    "sm002_body:MeshStandardMaterial",
+    "sm002_equipment:MeshStandardMaterial",
+    "sm002_combat_knife:MeshStandardMaterial"
+   ],
+   "textures": [
+    "map 2048x2048",
+    "normalMap 2048x2048",
+    "roughnessMap 2048x2048",
+    "metalnessMap 2048x2048",
+    "map 2048x1024",
+    "normalMap 2048x1024",
+    "roughnessMap 2048x1024",
+    "metalnessMap 2048x1024",
+    "map 1024x1024",
+    "normalMap 1024x1024",
+    "roughnessMap 1024x1024",
+    "metalnessMap 1024x1024"
+   ],
+   "box": [
+    [
+     -0.678,
+     -0.003,
+     -0.252
+    ],
+    [
+     0.678,
+     1.841,
+     0.202
+    ]
+   ],
+   "bones": 80,
+   "fingerBones": 31,
+   "rigOk": []
+  },
+  "steps": [
+   "ok walk dur 1.20 tracks 52",
+   "shot walk_q34",
+   "ok Rifle_Run dur 0.79 tracks 53",
+   "shot m2m_riflerun_q34",
+   "shot m2m_riflerun_front",
+   "ok Rifle_Idle dur 1.92 tracks 53",
+   "shot m2m_rifleidle_q34",
+   {
+    "n": [
+     0.976339002200396,
+     0.21415054757514076,
+     0.030028249292996467
+    ],
+    "tsideLen": 0.014981960186521922
+   },
+   "shot m2m_rifleidle_hand_fist"
+  ],
+  "logs": [
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding",
+   "error: THREE.PropertyBinding: Can not bind to bones as node does not have a skeleton. PropertyBinding"
+  ]
+ }
+}

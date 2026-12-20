@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pause — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="hud.css">
+<style>
+  .hud .prompt, .hud .hm, .hud .dmgnum, .hud .ddir, .hud .xh { display: none; }
+  .pz { position: absolute; inset: 0; z-index: var(--z-modal); }
+  .menu { position: absolute; left: 64px; top: 64px; width: 330px; }
+  .menu .h1 { font-size: 64px; font-stretch: 64%; font-weight: 850; letter-spacing: .02em; text-transform: uppercase; line-height: .85; margin-top: 10px; }
+  .menu .sub { margin-top: 10px; font-size: 14px; color: var(--fg-2); }
+  .mlist { margin-top: 34px; display: flex; flex-direction: column; }
+  .mi { position: relative; display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 14px 0 18px; border-left: 1px solid var(--line-2); font-stretch: 78%; font-weight: 650; font-size: 20px; letter-spacing: .09em; text-transform: uppercase; color: var(--fg-2); }
+  .mi .i { color: var(--fg-3); }
+  .mi .key { margin-left: auto; }
+  .mi.on { color: var(--fg-inv); background: var(--signal); border-left-color: var(--signal-hi); }
+  .mi.on .i { color: var(--fg-inv); } .mi.on .key { color: var(--fg-inv); background: rgba(0,0,0,.12); border-color: rgba(0,0,0,.35); }
+  .mi.danger { color: var(--danger); margin-top: 22px; border-left-color: rgba(255,75,63,.5); }
+  .mi.danger .i { color: var(--danger); }
+  .mnote { margin: 8px 0 0 19px; font-size: 12px; color: var(--fg-3); }
+  .cols { position: absolute; left: 448px; right: 56px; top: 64px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 16px; }
+  .pn { padding: 16px 18px; }
+  .runk { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
+  .runk > div + div { padding-left: 14px; border-left: 1px solid var(--line-1); }
+  .runk .v { font-size: 26px; margin-top: 5px; }
+  .g5 { display: flex; gap: 6px; margin-top: 14px; }
+  .g5 > div { flex: 1; }
+  .g5 .bar { height: 4px; margin-top: 5px; } .g5 .bar > i { background: var(--success); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; font-size: 12px; border: 1px solid var(--line-2); background: rgba(255,255,255,.03); }
+  .chip i { width: 6px; height: 6px; background: var(--r, var(--rarity-common)); }
+  .ctl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+  .kr { display: grid; grid-template-columns: 150px 1fr; align-items: center; height: 29px; border-top: 1px solid rgba(255,255,255,.04); font-size: 13px; }
+  .kr .ks { display: flex; gap: 4px; flex-wrap: nowrap; }
+  .kr .d { color: var(--fg-2); }
+  .qs .opt { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 38px; }
+  .qs .slider { width: 220px; }
+</style></head>
+<body><!--@icons-->
+<div class="screen">
+  <div class="hud-bg" style="background-image:url(assets/scene_combat.jpg)"></div><div class="hud-vig"></div>
+  <!--@include:_hud.html-->
+  <div class="scrim" style="background:rgba(5,7,9,.72)"></div>
+
+  <div class="pz">
+    <section class="menu">
+      <div class="row" style="gap:8px"><span class="badge badge--muted">Solo · game paused</span></div>
+      <div class="h1">Paused</div>
+      <div class="sub">Rust Canyon — Round 7 / 20 · 11:42</div>
+      <nav class="mlist">
+        <div class="mi on">{{i:play}}Resume<span class="key">Esc</span></div>
+        <div class="mi">{{i:settings}}Settings</div>
+        <div class="mi">{{i:keyboard}}Controls</div>
+        <div class="mi">{{i:book-open}}Bestiary</div>
+        <div class="mi danger">{{i:flag}}Abandon run</div>
+      </nav>
+      <p class="mnote">You still earn Silver for every round cleared.</p>
+    </section>
+
+    <div class="cols">
+      <section class="glass pn">
+        <div class="sect"><span class="label">Run status</span><span class="rule"></span></div>
+        <div class="runk">
+          <div><div class="label label--micro">Kills</div><div class="num v">138</div></div>
+          <div><div class="label label--micro">Credits</div><div class="num v t-credits">1,240</div></div>
+          <div><div class="label label--micro">XP</div><div class="num v t-xp">3,024</div></div>
+          <div><div class="label label--micro">Lives</div><div class="num v">3</div></div>
+        </div>
+        <div class="g5">
+          <div><span class="label label--micro t-danger">G1</span><div class="bar" style="background:repeating-linear-gradient(135deg,rgba(255,75,63,.55) 0 2px,transparent 2px 5px)"></div></div>
+          <div><span class="label label--micro t-signal">G2</span><div class="bar"><i style="width:64%;background:var(--warning)"></i></div></div>
+          <div><span class="label label--micro">G3</span><div class="bar"><i style="width:100%"></i></div></div>
+          <div><span class="label label--micro">G4</span><div class="bar"><i style="width:100%"></i></div></div>
+          <div><span class="label label--micro">Core</span><div class="bar"><i style="width:100%"></i></div></div>
+        </div>
+        <div class="label label--micro" style="margin-top:16px">Modifiers</div>
+        <div class="chips">
+          <span class="chip"><i></i>Hollow Points</span><span class="chip" style="--r:var(--rarity-epic)"><i></i>Volatile Rounds</span><span class="chip" style="--r:var(--rarity-epic)"><i></i>Tesla Coils</span><span class="chip" style="--r:var(--rarity-rare)"><i></i>Salvager ×2</span>
+        </div>
+      </section>
+
+      <section class="glass pn qs">
+        <div class="sect"><span class="label">Quick settings</span><span class="rule"></span></div>
+        <div style="margin-top:6px">
+          <div class="opt"><span>Mouse sensitivity</span><div class="slider"><div class="track"><div class="fill" style="width:36%"></div><div class="thumb" style="left:36%"></div></div><div class="val">1.20</div></div></div>
+          <div class="opt"><span>Field of view</span><div class="slider"><div class="track"><div class="fill" style="width:58%"></div><div class="thumb" style="left:58%"></div></div><div class="val">95°</div></div></div>
+          <div class="opt"><span>Master volume</span><div class="slider"><div class="track"><div class="fill" style="width:80%"></div><div class="thumb" style="left:80%"></div></div><div class="val">80%</div></div></div>
+        </div>
+        <div class="label label--micro" style="margin-top:10px">Everything else lives in Settings</div>
+      </section>
+
+      <section class="glass pn ctl">
+        <div style="grid-column:1/-1" class="sect"><span class="label">Controls</span><span class="rule"></span><span class="label label--micro">Rebind in Settings → Controls</span></div>
+        <div style="margin-top:8px">
+          <div class="kr"><span class="ks"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span></span><span class="d">Move</span></div>
+          <div class="kr"><span class="ks"><span class="key">LMB</span></span><span class="d">Fire / throw beacon</span></div>
+          <div class="kr"><span class="ks"><span class="key">RMB</span></span><span class="d">Aim down sights</span></div>
+          <div class="kr"><span class="ks"><span class="key">Shift</span></span><span class="d">Sprint · ×2 tactical sprint</span></div>
+          <div class="kr"><span class="ks"><span class="key">C</span></span><span class="d">Crouch · while sprinting: slide</span></div>
+          <div class="kr"><span class="ks"><span class="key">Space</span></span><span class="d">Jump · during slide: slide-jump</span></div>
+          <div class="kr"><span class="ks"><span class="key">R</span></span><span class="d">Reload</span></div>
+          <div class="kr"><span class="ks"><span class="key">F</span></span><span class="d">Inspect weapon</span></div>
+        </div>
+        <div style="margin-top:8px">
+          <div class="kr"><span class="ks"><span class="key">1</span><span class="key">2</span><span class="key">3</span></span><span class="d">Primary / secondary / support</span></div>
+          <div class="kr"><span class="ks"><span class="key">G</span></span><span class="d">Grenade</span></div>
+          <div class="kr"><span class="ks"><span class="key">Q</span>+<span class="key">WASD</span></span><span class="d">Call-in code, then click to throw</span></div>
+          <div class="kr"><span class="ks"><span class="key">E</span></span><span class="d">Upgrade terminal / sentry</span></div>
+          <div class="kr"><span class="ks"><span class="key">B</span></span><span class="d">Supply panel (intermission)</span></div>
+          <div class="kr"><span class="ks"><span class="key">M</span></span><span class="d">Minimap zoom</span></div>
+          <div class="kr"><span class="ks"><span class="key">Esc</span></span><span class="d">Pause</span></div>
+          <div class="kr"><span class="ks"><span class="key">Z</span></span><span class="d">Squad ping</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.tab = new URLSearchParams(location.search).get('tab') || 'graphics';</script>
+<style>
+  .tabpane { display: none; }
+  html[data-tab='graphics'] .tp-graphics, html[data-tab='gameplay'] .tp-gameplay, html[data-tab='audio'] .tp-audio,
+  html[data-tab='controls'] .tp-controls, html[data-tab='hud'] .tp-hud { display: contents; }
+  html[data-tab='graphics'] .rt[data-t='graphics'], html[data-tab='gameplay'] .rt[data-t='gameplay'], html[data-tab='audio'] .rt[data-t='audio'],
+  html[data-tab='controls'] .rt[data-t='controls'], html[data-tab='hud'] .rt[data-t='hud'] { color: var(--text-on-accent); background: var(--accent); }
+  html[data-tab='graphics'] .rt[data-t='graphics'] .ic, html[data-tab='gameplay'] .rt[data-t='gameplay'] .ic, html[data-tab='audio'] .rt[data-t='audio'] .ic,
+  html[data-tab='controls'] .rt[data-t='controls'] .ic, html[data-tab='hud'] .rt[data-t='hud'] .ic { color: var(--text-on-accent); }
+  html[data-tab='controls'] .content { grid-column: 2 / 4; }
+  html[data-tab='controls'] .aside { display: none; }
+
+  .m-bg::after { background: rgba(11,12,9,.93); }
+  .hdr { position: absolute; left: 32px; right: 32px; top: 16px; height: 56px; display: flex; align-items: center; gap: 16px; }
+  .hdr .fk-h2 { font-size: 40px; }
+  .shell { position: absolute; left: 32px; right: 32px; top: 84px; bottom: 74px; display: grid; grid-template-columns: 196px minmax(0,1fr) 340px; gap: 18px; }
+  .rail { display: flex; flex-direction: column; gap: 4px; }
+  .rt { height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 800 17px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); }
+  .rt .ic { width: 18px; height: 18px; color: var(--text-3); }
+  .rt:not(.on):hover { background: var(--surface-hover); color: var(--text); }
+  .rail .bottom { margin-top: auto; padding: 12px; border: 1px dashed rgba(255,74,43,.35); }
+  .rail .bottom .fk-btn { width: 100%; margin-top: 8px; }
+
+  .content { padding: 2px 18px 6px 18px; overflow: hidden; position: relative; }
+  .content::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: linear-gradient(transparent, rgba(23,26,20,.95)); pointer-events: none; }
+  .sec { display: flex; align-items: center; gap: 10px; margin: 8px 0 1px; height: 12px; }
+  .sec .fk-stamp { color: var(--accent); }
+  .srow { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 16px; align-items: center; min-height: 32px; border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: 0; }
+  .srow .lab { font: 700 15px/1.1 var(--font-ui); letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
+  .srow .lab small { font: 500 13px/1.2 var(--font-ui); color: var(--text-3); letter-spacing: 0; }
+  .srow .ctl { display: flex; justify-content: flex-end; align-items: center; }
+  .srow .ctl .fk-slider { width: 100%; }
+  .srow.hl { background: linear-gradient(90deg, rgba(255,210,26,.1), transparent 80%); box-shadow: inset 3px 0 0 var(--accent); margin: 0 -18px; padding: 0 18px; }
+  .srow .chg { width: 6px; height: 6px; background: var(--accent); transform: rotate(45deg); }
+  .preset { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 4px; }
+  .pre { height: 46px; padding: 7px 10px; border: 1px solid var(--line-2); background: rgba(0,0,0,.3); display: flex; flex-direction: column; justify-content: space-between; }
+  .pre b { font: 900 18px/0.9 var(--font-display); text-transform: uppercase; letter-spacing: .03em; }
+  .pre span { font: 700 11px/1 var(--font-ui); letter-spacing: .1em; color: var(--text-3); text-transform: uppercase; }
+  .pre.on { border-color: var(--accent); background: rgba(255,210,26,.12); box-shadow: inset 0 -3px 0 var(--accent); }
+  .pre.on span { color: var(--accent); }
+
+  .aside { display: flex; flex-direction: column; gap: 12px; }
+  .info { --ch: 12px; padding: 16px; }
+  .info h3 { font: 900 26px/0.9 var(--font-display); text-transform: uppercase; letter-spacing: .02em; margin-top: 8px; }
+  .info p { font: 500 15px/1.35 var(--font-ui); color: var(--text-2); margin-top: 10px; }
+  .info .cost { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-2); }
+  .meter { display: flex; gap: 3px; } .meter i { width: 18px; height: 8px; background: rgba(244,239,224,.15); } .meter i.on { background: var(--warning); }
+  .compare { position: relative; height: 150px; margin-top: 14px; background: url('bg/xh-preview.jpg') center / cover; border: 1px solid var(--line-2); overflow: hidden; }
+  .compare .half { position: absolute; top: 0; bottom: 0; right: 0; width: 50%; background: url('bg/xh-preview.jpg') right center / 200% 100%; filter: contrast(1.15) brightness(.82) saturate(1.05); box-shadow: inset 30px -20px 40px rgba(0,0,0,.35); border-left: 2px solid var(--accent); }
+  .compare .lb { position: absolute; bottom: 6px; font: 800 11px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; padding: 3px 6px; background: rgba(0,0,0,.7); }
+  .budget { --ch: 12px; padding: 14px 16px; }
+  .budget .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .budget .big { font: 900 40px/0.85 var(--font-display); }
+  .budget .big small { font: 700 14px/1 var(--font-ui); color: var(--text-2); margin-left: 4px; }
+
+  /* controls */
+  .kcols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+  .krow { display: grid; grid-template-columns: minmax(0,1fr) 104px 104px 24px; gap: 8px; align-items: center; height: 31px; border-bottom: 1px solid var(--line); }
+  .krow .a { font: 600 15px/1 var(--font-ui); }
+  .kb { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; background: rgba(0,0,0,.4); border: 1px solid var(--line-2); font: 900 14px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+  .kb .kar { width: 11px; height: 11px; fill: currentColor; } .kb .kar.d { transform: rotate(180deg); } .kb .kar.l { transform: rotate(-90deg); } .kb .kar.r { transform: rotate(90deg); }
+  .kb.empty { color: var(--text-3); font: 600 12px/1 var(--font-ui); letter-spacing: .1em; border-style: dashed; }
+  .kb.conflict { border-color: var(--danger); color: var(--danger); background: rgba(255,74,43,.1); }
+  .kb.listen { border-color: var(--accent); color: var(--accent); font: 700 12px/1 var(--font-ui); letter-spacing: .1em; box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(255,210,26,.3); }
+  .kb.def { color: var(--text); }
+  .krow .rs { color: var(--text-3); display: grid; place-items: center; }
+  .krow .rs svg { width: 14px; height: 14px; }
+  .krow.conf .a { color: var(--danger); }
+  .krow.conf .rs { color: var(--accent); }
+  .kwarn { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 6px 0 4px; background: rgba(255,74,43,.1); border: 1px solid rgba(255,74,43,.45); font: 600 14px/1.2 var(--font-ui); color: var(--text); }
+  .kwarn .ic { color: var(--danger); width: 16px; height: 16px; }
+  .kwarn b { color: var(--danger); }
+
+  /* hud preview */
+  .xh { position: relative; height: 190px; margin-top: 12px; background: url('bg/xh-preview.jpg') center / cover; border: 1px solid var(--line-2); }
+  .xh .h-cross { left: 50%; top: 50%; transform: scale(1.5); }
+  .xh .scale { position: absolute; right: 8px; top: 8px; }
+  .sw { display: flex; gap: 6px; }
+  .sw i { width: 24px; height: 24px; border: 1px solid rgba(0,0,0,.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+  .sw i.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .xhs { display: flex; gap: 4px; }
+  .xhs span { width: 34px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-2); background: rgba(0,0,0,.4); color: var(--text-2); }
+  .xhs span.on { border-color: var(--accent); color: var(--accent); background: rgba(255,210,26,.1); }
+  .xhs svg { width: 16px; height: 16px; }
+  .cbp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .cbp div { padding: 8px 10px; border: 1px solid var(--line-2); background: rgba(0,0,0,.3); display: flex; align-items: center; gap: 8px; font: 700 13px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+  .cbp i { width: 14px; height: 14px; }
+
+  /* audio */
+  .vu { display: flex; align-items: flex-end; gap: 3px; height: 60px; margin-top: 12px; }
+  .vu i { flex: 1; background: var(--success); }
+  .vu i.w { background: var(--warning); } .vu i.r { background: var(--danger); } .vu i.o { background: rgba(244,239,224,.12); }
+
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 32px; background: rgba(11,12,9,.92); border-top: 1px solid var(--line-2); }
+  .foot .pending { display: flex; align-items: center; gap: 8px; font: 600 14px/1 var(--font-ui); color: var(--accent); }
+  .foot .pending i { width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); }
+</style>
+</head>
+<body>
+<!-- Field Kit icon sprite: original 24x24 line icons drawn for this project (no third-party set).
+     Stroke icons inherit currentColor; use <svg class="ic"><use href="#i-name"/></svg>. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <defs>
+    <!-- currencies -->
+    <symbol id="i-credits" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor" opacity=".22" stroke="none"/><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 9.2a3.6 3.6 0 1 0 0 5.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 6.8v2M12 15.2v2" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-xp" viewBox="0 0 24 24"><path d="M4 11l8-5 8 5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M4 16l8-5 8 5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M4 21l8-5 8 5" fill="none" stroke="currentColor" stroke-width="2.4" opacity=".55"/><rect x="10" y="1.5" width="4" height="4" fill="currentColor" transform="rotate(45 12 3.5)"/></symbol>
+    <symbol id="i-silver" viewBox="0 0 24 24"><path d="M12 2l9 8-9 12-9-12z" fill="currentColor" opacity=".25"/><path d="M12 2l9 8-9 12-9-12z M3 10h18 M8 10l4 12 4-12 M8 10l4-8 4 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+
+    <!-- vitals / combat -->
+    <symbol id="i-health" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/></symbol>
+    <symbol id="i-armor" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5.2-3.4 9.2-8 11-4.6-1.8-8-5.8-8-11V5z" fill="currentColor" opacity=".25"/><path d="M12 2l8 3v6c0 5.2-3.4 9.2-8 11-4.6-1.8-8-5.8-8-11V5z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-trooper" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0v1H7z" fill="currentColor"/><path d="M6 10h12" stroke="currentColor" stroke-width="2"/><rect x="9" y="11" width="6" height="4" fill="currentColor"/><path d="M5 22v-3c0-2.2 1.8-3.5 4-3.5h6c2.2 0 4 1.3 4 3.5v3z" fill="currentColor"/></symbol>
+    <symbol id="i-grenade" viewBox="0 0 24 24"><ellipse cx="11" cy="14.5" rx="6" ry="7" fill="currentColor"/><path d="M8.5 7h5V5h-5z" fill="currentColor"/><path d="M13.5 6h3.5l2 3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 13h11M5.5 16.5h11" stroke="#000" stroke-opacity=".45" stroke-width="1.2"/></symbol>
+    <symbol id="i-bullet" viewBox="0 0 24 24"><path d="M9 21V9c0-3 1.4-5.5 3-7 1.6 1.5 3 4 3 7v12z" fill="currentColor"/><path d="M8 17h8" stroke="#000" stroke-opacity=".5" stroke-width="1.4"/></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2.5c-5 0-8 3.4-8 7.6 0 2.6 1.2 4.4 3 5.4V19h10v-3.5c1.8-1 3-2.8 3-5.4 0-4.2-3-7.6-8-7.6z" fill="currentColor"/><rect x="7.4" y="9" width="3.4" height="3.4" fill="#000" opacity=".8"/><rect x="13.2" y="9" width="3.4" height="3.4" fill="#000" opacity=".8"/><path d="M9 19v3M12 19v3M15 19v3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="11" fill="currentColor"/><rect x="8" y="9.5" width="8" height="3" fill="#000" opacity=".75"/><rect x="10.5" y="10" width="3" height="2" fill="currentColor"/><path d="M12 6V3M9 17v4M15 17v4M3 9v5M21 9v5" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-boss" viewBox="0 0 24 24"><path d="M3 7l4 3 5-6 5 6 4-3-2 12H5z" fill="currentColor"/><rect x="9" y="12" width="6" height="3" fill="#000" opacity=".7"/></symbol>
+    <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 21V5h4v16M17 21V5h4v16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 8h10M7 12h10M7 16h10" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/><path d="M2 21h20" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-core" viewBox="0 0 24 24"><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></symbol>
+    <symbol id="i-sprint" viewBox="0 0 24 24"><path d="M13 2L5 13h6l-2 9 10-13h-6z" fill="currentColor"/></symbol>
+
+    <!-- interface -->
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10 2h4l.6 2.8 2 .9 2.4-1.6 2.9 2.9-1.6 2.4.9 2 2.8.6v4l-2.8.6-.9 2 1.6 2.4-2.9 2.9-2.4-1.6-2 .9L14 22h-4l-.6-2.8-2-.9-2.4 1.6-2.9-2.9 1.6-2.4-.9-2L0 14v-4l2.8-.6.9-2L2.1 5l2.9-2.9 2.4 1.6 2-.9z" transform="translate(1 0) scale(.92)" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-squad" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6z" fill="currentColor"/><circle cx="17" cy="7" r="2.6" fill="currentColor" opacity=".6"/><path d="M15 13.2c3.6-.6 7 1.4 7 5.8h-6" fill="currentColor" opacity=".6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" fill="currentColor"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="11" y="14" width="2" height="4" fill="#000" opacity=".7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M3.5 12.5l5.5 5.5L20.5 6.5" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 4H4v12" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" fill="currentColor"/><rect x="14" y="4" width="5" height="16" fill="currentColor"/></symbol>
+    <symbol id="i-reroll" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.4M4 13a8 8 0 0 0 14.6 4.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 2.5v5h5M20 21.5v-5h-5" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6.5V12l3.8 2.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><rect x="3" y="15" width="3.5" height="6" fill="currentColor"/><rect x="8.5" y="11" width="3.5" height="10" fill="currentColor"/><rect x="14" y="7" width="3.5" height="14" fill="currentColor"/><rect x="19.5" y="3" width="2.5" height="18" fill="currentColor" opacity=".3"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 18V7l5 4 4-6 4 6 5-4v11z" fill="currentColor"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4H4v16h10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 12h11M17 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 16v5" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-joystick" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3.5" fill="currentColor"/><path d="M12 9.5V16" stroke="currentColor" stroke-width="2.4"/><path d="M3 16h18v5H3z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 9h2M9 9h2M13 9h2M17 9h2M5 12.5h2M9 12.5h2M13 12.5h2M17 12.5h2M7 16h10" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-hud" viewBox="0 0 24 24"><path d="M2 8V3h5M17 3h5v5M22 16v5h-5M7 21H2v-5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 2l10.5 19h-21z" fill="currentColor"/><rect x="10.8" y="8" width="2.4" height="7" fill="#000"/><rect x="10.8" y="16.6" width="2.4" height="2.4" fill="#000"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11" y="10" width="2.2" height="8" fill="currentColor"/><rect x="11" y="6" width="2.2" height="2.2" fill="currentColor"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 3.5a5 5 0 0 0-4.6 6.9L3 17.3 6.7 21l6.9-6.9a5 5 0 0 0 6.9-4.6l-3 3-3.3-.6-.6-3.3z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 3l9 11h-5.5v7h-7v-7H3z" fill="currentColor"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.6"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v8M5.5 10h13" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 3v15M16 6v15" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><path d="M7 2h4l1 6-3 1zM17 2h-4l-1 6 3 1z" fill="currentColor" opacity=".6"/><circle cx="12" cy="15" r="6.5" fill="currentColor"/><path d="M12 11.5l1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.3-2.3 1.3.5-2.5-1.8-1.7 2.5-.3z" fill="#000" opacity=".6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-range" viewBox="0 0 24 24"><path d="M3 21L21 3" stroke="currentColor" stroke-width="2"/><path d="M3 15v6h6M21 9V3h-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-firerate" viewBox="0 0 24 24"><path d="M3 7h8M3 12h12M3 17h8" stroke="currentColor" stroke-width="2.4"/><path d="M15 5l6 7-6 7" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+    <symbol id="i-damage" viewBox="0 0 24 24"><path d="M12 1l2.6 7.2L22 9.4l-5.8 4.7 2 7.4L12 17.3 5.8 21.5l2-7.4L2 9.4l7.4-1.2z" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.2 5.8 21l1.6-7L2 9.2l7.1-.6z" fill="currentColor"/></symbol>
+
+    <!-- call-ins -->
+    <symbol id="ci-sentry_mg" viewBox="0 0 24 24"><rect x="6" y="6" width="10" height="7" fill="currentColor"/><path d="M16 8h7M16 11h6" stroke="currentColor" stroke-width="1.8"/><rect x="9.5" y="13" width="3" height="3" fill="currentColor"/><path d="M11 16l-6 6M11 16l6 6M11 16v6" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ci-resupply" viewBox="0 0 24 24"><path d="M12 1v5" stroke="currentColor" stroke-width="2"/><path d="M5 9l7-3 7 3v10l-7 4-7-4z" fill="currentColor"/><path d="M5 9l7 3 7-3M12 12v11" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.6"/></symbol>
+    <symbol id="ci-orbital_lance" viewBox="0 0 24 24"><path d="M10 1h4v14h-4z" fill="currentColor"/><path d="M12 15l-4 4M12 15l4 4M12 15v7M4 22h16" stroke="currentColor" stroke-width="2"/><path d="M6 6l-3-2M18 6l3-2M6 10H2M18 10h4" stroke="currentColor" stroke-width="1.6" opacity=".7"/></symbol>
+    <symbol id="ci-repair_drone" viewBox="0 0 24 24"><path d="M2 5h7M15 5h7M5.5 5v3M18.5 5v3" stroke="currentColor" stroke-width="2"/><rect x="6" y="8" width="12" height="5" fill="currentColor"/><path d="M12 13v3" stroke="currentColor" stroke-width="2"/><path d="M8 22l3-3.5h2L16 22M9.5 16.5h5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="ci-mine_field" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="9" ry="4" fill="currentColor"/><rect x="9" y="9.5" width="6" height="4" fill="currentColor"/><path d="M12 9.5V6M9 5l3 1 3-1" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="ci-hardwall" viewBox="0 0 24 24"><path d="M1 8h22v12H1z" fill="currentColor"/><path d="M1 14h22M7 8v6M17 8v6M12 14v6" stroke="#000" stroke-opacity=".55" stroke-width="1.6"/><path d="M3 8l2-4h14l2 4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ci-ems_pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"/></symbol>
+    <symbol id="ci-eagle_carpet" viewBox="0 0 24 24"><path d="M12 1l2 5 8 4v2l-8-1.5V15l3 2v1.5l-5-1-5 1V17l3-2v-4.5L2 12v-2l8-4z" fill="currentColor"/><circle cx="6" cy="21" r="1.4" fill="currentColor"/><circle cx="12" cy="22" r="1.4" fill="currentColor"/><circle cx="18" cy="21" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="ci-sentry_mortar" viewBox="0 0 24 24"><path d="M8 15l7-12 3 1.7-7 12z" fill="currentColor"/><path d="M4 21l6-5M18 21l-6-5M3 21h18" stroke="currentColor" stroke-width="2"/><circle cx="10.5" cy="16" r="2.4" fill="currentColor"/></symbol>
+    <symbol id="ci-tesla_tower" viewBox="0 0 24 24"><path d="M10 9h4v9h-4z" fill="currentColor"/><path d="M8 11h8M8 14h8" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="5" r="3" fill="currentColor"/><path d="M5 22l3-4h8l3 4z" fill="currentColor"/><path d="M17 3l3-1-1 3 3 0M7 3L4 2l1 3-3 0" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+    <symbol id="ci-shield_dome" viewBox="0 0 24 24"><path d="M2 20a10 10 0 0 1 20 0z" fill="currentColor" opacity=".3"/><path d="M2 20a10 10 0 0 1 20 0M2 20h20" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 20a5 7 0 0 1 10 0M12 10v10" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="ci-heavy_launcher" viewBox="0 0 24 24"><path d="M1 9h17v6H1z" fill="currentColor"/><path d="M18 8l5 4-5 4z" fill="currentColor"/><path d="M6 15v4h3v-4M12 15v3" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ci-napalm_strike" viewBox="0 0 24 24"><path d="M12 1c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 2.5-6 .5 2 1.5 3 2.5 3 0-3-1-5 1-9z" fill="currentColor"/><path d="M12 22a3 3 0 0 1-3-3c0-2 2-3 3-5 1 2 3 3 3 5a3 3 0 0 1-3 3z" fill="#000" opacity=".45"/></symbol>
+    <symbol id="ci-railcannon" viewBox="0 0 24 24"><path d="M11 1h2v16h-2z" fill="currentColor"/><path d="M7 4h10M8 8h8M9 12h6" stroke="currentColor" stroke-width="1.8"/><path d="M12 17l-6 5h12z" fill="currentColor"/></symbol>
+
+    <!-- weapon silhouettes (side profile, 64x20) -->
+    <symbol id="w-ar" viewBox="0 0 64 20"><g fill="currentColor"><path d="M1 8l11-2.2h2V11l-3 1.2-9.5 2.3L1 13z"/><rect x="13" y="5" width="23" height="6.5"/><rect x="15" y="3.3" width="20" height="1.7"/><rect x="21.5" y="1" width="7.5" height="2.3"/><rect x="36" y="5.5" width="14" height="5"/><rect x="50" y="5.8" width="2.4" height="1.4"/><rect x="50" y="7" width="10" height="1.8"/><rect x="59" y="6.3" width="4" height="3.2"/><path d="M17.5 11.5h4.2l-1.3 6.5h-4z"/><path d="M27 11.5h5l1.6 6.6-4.6 1z"/><path d="M21.7 11.5h5v1.4h-5z" opacity=".7"/></g><g fill="#000" opacity=".38"><rect x="24" y="6.6" width="5" height="1.5"/><rect x="38" y="7" width="2" height="2"/><rect x="42" y="7" width="2" height="2"/><rect x="46" y="7" width="2" height="2"/><rect x="16" y="3.6" width="1" height="1"/><rect x="19" y="3.6" width="1" height="1"/><rect x="31" y="3.6" width="1" height="1"/><rect x="34" y="3.6" width="1" height="1"/></g></symbol>
+    <symbol id="w-smg" viewBox="0 0 64 20"><path d="M8 6h6l2-2h18l1-2h4v2h8v3h6v2h-6v3H33l-2 8h-5l1-8h-4l-2 3h-4v-4l-4 2H8z" fill="currentColor"/></symbol>
+    <symbol id="w-shotgun" viewBox="0 0 64 20"><path d="M2 8h8l3-2h20l1-1h28v3H36v3h14v2H33l-3 2h-5l-1 4h-5l1-4h-3l-4 3H2z" fill="currentColor"/></symbol>
+    <symbol id="w-dmr" viewBox="0 0 64 20"><path d="M2 8h9l2-2h6V3h14v3h8v2h21v2H40v2h-5l-2 2h-3l-1 5h-5l1-5h-4l-3 3H2z" fill="currentColor"/><rect x="20" y="1" width="12" height="3" fill="currentColor"/></symbol>
+    <symbol id="w-lmg" viewBox="0 0 64 20"><path d="M2 7h8l2-2h26l2-2h8v3h14v3H47v4H36l-1 6h-5l1-6h-4l-1 3h-8v-3l-3 2H2z" fill="currentColor"/><rect x="22" y="12" width="10" height="7" fill="currentColor"/></symbol>
+    <symbol id="w-energy" viewBox="0 0 64 20"><path d="M4 8l6-3h30l4-3h8l6 4h4v4h-6l-4 3H38l-3 6h-5l1-6h-6l-4 3H4z" fill="currentColor"/><path d="M14 8h22" stroke="#000" stroke-opacity=".5" stroke-width="2"/></symbol>
+    <symbol id="w-launcher" viewBox="0 0 64 20"><path d="M4 6h52l4 2v4l-4 2H38l-2 5h-5l1-5h-6l-2 5h-5l1-5H4z" fill="currentColor"/></symbol>
+    <symbol id="w-pistol" viewBox="0 0 64 20"><g fill="currentColor"><path d="M17 3.5h29v5.2H17z"/><path d="M46 4.5h2v3h-2z"/><path d="M19 8.7h23v2.4H31l-1.2 1.2H25z"/><path d="M19.5 10.5h7.2l2 8.5h-6.6z"/><path d="M27.5 11.3h4.2l-1.2 2.7h-3z" opacity=".7"/></g><g stroke="#000" stroke-opacity=".38" stroke-width=".8"><path d="M20 4.5v3M21.8 4.5v3M23.6 4.5v3M25.4 4.5v3"/></g></symbol>
+    <symbol id="w-revolver" viewBox="0 0 64 20"><path d="M14 5h4l2-2h10v2h18v4H32l-1 3h-4l-3 7h-6l3-8h-4l-1-4z" fill="currentColor"/><circle cx="27" cy="8" r="3" fill="#000" opacity=".4"/></symbol>
+  </defs>
+</svg>
+
+<div class="screen">
+  <div class="m-bg"></div>
+  <div class="m-grain"></div>
+  <div class="fk-tape fk-tape--fine" style="position:absolute;left:0;right:0;top:0"></div>
+
+  <div class="hdr">
+    <button class="fk-iconbtn"><svg class="ic"><use href="#i-back"/></svg></button>
+    <div><div class="fk-stamp" style="color:var(--accent)">Form 1-A · personal preferences</div><h2 class="fk-h2" style="margin-top:5px">Settings</h2></div>
+    <span class="fk-spacer"></span>
+    <span class="fk-note">Opened from: Main menu</span>
+    <div class="fk-input" style="width:240px;height:36px;font:600 15px/1 var(--font-ui);color:var(--text-3);border-bottom-color:var(--line-3)">Search settings…</div>
+  </div>
+
+  <div class="shell">
+    <nav class="rail">
+      <button class="rt" data-t="graphics"><svg class="ic"><use href="#i-monitor"/></svg> Graphics</button>
+      <button class="rt" data-t="gameplay"><svg class="ic"><use href="#i-crosshair"/></svg> Gameplay</button>
+      <button class="rt" data-t="audio"><svg class="ic"><use href="#i-volume"/></svg> Audio</button>
+      <button class="rt" data-t="controls"><svg class="ic"><use href="#i-keyboard"/></svg> Controls</button>
+      <button class="rt" data-t="hud"><svg class="ic"><use href="#i-hud"/></svg> HUD</button>
+      <div class="bottom">
+        <div class="fk-stamp" style="color:var(--danger)">Danger zone</div>
+        <div style="font:500 13px/1.3 var(--font-ui);color:var(--text-3);margin-top:6px">Wipes Silver, unlocks and stats. HR will not restore them.</div>
+        <button class="fk-btn fk-btn--danger fk-btn--sm">Reset progress</button>
+      </div>
+    </nav>
+
+    <!-- ============================== GRAPHICS -->
+    <div class="tabpane tp-graphics">
+      <div class="content fk-panel fk-panel--glass">
+        <div class="sec"><span class="fk-stamp">Preset</span><div class="fk-rule"></div><span class="fk-stamp" style="color:var(--text-3)">Detected: integrated GPU · 1920×1080</span></div>
+        <div class="preset">
+          <div class="pre"><b>Low</b><span>~120 fps</span></div>
+          <div class="pre"><b>Medium</b><span>~90 fps</span></div>
+          <div class="pre on"><b>High</b><span>Modified</span></div>
+          <div class="pre"><b>Ultra</b><span>~45 fps</span></div>
+          <div class="pre"><b>Auto</b><span>Adapts live</span></div>
+        </div>
+        <div class="sec"><span class="fk-stamp">Rendering</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">Resolution scale</div><div class="ctl"><div class="fk-slider" style="--v:70%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>85%</output></div></div></div>
+        <div class="srow"><div class="lab">Shadows</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="">Low</span><span class="on">High</span><span class="">Ultra</span></span></div></div>
+        <div class="srow hl"><div class="lab"><span class="chg"></span>Ambient occlusion</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="on">SSAO</span><span class="">GTAO</span></span></div></div>
+        <div class="srow"><div class="lab">Anti-aliasing</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="">FXAA</span><span class="on">SMAA</span><span class="">MSAA 4×</span></span></div></div>
+        <div class="srow"><div class="lab">Texture quality</div><div class="ctl"><span class="fk-seg"><span class="">Low</span><span class="">Med</span><span class="on">High</span></span></div></div>
+        <div class="sec"><span class="fk-stamp">World &amp; effects</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">Bloom</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="srow"><div class="lab">Film grain <small>· purely aesthetic</small></div><div class="ctl"><span class="fk-toggle"></span></div></div>
+        <div class="srow"><div class="lab">Motion effects <small>· blur, lens kick</small></div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="on">Reduced</span><span class="">Full</span></span></div></div>
+        <div class="srow"><div class="lab">Vegetation density</div><div class="ctl"><div class="fk-slider" style="--v:75%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>75%</output></div></div></div>
+        <div class="srow"><div class="lab">Particle density</div><div class="ctl"><div class="fk-slider" style="--v:100%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>100%</output></div></div></div>
+        <div class="sec"><span class="fk-stamp">Display</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">FPS limit <small>· vsync is set by your browser &amp; display</small></div><div class="ctl"><span class="fk-seg"><span class="">30</span><span class="">60</span><span class="on">144</span><span class="">Off</span></span></div></div>
+        <div class="srow"><div class="lab">Show FPS counter</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+      </div>
+      <div class="aside">
+        <div class="info fk-panel fk-panel--glass">
+          <div class="fk-stamp">Selected setting</div>
+          <h3>Ambient occlusion</h3>
+          <p>Soft contact shadows in creases, under robots and around gate pylons. Makes the world feel grounded. Makes your GPU feel things too.</p>
+          <div class="compare"><div class="half"></div><span class="lb" style="left:6px">Off</span><span class="lb" style="right:6px;color:var(--accent)">SSAO</span></div>
+          <div class="cost"><span class="fk-stamp">Performance cost</span><span class="meter"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+        </div>
+        <div class="budget fk-panel fk-panel--glass">
+          <div class="row"><span class="fk-stamp">Estimated · this preset</span><span class="fk-chip fk-chip--ok">Stable</span></div>
+          <div class="row" style="margin-top:10px"><span class="big">78<small>fps avg</small></span><span class="big" style="font-size:28px;color:var(--text-2)">61<small>1% low</small></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== GAMEPLAY -->
+    <div class="tabpane tp-gameplay">
+      <div class="content fk-panel fk-panel--glass">
+        <div class="sec"><span class="fk-stamp">Aim &amp; camera</span><div class="fk-rule"></div></div>
+        <div class="srow hl"><div class="lab"><span class="chg"></span>Field of view <small>· horizontal</small></div><div class="ctl"><div class="fk-slider is-changed" style="--v:62%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>92°</output></div></div></div>
+        <div class="srow"><div class="lab">Mouse sensitivity</div><div class="ctl"><div class="fk-slider" style="--v:34%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>1.15</output></div></div></div>
+        <div class="srow"><div class="lab">ADS sensitivity multiplier</div><div class="ctl"><div class="fk-slider" style="--v:50%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>0.75×</output></div></div></div>
+        <div class="srow"><div class="lab">Invert Y axis</div><div class="ctl"><span class="fk-toggle"></span></div></div>
+        <div class="sec"><span class="fk-stamp">Input behaviour</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">Aim down sights</div><div class="ctl"><span class="fk-seg"><span class="on">Hold</span><span class="">Toggle</span></span></div></div>
+        <div class="srow"><div class="lab">Crouch</div><div class="ctl"><span class="fk-seg"><span class="">Hold</span><span class="on">Toggle</span></span></div></div>
+        <div class="srow"><div class="lab">Sprint</div><div class="ctl"><span class="fk-seg"><span class="on">Hold</span><span class="">Toggle</span></span></div></div>
+        <div class="srow"><div class="lab">Auto tactical sprint <small>· no double-tap needed</small></div><div class="ctl"><span class="fk-toggle"></span></div></div>
+        <div class="sec"><span class="fk-stamp">Feedback &amp; comfort</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">Damage numbers</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="on">Combined</span><span class="">Per hit</span></span></div></div>
+        <div class="srow"><div class="lab">Hit markers</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="">Visual</span><span class="on">Visual + sound</span></span></div></div>
+        <div class="srow"><div class="lab">Camera shake intensity</div><div class="ctl"><div class="fk-slider" style="--v:60%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>60%</output></div></div></div>
+        <div class="srow"><div class="lab">Head bob</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="on">Reduced</span><span class="">Full</span></span></div></div>
+      </div>
+      <div class="aside">
+        <div class="info fk-panel fk-panel--glass">
+          <div class="fk-stamp">Selected setting</div>
+          <h3>Field of view</h3>
+          <p>How much of the canyon you see at once. Higher shows more robots; lower makes them bigger. Neither makes them fewer.</p>
+          <svg viewBox="0 0 300 150" style="width:100%;height:150px;margin-top:12px;background:rgba(0,0,0,.3);border:1px solid var(--line-2)">
+            <g stroke="rgba(244,239,224,.06)"><path d="M0 30h300M0 60h300M0 90h300M0 120h300M60 0v150M120 0v150M180 0v150M240 0v150"/></g>
+            <path d="M150 138 L 19 6 L 281 6 Z" fill="rgba(255,210,26,.12)" stroke="#ffd21a" stroke-width="1.5"/>
+            <path d="M150 138 L 72 6 L 228 6 Z" fill="none" stroke="rgba(244,239,224,.35)" stroke-width="1" stroke-dasharray="4 4"/>
+            <path d="M118 106 A 45 45 0 0 1 182 106" fill="none" stroke="#ffd21a" stroke-width="1.5"/>
+            <text x="150" y="98" fill="#ffd21a" font-family="FK Stencil" font-weight="900" font-size="20" text-anchor="middle">92°</text>
+            <text x="10" y="142" fill="#a8a28c" font-family="FK Sans" font-weight="700" font-size="11" letter-spacing="1.5">- - -  DEFAULT 75°</text>
+            <path d="M144 138l6-12 6 12z" fill="#ffd21a"/>
+            <g fill="#ff4a2b"><circle cx="60" cy="24" r="4"/><circle cx="150" cy="40" r="4"/><circle cx="250" cy="20" r="4"/><circle cx="110" cy="18" r="4"/></g>
+          </svg>
+          <div class="cost"><span class="fk-stamp">Default</span><span style="font:700 15px/1 var(--font-ui)">75° · range 60–110°</span></div>
+        </div>
+        <div class="info fk-panel fk-panel--glass" style="padding:14px 16px">
+          <div class="fk-stamp" style="color:var(--friendly)"><svg class="ic"><use href="#i-info"/></svg> Comfort tip</div>
+          <p style="margin-top:8px">Feeling queasy? Lower head bob and camera shake, and set Motion effects to Off.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== AUDIO -->
+    <div class="tabpane tp-audio">
+      <div class="content fk-panel fk-panel--glass">
+        <div class="sec"><span class="fk-stamp">Mix</span><div class="fk-rule"></div></div>
+        <div class="srow hl"><div class="lab"><span class="chg"></span>Master volume</div><div class="ctl"><div class="fk-slider is-changed" style="--v:70%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>70</output></div></div></div>
+        <div class="srow"><div class="lab">Music</div><div class="ctl"><div class="fk-slider" style="--v:40%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>40</output></div></div></div>
+        <div class="srow"><div class="lab">Sound effects</div><div class="ctl"><div class="fk-slider" style="--v:90%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>90</output></div></div></div>
+        <div class="srow"><div class="lab">Interface</div><div class="ctl"><div class="fk-slider" style="--v:55%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>55</output></div></div></div>
+        <div class="srow"><div class="lab">Voice &amp; announcer</div><div class="ctl"><div class="fk-slider" style="--v:80%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>80</output></div></div></div>
+        <div class="sec"><span class="fk-stamp">Behaviour</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">Mute when window unfocused</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="srow"><div class="lab">Dynamic range <small>· Night compresses explosions</small></div><div class="ctl"><span class="fk-seg"><span class="">Night</span><span class="on">Normal</span><span class="">Full</span></span></div></div>
+        <div class="srow"><div class="lab">Hit confirmation sound</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="on">Click</span><span class="">Clang</span></span></div></div>
+        <div class="srow"><div class="lab">Low-health heartbeat</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="srow"><div class="lab">Spatial audio <small>· HRTF, best on headphones</small></div><div class="ctl"><span class="fk-seg"><span class="">Stereo</span><span class="on">Headphones</span></span></div></div>
+        <div class="srow"><div class="lab">Subtitles for announcer &amp; radio</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="srow"><div class="lab">Announcer personality <small>· dry / drier</small></div><div class="ctl"><span class="fk-seg"><span class="on">Dry</span><span class="">Drier</span><span class="">Off</span></span></div></div>
+      </div>
+      <div class="aside">
+        <div class="info fk-panel fk-panel--glass">
+          <div class="fk-stamp">Sound check</div>
+          <h3>Test the mix</h3>
+          <p>Plays through your current output. Robots in the area may hear it.</p>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:14px">
+            <button class="fk-btn fk-btn--sm" style="justify-content:space-between"><svg class="ic"><use href="#i-play"/></svg> Orbital lance impact <span class="fk-stamp">SFX</span></button>
+            <button class="fk-btn fk-btn--sm" style="justify-content:space-between"><svg class="ic"><use href="#i-play"/></svg> "Sir, we have an idiot problem." <span class="fk-stamp">Voice</span></button>
+            <button class="fk-btn fk-btn--sm" style="justify-content:space-between"><svg class="ic"><use href="#i-play"/></svg> Combat theme, 10 s <span class="fk-stamp">Music</span></button>
+          </div>
+          <div class="vu"><i style="height:30%"></i><i style="height:45%"></i><i style="height:60%"></i><i style="height:72%"></i><i class="w" style="height:84%"></i><i class="w" style="height:78%"></i><i style="height:58%"></i><i style="height:40%"></i><i class="o" style="height:94%"></i><i class="o" style="height:100%"></i><i style="height:52%"></i><i style="height:36%"></i></div>
+          <div class="cost"><span class="fk-stamp">Output peak</span><span style="font:700 15px/1 var(--font-ui)">−6 dB · no clipping</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== CONTROLS -->
+    <div class="tabpane tp-controls">
+      <div class="content fk-panel fk-panel--glass" style="padding-top:8px">
+        <div class="kwarn"><svg class="ic"><use href="#i-warning"/></svg><span><b>G</b> is bound to both <b>Grenade</b> and <b>Inspect weapon</b>. One of them will lose. Probably the grenade.</span><span class="fk-spacer"></span><button class="fk-btn fk-btn--sm">Swap</button><button class="fk-btn fk-btn--sm">Unbind inspect</button></div>
+        <div class="kcols">
+          <div>
+            <div class="sec"><span class="fk-stamp">Movement</span><div class="fk-rule"></div><span class="fk-stamp" style="color:var(--text-3)">Primary · Alternate</span></div>
+            <div class="krow"><span class="a">Move forward</span><span class="kb">W</span><span class="kb"><svg class="kar u"><use href="#i-arrow-up"/></svg></span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Move back</span><span class="kb">S</span><span class="kb"><svg class="kar d"><use href="#i-arrow-up"/></svg></span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Strafe left · right</span><span class="kb">A · D</span><span class="kb"><svg class="kar l"><use href="#i-arrow-up"/></svg> · <svg class="kar r"><use href="#i-arrow-up"/></svg></span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Jump</span><span class="kb">Space</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Sprint · tap ×2 tactical</span><span class="kb">Shift</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Crouch / slide</span><span class="kb">C</span><span class="kb">Ctrl</span><span class="rs"></span></div>
+            <div class="sec" style="margin-top:12px"><span class="fk-stamp">Combat</span><div class="fk-rule"></div></div>
+            <div class="krow"><span class="a">Fire · throw beacon</span><span class="kb">LMB</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Aim down sights</span><span class="kb">RMB</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Reload</span><span class="kb">R</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow conf"><span class="a">Grenade</span><span class="kb conflict">G</span><span class="kb empty">Unbound</span><span class="rs"><svg class="ic"><use href="#i-warning"/></svg></span></div>
+            <div class="krow conf"><span class="a">Inspect weapon</span><span class="kb conflict">G</span><span class="kb empty">Unbound</span><span class="rs" title="Reset"><svg class="ic"><use href="#i-reroll"/></svg></span></div>
+            <div class="krow"><span class="a">Primary · secondary · support</span><span class="kb">1 · 2 · 3</span><span class="kb">Wheel</span><span class="rs"></span></div>
+          </div>
+          <div>
+            <div class="sec"><span class="fk-stamp">Call-ins</span><div class="fk-rule"></div><span class="fk-stamp" style="color:var(--text-3)">Primary · Alternate</span></div>
+            <div class="krow"><span class="a">Open uplink (hold)</span><span class="kb" style="color:var(--accent)">Q</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Code up</span><span class="kb">W</span><span class="kb"><svg class="kar u"><use href="#i-arrow-up"/></svg></span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Code down</span><span class="kb">S</span><span class="kb"><svg class="kar d"><use href="#i-arrow-up"/></svg></span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Code left</span><span class="kb">A</span><span class="kb"><svg class="kar l"><use href="#i-arrow-up"/></svg></span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Code right</span><span class="kb">D</span><span class="kb listen">Press a key…</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Cancel call-in</span><span class="kb">RMB</span><span class="kb">Bksp</span><span class="rs"></span></div>
+            <div class="sec" style="margin-top:12px"><span class="fk-stamp">Interface</span><div class="fk-rule"></div></div>
+            <div class="krow"><span class="a">Interact · terminal · upgrade sentry</span><span class="kb">E</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Scrap sentry (hold)</span><span class="kb">X</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Supply panel · ready up</span><span class="kb">B</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Minimap zoom</span><span class="kb">M</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Squad scoreboard (hold)</span><span class="kb">Tab</span><span class="kb empty">Unbound</span><span class="rs"></span></div>
+            <div class="krow"><span class="a">Pause · menu</span><span class="kb def">Esc</span><span class="kb empty">Locked</span><span class="rs"><svg class="ic"><use href="#i-lock"/></svg></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== HUD -->
+    <div class="tabpane tp-hud">
+      <div class="content fk-panel fk-panel--glass">
+        <div class="sec"><span class="fk-stamp">Layout</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">HUD scale</div><div class="ctl"><div class="fk-slider" style="--v:50%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>100%</output></div></div></div>
+        <div class="srow"><div class="lab">Minimap size</div><div class="ctl"><span class="fk-seg"><span class="">Small</span><span class="on">Medium</span><span class="">Large</span></span></div></div>
+        <div class="srow"><div class="lab">Minimap rotation</div><div class="ctl"><span class="fk-seg"><span class="on">Rotate with me</span><span class="">North up</span></span></div></div>
+        <div class="sec"><span class="fk-stamp">Crosshair</span><div class="fk-rule"></div></div>
+        <div class="srow hl"><div class="lab"><span class="chg"></span>Style</div><div class="ctl"><span class="xhs"><span class="on"><svg viewBox="0 0 16 16"><path d="M8 0v5M8 11v5M0 8h5M11 8h5" stroke="currentColor" stroke-width="2"/></svg></span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg></span><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/></svg></span><span><svg viewBox="0 0 16 16"><path d="M2 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span><svg viewBox="0 0 16 16"><path d="M8 0v5M8 11v5M0 8h5M11 8h5" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/></svg></span></span></div></div>
+        <div class="srow"><div class="lab">Colour</div><div class="ctl"><span class="sw"><i style="background:#f4efe0" class="on"></i><i style="background:#ffd21a"></i><i style="background:#9bd94a"></i><i style="background:#3ff0ff"></i><i style="background:#ff4fd8"></i><i style="background:#ff4a2b"></i></span></div></div>
+        <div class="srow"><div class="lab">Size · gap</div><div class="ctl" style="gap:10px"><div class="fk-slider" style="--v:45%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>9 px</output></div></div></div>
+        <div class="srow"><div class="lab">Outline</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="sec"><span class="fk-stamp">Accessibility &amp; info</span><div class="fk-rule"></div></div>
+        <div class="srow"><div class="lab">Colour-blind mode <small>· hostile / friendly</small></div><div class="ctl"><span class="fk-seg"><span class="on">Off</span><span class="">Deutan</span><span class="">Protan</span><span class="">Tritan</span></span></div></div>
+        <div class="srow"><div class="lab">Damage direction indicator</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="srow"><div class="lab">Kill feed</div><div class="ctl"><span class="fk-seg"><span class="">Off</span><span class="on">Squad only</span><span class="">All</span></span></div></div>
+        <div class="srow"><div class="lab">Show tutorial hints</div><div class="ctl"><span class="fk-toggle on"></span></div></div>
+        <div class="srow"><div class="lab">Sentry labels <small>· tier pips + HP above towers</small></div><div class="ctl"><span class="fk-seg"><span class="">Always</span><span class="on">Nearby</span><span class="">Off</span></span></div></div>
+        <div class="srow"><div class="lab">HUD opacity</div><div class="ctl"><div class="fk-slider" style="--v:85%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>85%</output></div></div></div>
+      </div>
+      <div class="aside">
+        <div class="info fk-panel fk-panel--glass">
+          <div class="fk-stamp">Live preview</div>
+          <h3>Crosshair</h3>
+          <div class="xh"><div class="h-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i></div><span class="scale fk-chip fk-chip--solid">100% HUD</span></div>
+          <div class="cbp">
+            <div><i style="background:var(--hostile)"></i>Hostile</div>
+            <div><i style="background:var(--friendly)"></i>Friendly</div>
+            <div><i style="background:var(--credits)"></i>Credits</div>
+            <div><i style="background:var(--xp)"></i>XP</div>
+          </div>
+          <p style="font-size:13px">Colour-blind presets re-tint every hostile/friendly marker, bar and minimap blip, and add shape cues (hostiles get a ◆ outline).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <button class="fk-btn"><svg class="ic"><use href="#i-reroll"/></svg> Reset this tab</button>
+    <span class="fk-spacer"></span>
+    <span class="pending"><i></i>2 unapplied changes</span>
+    <button class="fk-btn">Back <span class="fk-key fk-key--sm">Esc</span></button>
+    <button class="fk-btn fk-btn--primary" style="min-width:170px;justify-content:space-between">Apply <span class="fk-key fk-key--sm">Enter</span></button>
+  </div>
+</div>
+</body>
+</html>

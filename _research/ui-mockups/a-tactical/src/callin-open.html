@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Call-in menu — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="hud.css">
+<style>
+  .hud .cstrip, .hud .squad, .hud .prompt, .hud .hm, .hud .dmgnum, .hud .ddir, .hud .feed .fe.old { display: none; }
+  .hud-bg { filter: saturate(.8) brightness(.9); }
+  .ci { position: absolute; left: 24px; top: 16px; width: 372px; z-index: var(--z-callin); }
+  .ci-head { padding: 12px 14px 12px; border-bottom: 1px solid var(--line-1); }
+  .ci-input { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .ci-input .ar { width: 30px; height: 30px; display: grid; place-items: center; background: var(--signal); color: var(--fg-inv); }
+  .ci-input .ar .i { width: 18px; height: 18px; }
+  .ci-input .caret { width: 30px; height: 30px; border: 1px dashed var(--signal-line); position: relative; }
+  .ci-input .caret::after { content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; width: 2px; margin-left: -1px; background: var(--signal); }
+  .ci-list { padding: 4px 0; }
+  .ce { position: relative; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; column-gap: 12px; height: 44px; padding: 0 14px 0 12px; }
+  .ce + .ce { border-top: 1px solid rgba(255,255,255,.04); }
+  .ce .ic { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line-2); background: rgba(255,255,255,.03); }
+  .ce .ic .i { width: 19px; height: 19px; }
+  .ce.off .ic { color: var(--cat-offense); } .ce.def .ic { color: var(--cat-defense); } .ce.sup .ic { color: var(--cat-supply); }
+  .ce .nm { font-stretch: 82%; font-weight: 650; font-size: 14.5px; letter-spacing: .03em; line-height: 1.1; }
+  .ce .mt { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .06em; color: var(--fg-3); }
+  .ce .mt .cur { font-family: var(--font-ui); font-size: 12px; }
+  .ce .mt .cur .i { width: 11px; height: 11px; }
+  .ce.dim { opacity: .32; }
+  .ce.match { background: linear-gradient(90deg, var(--signal-lo), transparent 75%); }
+  .ce.match::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--signal); }
+  .ce.match .nm { color: #fff; }
+  .ce .cdbar { position: absolute; left: 58px; right: 14px; bottom: 4px; height: 2px; background: rgba(255,255,255,.08); }
+  .ce .cdbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fg-3); }
+  .ce.cool .code .ar.on { background: rgba(255,255,255,.35); border-color: transparent; }
+  .ce.cool .code .ar.next { border-color: var(--line-2); background: transparent; }
+  .ci-foot { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--line-1); }
+  /* ready state */
+  .screen:not(.is-ready) .ready-only { display: none !important; }
+  .is-ready .typing-only { display: none !important; }
+  .ce.armed { background: var(--signal); color: var(--fg-inv); }
+  .ce.armed .ic { border-color: rgba(0,0,0,.3); color: var(--fg-inv); background: rgba(0,0,0,.08); }
+  .ce.armed .nm { color: var(--fg-inv); } .ce.armed .mt { color: rgba(11,14,17,.75); }
+  .ce.armed .code .ar { background: rgba(0,0,0,.18); border-color: transparent; color: var(--fg-inv); }
+  .throw { position: absolute; left: 50%; top: 448px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .throw .t { font-stretch: 74%; font-weight: 800; font-size: 22px; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-1); text-shadow: var(--text-shadow-hud); }
+  .throw .k { display: flex; gap: 16px; padding: 7px 12px; background: rgba(8,11,14,.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .beacon { position: absolute; left: 640px; top: 360px; }
+  .beacon .r { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border: 1.5px solid var(--signal); border-radius: 50%; box-shadow: 0 0 18px rgba(255,138,30,.4); }
+  .beacon .r2 { left: -40px; top: -40px; width: 80px; height: 80px; border-style: dashed; border-width: 1px; opacity: .6; box-shadow: none; }
+  .arc { position: absolute; left: 640px; top: 360px; }
+</style></head>
+<body><!--@icons-->
+<div class="screen" id="s">
+  <div class="hud-bg" style="background-image:url(assets/scene_combat.jpg)"></div><div class="hud-vig"></div>
+  <!--@include:_hud.html {"1,240":"240","+35":"+12"}-->
+
+  <section class="ci glass glass--strong">
+    <div class="ci-head">
+      <div class="row"><span class="sect grow"><span class="label" style="color:var(--fg-1)">Call-in uplink</span><span class="rule"></span></span><span class="label label--micro typing-only">3 / 8 match</span><span class="label label--micro ready-only t-signal">Code accepted</span></div>
+      <div class="ci-input typing-only">
+        <span class="ar">{{i:ad}}</span><span class="ar">{{i:au}}</span><span class="ar">{{i:ar}}</span><span class="caret"></span>
+        <span class="grow"></span><span class="label label--micro">W A S D · arrows</span>
+      </div>
+      <div class="ci-input ready-only">
+        <span class="ar">{{i:ad}}</span><span class="ar">{{i:au}}</span><span class="ar">{{i:ar}}</span><span class="ar">{{i:ar}}</span><span class="ar">{{i:au}}</span>
+        <span class="grow"></span><span class="badge badge--signal badge--fill">{{i:check:i--s}}MG Sentry</span>
+      </div>
+    </div>
+    <div class="ci-list">
+      <div class="ce def match typing-only"><div class="ic">{{i:sentry_mg}}</div><div><div class="nm">MG Sentry</div><div class="mt"><span class="cur cur--cr">{{i:cr}}150</span>· <span class="t-success">Ready</span></div></div>{{code:DURRU:3}}</div>
+      <div class="ce def armed ready-only"><div class="ic">{{i:sentry_mg}}</div><div><div class="nm">MG Sentry</div><div class="mt">Ready · click to throw</div></div>{{code:DURRU:5}}</div>
+      <div class="ce sup dim"><div class="ic">{{i:resupply}}</div><div><div class="nm">Resupply Pod</div><div class="mt"><span class="cur cur--cr">{{i:cr}}60</span>· Ready</div></div>{{code:DDUR}}</div>
+      <div class="ce off dim"><div class="ic">{{i:orbital_lance}}</div><div><div class="nm">Orbital Lance</div><div class="mt"><span class="cur cur--cr">{{i:cr}}220</span>· {{i:clock:i--s}} 31s</div></div>{{code:RRU}}<div class="cdbar"><i style="width:38%"></i></div></div>
+      <div class="ce def dim"><div class="ic">{{i:mine_field}}</div><div><div class="nm">Mine Field</div><div class="mt"><span class="cur cur--cr">{{i:cr}}130</span>· Ready</div></div>{{code:DLUR}}</div>
+      <div class="ce off dim"><div class="ic">{{i:ems_pulse}}</div><div><div class="nm">EMS Pulse</div><div class="mt"><span class="cur cur--cr">{{i:cr}}150</span>· Ready</div></div>{{code:RRLD}}</div>
+      <div class="ce off dim"><div class="ic">{{i:eagle_carpet}}</div><div><div class="nm">Carpet Bomber</div><div class="mt"><span class="cur cur--cr is-short">{{i:cr}}300</span><span class="t-danger">· need 60 more</span></div></div>{{code:URDR}}</div>
+      <div class="ce def match cool typing-only"><div class="ic">{{i:tesla_tower}}</div><div><div class="nm">Tesla Tower</div><div class="mt"><span class="cur cur--cr">{{i:cr}}230</span>· <span style="color:var(--fg-2)">{{i:clock:i--s}} Cooling 72s</span></div></div>{{code:DURULR:3}}<div class="cdbar"><i style="width:20%"></i></div></div>
+      <div class="ce def dim ready-only"><div class="ic">{{i:tesla_tower}}</div><div><div class="nm">Tesla Tower</div><div class="mt"><span class="cur cur--cr">{{i:cr}}230</span>· {{i:clock:i--s}} 72s</div></div>{{code:DURULR}}<div class="cdbar"><i style="width:20%"></i></div></div>
+      <div class="ce def match typing-only"><div class="ic">{{i:sentry_mortar}}</div><div><div class="nm">Mortar Sentry</div><div class="mt"><span class="cur cur--cr is-short">{{i:cr}}260</span><span class="t-danger">· need 20 more</span></div></div>{{code:DURRD:3}}</div>
+      <div class="ce def dim ready-only"><div class="ic">{{i:sentry_mortar}}</div><div><div class="nm">Mortar Sentry</div><div class="mt"><span class="cur cur--cr is-short">{{i:cr}}260</span></div></div>{{code:DURRD}}</div>
+    </div>
+    <div class="ci-foot">
+      <span class="label label--micro typing-only"><span class="key">Q</span>&nbsp; release to cancel</span>
+      <span class="label label--micro ready-only"><span class="key key--mouse">LMB</span>&nbsp; throw &nbsp; <span class="key key--mouse">RMB</span>&nbsp; cancel</span>
+      <span class="grow"></span>
+      <span class="label label--micro"><span class="t-credits">{{i:cr:i--s}} 240</span> available</span>
+    </div>
+  </section>
+
+  <div class="ready-only">
+    <div class="beacon"><span class="r"></span><span class="r r2"></span></div>
+    <div class="throw">
+      <div class="t">MG Sentry — ready</div>
+      <div class="k"><span class="label" style="color:var(--fg-1)"><span class="key key--l key--signal key--mouse">LMB</span>&nbsp; Throw beacon</span><span class="label"><span class="key key--l key--mouse">RMB</span>&nbsp; Cancel</span></div>
+    </div>
+  </div>
+</div>
+<script>if (location.hash === '#ready') document.getElementById('s').classList.add('is-ready');</script>
+</body></html>

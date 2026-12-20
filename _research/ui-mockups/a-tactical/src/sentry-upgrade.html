@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sentry upgrade — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="hud.css">
+<style>
+  .hud .prompt, .hud .hm, .hud .dmgnum, .hud .ddir, .hud .boss, .hud .feed, .hud .cstrip { display: none; }
+  .screen { --tier: var(--tier-2); --tier-next: var(--tier-3); }
+  .screen.is-max { --tier: var(--tier-5); }
+  .screen:not(.is-max) .max-only, .screen.is-max .up-only { display: none !important; }
+
+  /* world-space label over the sentry */
+  .wl { position: absolute; left: 470px; top: 268px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: var(--z-world-labels); text-shadow: var(--text-shadow-hud); }
+  .wl .n { padding: 3px 7px; background: rgba(6,8,10,.72); display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--fg-1); }
+  .wl .tn { color: var(--tier); }
+  .wl .pp { display: flex; gap: 2px; } .wl .pp i { width: 9px; height: 4px; background: rgba(255,255,255,.22); transform: skewX(-20deg); } .wl .pp i.on { background: var(--tier); }
+  .wl .hb { width: 74px; height: 4px; background: rgba(0,0,0,.55); outline: 1px solid rgba(0,0,0,.4); }
+  .wl .hb i { display: block; height: 100%; background: var(--success); }
+  .wl::after { content: ""; width: 1px; height: 14px; background: linear-gradient(var(--line-3), transparent); }
+  .focus { position: absolute; left: 356px; top: 282px; width: 236px; height: 288px; }
+  .focus .bk { border-color: var(--tier); width: 14px; height: 14px; }
+
+  .aura { position: absolute; left: 340px; top: 500px; width: 260px; height: 80px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--tier) 45%, transparent), transparent); mix-blend-mode: screen; }
+  .aura::after { content: ""; position: absolute; inset: 18px 40px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--tier) 70%, transparent); }
+  /* leader */
+  .leader { position: absolute; left: 594px; top: 300px; width: 40px; height: 1px; background: var(--line-3); }
+  .leader::before { content: ""; position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; background: var(--tier); transform: rotate(45deg); }
+
+  /* upgrade card */
+  .uc { position: absolute; left: 634px; top: 132px; width: 340px; z-index: var(--z-modal); border-top: 2px solid var(--tier); }
+  .uc .hd { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 14px 16px 12px; }
+  .uc .ic { width: 44px; height: 44px; display: grid; place-items: center; color: var(--tier); border: 1px solid var(--line-2); background: radial-gradient(closest-side, color-mix(in srgb, var(--tier) 22%, transparent), transparent); }
+  .uc .ic .i { width: 26px; height: 26px; }
+  .uc .nm { font-stretch: 74%; font-weight: 800; font-size: 22px; letter-spacing: .06em; text-transform: uppercase; line-height: 1; }
+  .uc .tier { text-align: right; }
+  .uc .tier .rn { font-stretch: 70%; font-weight: 800; font-size: 26px; line-height: .9; color: var(--tier); }
+  .uc .pips > i.on { background: var(--tier); }
+  .uc .pips > i.next { outline-color: var(--tier-next); }
+  .uc .hp { padding: 0 16px 12px; }
+  .uc .hp .bar > i { background: var(--success); }
+  .st { border-top: 1px solid var(--line-1); }
+  .st .r { display: grid; grid-template-columns: 22px 1fr 56px 16px 56px 52px; align-items: center; height: 29px; padding: 0 16px; }
+  .is-max .st .r { grid-template-columns: 22px 1fr 70px; }
+  .st .r + .r { border-top: 1px solid rgba(255,255,255,.04); }
+  .st .r .i { color: var(--fg-3); width: 14px; height: 14px; }
+  .st .k { font-size: 13px; color: var(--fg-2); }
+  .st .v { font-stretch: 80%; font-weight: 650; font-size: 15px; text-align: right; }
+  .st .v.nx { color: var(--fg-1); font-weight: 750; }
+  .st .arr { color: var(--fg-4); text-align: center; font-size: 11px; }
+  .st .d { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--success); text-align: right; }
+  .perk { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--line-1); align-items: start; }
+  .perk .pi { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line-2); font-stretch: 70%; font-weight: 800; font-size: 13px; letter-spacing: .04em; color: var(--fg-3); }
+  .perk.next { background: linear-gradient(90deg, color-mix(in srgb, var(--tier-3) 14%, transparent), transparent 80%); }
+  .perk.next .pi { color: var(--tier-3); border-color: var(--tier-3); }
+  .perk.lock { opacity: .55; }
+  .perk.got .pi { color: var(--tier); border-color: var(--tier); }
+  .perk .pn { font-stretch: 82%; font-weight: 700; font-size: 14px; letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
+  .perk .pd { margin-top: 2px; font-size: 12px; color: var(--fg-2); line-height: 1.35; }
+  .ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 10px 16px 12px; border-top: 1px solid var(--line-1); }
+  .ladder span { height: 22px; display: grid; place-items: center; font-stretch: 70%; font-weight: 800; font-size: 12px; letter-spacing: .06em; color: var(--fg-4); border: 1px solid var(--line-1); position: relative; }
+  .ladder span::after { content: ""; position: absolute; left: -1px; right: -1px; bottom: -1px; height: 2px; background: var(--c); opacity: .35; }
+  .ladder span.done { color: var(--fg-2); } .ladder span.done::after { opacity: 1; }
+  .ladder span.cur { color: var(--fg-1); border-color: var(--c); }
+  .uc .ft { display: flex; align-items: center; gap: 10px; padding: 12px 16px 14px; border-top: 1px solid var(--line-1); background: rgba(0,0,0,.22); }
+  .uc .ft .btn--primary { flex: 1; height: 44px; justify-content: space-between; padding: 0 14px 0 10px; overflow: hidden; }
+  .uc .ft .btn--primary .hold { position: absolute; left: 0; top: 0; bottom: 0; width: 38%; background: rgba(255,255,255,.28); }
+  .uc .ft .btn--primary > * { position: relative; }
+</style></head>
+<body><!--@icons-->
+<div class="screen" id="s">
+  <div class="hud-bg" style="background-image:url(assets/scene_sentry.jpg)"></div><div class="hud-vig"></div>
+  <!--@include:_hud.html-->
+
+  <div class="aura"></div>
+  <div class="focus brackets"><span class="bk tl"></span><span class="bk tr"></span><span class="bk bl"></span><span class="bk br"></span></div>
+  <div class="wl">
+    <div class="n"><span>MG SENTRY</span><span class="tn up-only">T2</span><span class="tn max-only">T5</span></div>
+    <div class="pp up-only"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="pp max-only"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    <div class="hb"><i style="width:87%"></i></div>
+  </div>
+  <div class="leader"></div>
+
+  <section class="uc glass glass--strong">
+    <div class="hd">
+      <div class="ic">{{i:sentry_mg}}</div>
+      <div><div class="nm">MG Sentry</div><div class="label label--micro" style="margin-top:5px">Unit 02 · 47 kills</div></div>
+      <div class="tier"><div class="label label--micro">Tier</div><div class="rn up-only">II</div><div class="rn max-only">V</div></div>
+    </div>
+    <div class="hp">
+      <div class="row" style="justify-content:space-between;margin-bottom:5px"><span class="row" style="gap:8px"><span class="pips up-only"><i class="on"></i><i class="on"></i><i class="next"></i><i></i><i></i></span><span class="pips max-only"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></span><span class="label label--micro up-only"><span style="color:var(--fg-1)">522</span> / 600 HP</span><span class="label label--micro max-only"><span style="color:var(--fg-1)">1,044</span> / 1,200 HP</span></div>
+      <div class="bar bar--seg"><i style="width:87%"></i></div>
+    </div>
+
+    <div class="st up-only">
+      <div class="r"><svg class="i"><use href="#i-dmg"/></svg><span class="k">Damage</span><span class="v">18</span><span class="arr">▸</span><span class="v nx">23</span><span class="d">+28%</span></div>
+      <div class="r"><svg class="i"><use href="#i-rate"/></svg><span class="k">Fire rate</span><span class="v">9.0/s</span><span class="arr">▸</span><span class="v nx">10.5/s</span><span class="d">+17%</span></div>
+      <div class="r"><svg class="i"><use href="#i-range"/></svg><span class="k">Range</span><span class="v">45 m</span><span class="arr">▸</span><span class="v nx">50 m</span><span class="d">+11%</span></div>
+      <div class="r"><svg class="i"><use href="#i-plate"/></svg><span class="k">Max HP</span><span class="v">600</span><span class="arr">▸</span><span class="v nx">750</span><span class="d">+25%</span></div>
+    </div>
+    <div class="st max-only">
+      <div class="r"><svg class="i"><use href="#i-dmg"/></svg><span class="k">Damage</span><span class="v">38</span></div>
+      <div class="r"><svg class="i"><use href="#i-rate"/></svg><span class="k">Fire rate</span><span class="v">13.5/s</span></div>
+      <div class="r"><svg class="i"><use href="#i-range"/></svg><span class="k">Range</span><span class="v">62 m</span></div>
+      <div class="r"><svg class="i"><use href="#i-plate"/></svg><span class="k">Max HP</span><span class="v">1,200</span></div>
+    </div>
+
+    <div class="perk next up-only"><div class="pi">T3</div><div><div class="pn">Shredder Rounds <span class="badge" style="color:var(--tier-3)">Unlocks next</span></div><div class="pd">Pierce one robot; +30% damage to armour.</div></div></div>
+    <div class="perk lock up-only"><div class="pi">T5</div><div><div class="pn">Twin-Link {{i:lock:i--s}}</div><div class="pd">Second barrel. Every 4th burst staggers.</div></div></div>
+    <div class="perk got max-only"><div class="pi">T3</div><div><div class="pn">Shredder Rounds {{i:check:i--s}}</div><div class="pd">Pierce one robot; +30% damage to armour.</div></div></div>
+    <div class="perk got max-only"><div class="pi">T5</div><div><div class="pn">Twin-Link {{i:check:i--s}}</div><div class="pd">Second barrel. Every 4th burst staggers.</div></div></div>
+
+    <div class="ladder up-only">
+      <span class="done" style="--c:var(--tier-1)">I</span><span class="done cur" style="--c:var(--tier-2)">II</span><span style="--c:var(--tier-3)">III</span><span style="--c:var(--tier-4)">IV</span><span style="--c:var(--tier-5)">V</span>
+    </div>
+    <div class="ladder max-only">
+      <span class="done" style="--c:var(--tier-1)">I</span><span class="done" style="--c:var(--tier-2)">II</span><span class="done" style="--c:var(--tier-3)">III</span><span class="done" style="--c:var(--tier-4)">IV</span><span class="done cur" style="--c:var(--tier-5)">V</span>
+    </div>
+
+    <div class="ft up-only">
+      <button class="btn btn--primary"><span class="hold"></span><span class="row" style="gap:10px"><span class="key key--l">E</span>Hold to upgrade</span><span class="cur" style="color:var(--fg-inv)">{{i:cr}}300</span></button>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="label label--micro">After</span><span class="cur cur--cr" style="font-size:15px">940</span></div>
+    </div>
+    <div class="ft max-only">
+      <button class="btn is-disabled" style="flex:1;height:44px">{{i:star:i--s}}Fully upgraded</button>
+      <button class="btn btn--s">Esc</button>
+    </div>
+  </section>
+</div>
+<script>if (location.hash === '#max') document.getElementById('s').classList.add('is-max');</script>
+</body></html>

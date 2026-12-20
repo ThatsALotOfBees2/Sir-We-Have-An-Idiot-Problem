@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Upgrade terminal — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="hud.css">
+<style>
+  .hud .prompt, .hud .hm, .hud .dmgnum, .hud .ddir, .hud .boss, .hud .feed, .hud .xh { display: none; }
+  .modal { position: absolute; left: 50%; top: 92px; width: 1000px; transform: translateX(-50%); z-index: var(--z-modal); border-top: 2px solid var(--xp); }
+  .modal-head .h2 { font-size: 34px; }
+  .bal { margin-left: auto; text-align: right; }
+  .bal .cur { font-size: 34px; font-stretch: 70%; }
+  .bal .cur .i { width: 24px; height: 24px; }
+  .offers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 18px 26px 16px; }
+  .of { position: relative; display: flex; flex-direction: column; height: 268px; padding: 14px 16px 14px; background: rgba(255,255,255,.025); border: 1px solid var(--line-2); --r: var(--rarity-common); }
+  .of::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: var(--r); }
+  .of::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--r) 16%, transparent), transparent 70%); }
+  .of.rare { --r: var(--rarity-rare); } .of.epic { --r: var(--rarity-epic); }
+  .of .rt { display: flex; align-items: center; justify-content: space-between; }
+  .of .rt .label { color: var(--r); }
+  .of .gl { width: 48px; height: 48px; margin-top: 14px; display: grid; place-items: center; color: var(--r); border: 1px solid color-mix(in srgb, var(--r) 45%, transparent); }
+  .of .gl .i { width: 26px; height: 26px; stroke-width: 1.5; }
+  .of .nm { margin-top: 12px; font-stretch: 78%; font-weight: 750; font-size: 20px; letter-spacing: .03em; text-transform: uppercase; line-height: 1.05; }
+  .of .ds { margin-top: 6px; font-size: 12.5px; color: var(--fg-2); line-height: 1.4; }
+  .of .ds b { color: var(--fg-1); font-weight: 600; }
+  .of .stk { margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; }
+  .of .stk .pips > i { width: 12px; } .of .stk .pips > i.on { background: var(--r); }
+  .of .btn { width: 100%; justify-content: space-between; height: 38px; }
+  .of .btn .cur { color: inherit; }
+  .of.hov { border-color: var(--line-3); background: rgba(255,255,255,.05); transform: translateY(-3px); box-shadow: 0 14px 30px rgba(0,0,0,.35); }
+  .of.poor .btn { color: var(--fg-3); }
+  .of.poor .btn .cur { color: var(--danger); }
+  .owned { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; font-size: 12px; font-weight: 550; border: 1px solid var(--line-2); background: rgba(255,255,255,.03); }
+  .chip i { width: 6px; height: 6px; background: var(--r, var(--rarity-common)); }
+  .chip b { font-family: var(--font-mono); font-size: 10px; color: var(--fg-3); font-weight: 600; }
+</style></head>
+<body><!--@icons-->
+<div class="screen">
+  <div class="hud-bg" style="background-image:url(assets/scene_combat.jpg)"></div><div class="hud-vig"></div>
+  <!--@include:_hud.html {"3,024":"240"}-->
+  <div class="scrim"></div>
+
+  <section class="modal glass glass--strong glass--l">
+    <div class="modal-head">
+      <div>
+        <div class="row" style="gap:10px;margin-bottom:8px;color:var(--xp)">{{i:terminal}}<span class="label" style="color:var(--fg-2)">Gate 3 terminal · Round 7</span></div>
+        <div class="h2">Upgrade terminal</div>
+        <p class="body-s" style="margin-top:6px">Modifiers last for this run. Every purchase raises the next price. Shared with the squad.</p>
+      </div>
+      <div class="bal"><div class="label label--micro">XP available</div><div class="cur cur--xp" style="margin-top:4px">{{i:xp}}240</div></div>
+    </div>
+
+    <div class="offers">
+      <div class="of epic poor">
+        <div class="rt"><span class="label label--micro">Epic</span><span class="label label--micro">1 / 2</span></div>
+        <div class="gl">{{i:zap}}</div>
+        <div class="nm">Tesla Coils</div>
+        <div class="ds"><b>10%</b> of hits arc lightning to <b>2</b> nearby robots.</div>
+        <div class="stk"><span class="pips"><i class="on"></i><i></i></span><span class="label label--micro">Next: 20%</span></div>
+        <button class="btn btn--s is-disabled"><span>Need 20 more</span><span class="cur">{{i:xp}}260</span></button>
+      </div>
+      <div class="of hov">
+        <div class="rt"><span class="label label--micro">Common</span><span class="label label--micro">1 / 5</span></div>
+        <div class="gl">{{i:target}}</div>
+        <div class="nm">Hollow Points</div>
+        <div class="ds"><b>+12%</b> weapon damage. Robots hate this one trick.</div>
+        <div class="stk"><span class="pips"><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="label label--micro">Next: +24%</span></div>
+        <button class="btn btn--s btn--primary"><span>Buy</span><span class="cur">{{i:xp}}60</span></button>
+      </div>
+      <div class="of rare">
+        <div class="rt"><span class="label label--micro">Rare</span><span class="label label--micro">0 / 3</span></div>
+        <div class="gl">{{i:crosshair}}</div>
+        <div class="nm">Headhunter</div>
+        <div class="ds">Headshots deal <b>+35%</b> damage and refund <b>1</b> round.</div>
+        <div class="stk"><span class="pips"><i></i><i></i><i></i></span><span class="label label--micro">New</span></div>
+        <button class="btn btn--s"><span>Buy</span><span class="cur">{{i:xp}}140</span></button>
+      </div>
+      <div class="of">
+        <div class="rt"><span class="label label--micro">Common</span><span class="label label--micro">0 / 4</span></div>
+        <div class="gl">{{i:timer}}</div>
+        <div class="nm">Speed Loader</div>
+        <div class="ds"><b>+20%</b> reload speed on every weapon.</div>
+        <div class="stk"><span class="pips"><i></i><i></i><i></i><i></i></span><span class="label label--micro">New</span></div>
+        <button class="btn btn--s"><span>Buy</span><span class="cur">{{i:xp}}50</span></button>
+      </div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn btn--s">{{i:refresh-cw:i--s}}Reroll<span class="cur cur--xp">{{i:xp}}25</span></button>
+      <div class="vdiv" style="margin:0 6px"></div>
+      <span class="label label--micro" style="margin-right:4px">Owned · 6</span>
+      <div class="owned">
+        <span class="chip"><i></i>Hollow Points</span>
+        <span class="chip" style="--r:var(--rarity-epic)"><i></i>Volatile Rounds</span>
+        <span class="chip" style="--r:var(--rarity-epic)"><i></i>Tesla Coils</span>
+        <span class="chip" style="--r:var(--rarity-epic)"><i></i>Chain Reaction</span>
+        <span class="chip" style="--r:var(--rarity-rare)"><i></i>Salvager<b>×2</b></span>
+        <span class="chip" style="--r:var(--rarity-epic)"><i></i>Second Wind</span>
+      </div>
+      <button class="btn btn--s">Close <span class="key">Esc</span></button>
+    </div>
+  </section>
+</div>
+</body></html>

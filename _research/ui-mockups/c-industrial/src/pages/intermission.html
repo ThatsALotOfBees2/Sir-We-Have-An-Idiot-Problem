@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intermission supply window — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  .im { width: 1120px; }
+  .im .fk-modal-head { padding: 18px 24px 14px; }
+  .timer { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: rgba(0,0,0,.4); border: 1px solid var(--line-2); }
+  .timer b { font: 900 40px/0.8 var(--font-display); color: var(--accent); }
+  .timer .k { font: 700 11px/1.2 var(--font-ui); letter-spacing: .14em; color: var(--text-2); text-transform: uppercase; }
+  .timer .k b { font: 700 11px/1 var(--font-ui); color: var(--hostile); }
+  .cols { display: grid; grid-template-columns: 1fr 268px; gap: 16px; padding: 0 24px 22px; }
+  .sec { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+  .gates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .g { --ch: 8px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 8px; min-height: 150px; }
+  .g .top { display: flex; align-items: center; justify-content: space-between; }
+  .g .nm { display: flex; align-items: center; gap: 6px; font: 800 18px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .g .nm .ic { width: 16px; height: 16px; color: var(--text-2); }
+  .g .pct { font: 900 23px/0.8 var(--font-display); }
+  .g .fk-bar { height: 8px; }
+  .g .btns { display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+  .g .btns .fk-btn { width: 100%; justify-content: space-between; height: 28px; padding: 0 10px; font-size: 13px; }
+  .g.dead { --edge: rgba(255,74,43,.45); }
+  .g.dead .lost { margin-top: auto; padding: 8px; text-align: center; font: 700 12px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--danger); background: repeating-linear-gradient(-45deg, rgba(255,74,43,.12) 0 6px, transparent 6px 12px); border: 1px dashed rgba(255,74,43,.45); }
+  .g.intact .ok { margin-top: auto; text-align: center; font: 700 12px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); padding: 9px 0; border: 1px dashed var(--line-2); }
+  .g.core .nm { color: var(--friendly); } .g.core .nm .ic { color: var(--friendly); }
+  .sup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .s { --ch: 8px; display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; padding: 12px; align-items: center; }
+  .s .ico { grid-row: span 2; width: 44px; height: 44px; display: grid; place-items: center; background: rgba(244,239,224,.06); border: 1px solid var(--line-2); }
+  .s .ico svg { width: 24px; height: 24px; }
+  .s .n { font: 800 17px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .03em; }
+  .s .d { font: 500 14px/1.2 var(--font-ui); color: var(--text-2); }
+  .s .fk-btn { grid-column: 1 / -1; margin-top: 8px; justify-content: space-between; height: 32px; }
+  .squad { --ch: 10px; padding: 14px; display: flex; flex-direction: column; }
+  .sqr { display: grid; grid-template-columns: 6px 1fr auto; gap: 10px; align-items: center; height: 44px; padding-right: 8px; background: rgba(0,0,0,.25); margin-bottom: 5px; }
+  .sqr .tg { align-self: stretch; background: var(--text-3); }
+  .sqr .n { font: 700 16px/1 var(--font-ui); letter-spacing: .02em; }
+  .sqr .n small { display: block; font: 600 11px/1 var(--font-ui); letter-spacing: .1em; color: var(--text-3); text-transform: uppercase; margin-top: 4px; }
+  .sqr.rdy .tg { background: var(--success); }
+  .sqr.me .n { color: var(--accent); }
+  .readyall { margin-top: auto; }
+  .readyall .fk-btn { width: 100%; height: 52px; justify-content: space-between; font-size: 18px; }
+  .readyall .cnt { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<!--@include icons-->
+<div class="screen">
+  <div class="p-bg"></div>
+  <div class="fk-scrim"></div>
+  <div class="im fk-modal fk-panel fk-panel--glass fk-screws" style="--ch:16px">
+    <div class="fk-tape"></div>
+    <div class="fk-modal-head">
+      <div>
+        <div class="fk-stamp" style="color:var(--credits)">Intermission · rounds 11–15 cleared</div>
+        <div class="p-title" style="margin-top:8px"><span class="t">Supply window</span></div>
+        <div class="fk-body" style="margin-top:6px;font-size:15px">Spend Credits on repairs and supplies. Robots are also using this time productively.</div>
+      </div>
+      <div class="fk-spacer"></div>
+      <div class="timer">{{ic:clock}}<div><div class="k">Round 16 in</div><b>0:18</b></div><div class="k" style="margin-left:6px">Next<br><b>Boss round</b></div></div>
+      <div class="p-bal" style="margin-left:16px"><div class="fk-stamp">Squad credits</div><div class="fk-cur fk-cur--credits" style="margin-top:6px">{{ic:credits}}540</div></div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <div class="sec"><span class="fk-stamp" style="color:var(--text)">Perimeter status</span><div class="fk-rule fk-rule--dash"></div><span class="fk-stamp">Repairs apply instantly</span></div>
+        <div class="gates">
+          <div class="g dead fk-panel fk-panel--raised">
+            <div class="top"><span class="nm">{{ic:gate}}Gate 1</span><span class="pct t-danger">0%</span></div>
+            <div class="fk-bar" style="background:repeating-linear-gradient(-45deg, rgba(255,74,43,.5) 0 3px, transparent 3px 6px)"></div>
+            <div class="lost">Lost for good<br>fall back</div>
+          </div>
+          <div class="g fk-panel fk-panel--raised fk-panel--accent">
+            <div class="top"><span class="nm">{{ic:gate}}Gate 2</span><span class="pct t-warning">58%</span></div>
+            <div class="fk-bar fk-bar--seg" style="--seg:10%"><i style="--v:58%;--bar:var(--hp-warn)"></i></div>
+            <div class="btns">
+              <button class="fk-btn fk-btn--sm"><span>+10%</span><span class="fk-cur fk-cur--credits">{{ic:credits}}40</span></button>
+              <button class="fk-btn fk-btn--sm fk-btn--primary"><span>Full</span><span class="fk-cur" style="color:inherit">{{ic:credits}}168</span></button>
+            </div>
+          </div>
+          <div class="g intact fk-panel fk-panel--raised">
+            <div class="top"><span class="nm">{{ic:gate}}Gate 3</span><span class="pct">100%</span></div>
+            <div class="fk-bar fk-bar--seg" style="--seg:10%"><i style="--v:100%"></i></div>
+            <div class="ok">{{ic:check}} Intact</div>
+          </div>
+          <div class="g fk-panel fk-panel--raised">
+            <div class="top"><span class="nm">{{ic:gate}}Gate 4</span><span class="pct">91%</span></div>
+            <div class="fk-bar fk-bar--seg" style="--seg:10%"><i style="--v:91%"></i></div>
+            <div class="btns">
+              <button class="fk-btn fk-btn--sm"><span>+9%</span><span class="fk-cur fk-cur--credits">{{ic:credits}}36</span></button>
+              <button class="fk-btn fk-btn--sm"><span>Full</span><span class="fk-cur fk-cur--credits">{{ic:credits}}36</span></button>
+            </div>
+          </div>
+          <div class="g core intact fk-panel fk-panel--raised">
+            <div class="top"><span class="nm">{{ic:core}}Core</span><span class="pct">100%</span></div>
+            <div class="fk-bar fk-bar--seg" style="--seg:10%"><i style="--v:100%;--bar:var(--friendly)"></i></div>
+            <div class="ok">{{ic:check}} Intact</div>
+          </div>
+        </div>
+
+        <div class="sec" style="margin-top:16px"><span class="fk-stamp" style="color:var(--text)">Quartermaster</span><div class="fk-rule fk-rule--dash"></div></div>
+        <div class="sup" style="margin-top:0">
+          <div class="s fk-panel fk-panel--raised"><span class="ico">{{ic:bullet}}</span><span class="n">Ammo crate</span><span class="d">Refill all reserve ammo.</span>
+            <button class="fk-btn fk-btn--sm fk-btn--primary"><span>Buy</span><span class="fk-cur" style="color:inherit">{{ic:credits}}60</span></button></div>
+          <div class="s fk-panel fk-panel--raised"><span class="ico">{{ic:grenade}}</span><span class="n">Grenade</span><span class="d">+1 frag · carrying <b class="t-2" style="color:var(--text)">3 / 4</b></span>
+            <button class="fk-btn fk-btn--sm fk-btn--primary"><span>Buy</span><span class="fk-cur" style="color:inherit">{{ic:credits}}40</span></button></div>
+          <div class="s fk-panel fk-panel--raised"><span class="ico">{{ic:trooper}}</span><span class="n">Reinforcement</span><span class="d">+1 life · <b style="color:var(--text)">3</b> left</span>
+            <button class="fk-btn fk-btn--sm is-disabled"><span>Short 60</span><span class="fk-cur fk-cur--credits is-short">{{ic:credits}}600</span></button></div>
+        </div>
+      </div>
+
+      <div class="squad fk-panel fk-panel--raised">
+        <div class="sec" style="margin-top:0"><span class="fk-stamp" style="color:var(--text)">Squad readiness</span><div class="fk-rule"></div></div>
+        <div class="sqr rdy"><span class="tg"></span><span class="n">Lt. Dan<small>61 ms</small></span><span class="fk-chip fk-chip--ok">{{ic:check}} Ready</span></div>
+        <div class="sqr rdy"><span class="tg"></span><span class="n">Bravo-Six<small>42 ms</small></span><span class="fk-chip fk-chip--ok">{{ic:check}} Ready</span></div>
+        <div class="sqr me"><span class="tg" style="background:var(--accent)"></span><span class="n">Trooper-07<small>You · host</small></span><span class="fk-chip">Shopping</span></div>
+        <div class="sqr"><span class="tg"></span><span class="n">Kowalski<small>61 ms</small></span><span class="fk-chip">Shopping</span></div>
+        <div class="readyall">
+          <div class="cnt"><span class="fk-stamp">2 / 4 ready</span><span class="fk-pips"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+          <button class="fk-btn fk-btn--primary"><span>Ready up</span><span class="fk-key">B</span></button>
+          <div class="fk-note" style="margin-top:8px;text-align:center">Starts when all are ready or time runs out.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

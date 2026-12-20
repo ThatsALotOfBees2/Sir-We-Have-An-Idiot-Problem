@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Main menu — Holo Command</title>
+<meta name="viewport" content="width=1280">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+.lockup { position: absolute; left: 48px; top: 96px; width: 540px; }
+.lockup .kick { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.lockup .kick .label { color: var(--holo-400); }
+.lockup .kick i { width: 28px; height: 1px; background: var(--holo-400); }
+.lockup h1 { margin: 0; font-family: var(--font-display); text-transform: uppercase; color: var(--holo-100); line-height: .92; }
+.lockup .l1 { display: block; font-size: 30px; font-weight: 600; letter-spacing: .1em; text-shadow: var(--glow-text); }
+.lockup .l2 { display: inline-block; position: relative; font-size: 92px; font-weight: 800; letter-spacing: .02em; color: var(--c-warning);
+  text-shadow: -3px 0 0 rgba(69,227,242,.55), 0 0 24px rgba(255,176,58,.45); margin: 2px 0 0 -4px; }
+.lockup .l2::after { content: "CLASSIFIED: OBVIOUSLY"; position: absolute; right: -6px; top: 10px; transform: translateX(100%) rotate(-6deg); font: 700 10px/1 var(--font-display); letter-spacing: .2em; color: var(--c-warning); padding: 4px 6px; box-shadow: inset 0 0 0 1px rgba(255,176,58,.7); text-shadow: none; }
+.lockup .l3 { display: block; font-size: 40px; font-weight: 700; letter-spacing: .14em; text-shadow: var(--glow-text); }
+.lockup .tagline { margin-top: 12px; font: 500 16px/1.4 var(--font-body); color: var(--c-text-2); max-width: 420px; }
+.stats { position: absolute; left: 48px; top: 340px; display: grid; grid-template-columns: repeat(4, 112px); gap: 8px; }
+.stat { padding: 8px 12px 8px; }
+.stat .num { display: block; font-size: 20px; color: var(--c-text); margin-top: 4px; }
+.lastrun { position: absolute; left: 48px; top: 410px; width: 472px; height: 0; }
+
+.brief { position: absolute; left: 600px; top: 86px; width: 632px; height: 312px; padding: 16px 22px 18px; }
+.brief .top { display: flex; align-items: flex-start; gap: 16px; }
+.brief h2 { margin: 6px 0 0; font: 700 34px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--holo-100); text-shadow: var(--glow-text); }
+.brief .desc { margin: 6px 0 0; font: 500 15px/1.35 var(--font-body); color: var(--c-text-2); max-width: 440px; }
+.brief .facts { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 12px; border-top: 1px solid var(--line-faint); border-bottom: 1px solid var(--line-faint); }
+.brief .fact { padding: 8px 0 9px 14px; border-left: 1px solid var(--line-faint); }
+.brief .fact:first-child { border-left: 0; padding-left: 0; }
+.brief .fact .v { margin-top: 6px; font: 700 20px/1 var(--font-display); color: var(--c-text); display: flex; align-items: center; gap: 8px; }
+.brief .lo { display: flex; align-items: flex-end; gap: 18px; margin-top: 16px; }
+.brief .lo .wpn { white-space: nowrap; }
+.brief .lo .wpn b { display: block; font: 700 15px/1.1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--c-text); }
+.brief .lo .wpn span { font: 500 13px/1.3 var(--font-body); color: var(--c-text-3); }
+.brief .mini { display: flex; gap: 4px; }
+.brief .mini .icon-tile { width: 30px; height: 30px; clip-path: polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px); }
+.brief .mini .icon-tile svg { width: 18px; height: 18px; }
+.brief .mini .empty { width: 30px; height: 30px; box-shadow: inset 0 0 0 1px var(--line-faint); background: rgba(4,14,24,.4); }
+.deploy-row { display: flex; gap: 10px; align-items: flex-end; position: absolute; left: 22px; right: 22px; bottom: 18px; }
+.intel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.intel .label { margin-right: 6px; }
+.intel .tag .ic { width: 12px; height: 12px; }
+.threat { display: flex; gap: 6px; align-items: center; }
+
+.maps { position: absolute; left: 48px; right: 48px; top: 434px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.mcard { --c: 12px; height: 216px; padding: 0; display: flex; flex-direction: column; }
+.mcard .art { position: relative; height: 112px; overflow: hidden; }
+.mcard .art svg { width: 100%; height: 100%; }
+.mcard .art .idx { position: absolute; left: 12px; top: 10px; font: 700 10px/1 var(--font-display); letter-spacing: .2em; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; }
+.mcard .art .mult { position: absolute; right: 10px; top: 8px; }
+.mcard .bd { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.mcard h3 { margin: 0; font: 700 16px/1.1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--c-text); }
+.mcard .meta { display: flex; align-items: center; gap: 8px; font: 600 11px/1 var(--font-display); letter-spacing: .1em; color: var(--c-text-3); text-transform: uppercase; }
+.mcard .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+.mcard.sel { box-shadow: 0 0 28px rgba(69,227,242,.35); }
+.mcard.sel .art::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 -2px 0 var(--holo-400); }
+.mcard.locked .art svg { filter: grayscale(.7) brightness(.8) contrast(1.1); }
+.mcard.locked h3 { color: var(--c-text-2); }
+.mcard .lockbadge { position: absolute; inset: 0; display: grid; place-items: center; }
+.mcard .lockbadge span { width: 38px; height: 38px; display: grid; place-items: center; color: var(--c-silver); background: rgba(3,9,18,.75); box-shadow: inset 0 0 0 1px rgba(213,226,239,.4); transform: rotate(45deg); }
+.mcard .lockbadge svg { width: 16px; height: 16px; transform: rotate(-45deg); }
+.selflag { position: absolute; left: 50%; top: -1px; transform: translateX(-50%); padding: 3px 10px 4px; font: 700 10px/1 var(--font-display); letter-spacing: .2em; color: var(--c-text-on-holo); background: var(--holo-400); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 6px 100%); z-index: 2; }
+.mapshead { position: absolute; left: 48px; right: 48px; top: 410px; }
+</style></head>
+<body><main class="screen "><div class="bg bg--menu"><img src="img/menu_backdrop.jpg" alt=""></div><header class="mhead">
+    <div class="logo"><svg class="ic mark"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7Z"/><path d="M12 5.2 18 8.6v6.8L12 18.8 6 15.4V8.6Z" opacity=".45"/><path stroke-width="2.2" d="M12 8v5.2"/><path fill="currentColor" stroke="none" d="M10.8 15.2h2.4v2.4h-2.4Z"/></svg><div class="wm">Sir, we have an<br><em>idiot</em> problem</div></div>
+    <nav class="mnav"><a class="on"><small>01</small>Deploy</a><a class=""><small>02</small>Loadout</a><a class=""><small>03</small>Armory</a><a class=""><small>04</small>Co-op <span class="tag tag--success" style="height:16px;padding:0 5px">2/4</span></a><a class=""><small>05</small>Bestiary</a><a class=""><small>06</small>Settings</a></nav>
+    <div class="grow"></div>
+    <div class="wallet"><span class="label">Silver</span><span class="cur cur--silver "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>2,450</span></div>
+    <div class="profile"><span class="avatar"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg></span><div><div class="nm">Trooper-07</div><div class="rk">Lance Corporal</div></div></div>
+  </header>
+  <section class="lockup">
+    <div class="kick"><i></i><span class="label">Planetary defence command · Sector 7</span></div>
+    <h1><span class="l1">Sir, we have an</span><span class="l2">Idiot</span><span class="l3">Problem</span></h1>
+    <p class="tagline">Five chokepoints. One reactor core. Several thousand robots. And, regrettably, you.</p>
+  </section>
+  <section class="stats">
+    <div class="panel panel--sm stat"><span class="label">Runs</span><span class="num">41</span></div><div class="panel panel--sm stat"><span class="label">Wins</span><span class="num">12</span></div><div class="panel panel--sm stat"><span class="label">Kills</span><span class="num">8,214</span></div><div class="panel panel--sm stat"><span class="label">Bosses</span><span class="num">19</span></div>
+  </section>
+
+  <section class="panel panel--lg ticks brief">
+    <div class="top">
+      <div style="flex:1">
+        <div class="row" style="gap:10px"><span class="label label--holo">Operation brief · Theatre 02</span><span class="tag tag--success">Unlocked</span></div>
+        <h2>Frostline Relay</h2>
+        <p class="desc">A comms relay on a frozen ridge. Snowfall hides the long-range units.</p>
+      </div>
+      <div class="col" style="align-items:flex-end;gap:6px;padding-top:2px">
+        <span class="label">Last run</span>
+        <span class="tag tag--success">Victory · R25/25</span>
+        <span class="cur cur--silver cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>+1,994</span>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact"><span class="label">Threat</span><div class="v"><span class="pips pips--lg" ><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></div></div>
+      <div class="fact"><span class="label">Rounds</span><div class="v">25<span class="label" style="letter-spacing:.1em">· boss every 5</span></div></div>
+      <div class="fact"><span class="label">Silver rate</span><div class="v c-silver">×1.35</div></div>
+      <div class="fact"><span class="label">Personal best</span><div class="v">R25 <span class="label" style="letter-spacing:.1em">· 31:42</span></div></div>
+    </div>
+    <div class="intel"><span class="label">Expected hostiles</span>
+      <span class="tag tag--danger" style="--tag:var(--c-hostile-2)"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M5 7.5h14v10.5H5Z"/><path d="M12 3.5v4M2.5 11v4M21.5 11v4M8.5 21h7"/><path fill="currentColor" stroke="none" d="M8 10.8h2.6v2.6H8ZM13.4 10.8H16v2.6h-2.6Z"/></svg>Scrapper</span><span class="tag tag--danger" style="--tag:var(--c-hostile-2)"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M5 7.5h14v10.5H5Z"/><path d="M12 3.5v4M2.5 11v4M21.5 11v4M8.5 21h7"/><path fill="currentColor" stroke="none" d="M8 10.8h2.6v2.6H8ZM13.4 10.8H16v2.6h-2.6Z"/></svg>Longshot</span>
+      <span class="tag tag--muted">+7 types</span><span class="tag tag--danger" style="--tag:var(--c-boss)"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.5 17-.5-1-.5 1z" /> <path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z" /> <circle cx="15" cy="12" r="1" /> <circle cx="9" cy="12" r="1" /></svg>Boss · Titan</span>
+    </div>
+    <div class="deploy-row">
+      <div class="lo" style="margin:0">
+        <div class="wpn"><span class="label">Loadout</span><b style="margin-top:5px">AR-7 Warden</b><span>P-9 Sidekick</span></div>
+        <div class="col" style="gap:6px"><span class="label">Call-ins 7/8 · <span style="color:var(--holo-400)">Edit [Tab]</span></span><div class="mini"><span class="icon-tile cat-defense "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M5 21.5 9 15M19 21.5 15 15M12 15v6.5"/><path d="M7 9h10v6H7Z"/><path d="M17 11h5.5M17 13h4M9.5 9V6.5h5V9"/></svg></span><span class="icon-tile cat-supply "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M7.5 21h9l1-4.5V7.5L12 2 6.5 7.5v9Z"/><path d="M6.5 11h11M12 11v5.5"/><path d="M4 21h16"/></svg></span><span class="icon-tile cat-offense "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M12 2v12M9 2h6"/><circle cx="12" cy="17.5" r="3"/><path d="M3.5 21.5h17M7 14.5 4.5 12M17 14.5 19.5 12M12 9.5v0"/></svg></span><span class="icon-tile cat-supply "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M8.5 10h7v4.5h-7Z"/><path d="M8.5 12H5.5M15.5 12h3M2.5 8.5h6M15.5 8.5h6M5.5 8.5V12M18.5 8.5V12"/><path d="M10.5 14.5v3l1.5 1.5 1.5-1.5v-3"/></svg></span><span class="icon-tile cat-defense "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="14" r="4.2"/><path d="M12 7.2v2.4M5.4 14h2.4M16.2 14h2.4M7.4 9.4l1.6 1.6M16.6 9.4 15 11M2.5 21h19"/><path fill="currentColor" stroke="none" d="M11 13h2v2h-2Z"/></svg></span><span class="icon-tile cat-defense "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path d="M2.5 9h19v11h-19ZM2.5 14.5h19M8 9v5.5M16 9v5.5M12 14.5V20"/><path d="M5 9V4.5M19 9V4.5M5 4.5h14"/></svg></span><span class="icon-tile cat-offense "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.6 4.6a10.4 10.4 0 0 0 0 14.8M19.4 4.6a10.4 10.4 0 0 1 0 14.8"/></svg></span><span class="empty"></span></div></div>
+      </div>
+      <div class="grow"></div>
+      <span class="btn btn--primary btn--lg" style="padding:0 24px 0 32px">Deploy <svg class="ic " style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span>
+    </div>
+  </section>
+
+  <div class="mapshead"><div class="sect"><span class="label">Select theatre</span><span class="label" style="color:var(--c-text-3);letter-spacing:.1em">2 / 5 unlocked</span></div></div>
+  <section class="maps"><div class="panel mcard  ">
+            <div class="art"><svg class="map-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d6fae"/><stop offset="1" stop-color="#f2b880"/></linearGradient>
+    <linearGradient id="g5f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#020810" stop-opacity=".95"/></linearGradient></defs>
+    <rect width="240" height="150" fill="url(#g5)"/><circle cx="170" cy="46" r="14" fill="#ffe3b8" opacity=".85"/>
+        <path d="M0 92 L40 70 L70 76 L100 62 L140 70 L175 58 L210 72 L240 66 V150 H0Z" fill="#c0703f" opacity=".7"/>
+        <path d="M0 20 L22 30 L40 70 L58 96 L70 150 H0Z" fill="#7a3420"/><path d="M240 10 L214 34 L196 74 L180 100 L172 150 H240Z" fill="#6a2c1a"/>
+        <path d="M0 118 Q120 100 240 118 V150 H0Z" fill="#a85a30"/>
+        <g fill="#2a1712"><path d="M100 104 V80 l3 -4 3 4 V104Z"/><path d="M134 104 V80 l3 -4 3 4 V104Z"/><rect x="96" y="102" width="48" height="5"/></g>
+        <rect x="106" y="82" width="28" height="20" fill="#6fe8ff" opacity=".28"/><path d="M106 82 H134" stroke="#9ff4ff" stroke-width=".8" opacity=".8"/><rect width="240" height="150" fill="url(#g5f)"/></svg><span class="idx">THEATRE 01</span><span class="mult tag" style="--tag:var(--c-silver)">×1.0</span></div>
+      <div class="bd">
+        <h3>Rust Canyon</h3>
+        <div class="meta"><span class="pips " style="--pip:var(--holo-400)"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span><span>20 rounds</span></div>
+        <div class="foot"><span class="tag tag--success"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg> Cleared ×3</span></div>
+      </div></div><div class="panel mcard sel panel--hot ">
+            <div class="art"><svg class="map-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a7896"/><stop offset="1" stop-color="#d8e4ee"/></linearGradient>
+    <linearGradient id="g6f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#020810" stop-opacity=".95"/></linearGradient></defs>
+    <rect width="240" height="150" fill="url(#g6)"/><path d="M0 84 L36 52 L62 70 L96 38 L132 72 L160 56 L200 80 L240 60 V150 H0Z" fill="#e8f0f8" opacity=".9"/>
+        <path d="M96 38 L110 50 L100 56 L88 46Z" fill="#fff"/>
+        <path d="M0 108 L60 92 L130 104 L190 90 L240 100 V150 H0Z" fill="#b9cad9"/>
+        <g stroke="#2c3e52" stroke-width="2" fill="none"><path d="M168 98 L176 40 L184 98M171 76h10M172 60h8M170 88h12"/><path d="M176 40 v-8"/></g>
+        <path d="M184 48 a10 10 0 0 1 12 -10 l-6 10Z" fill="#2c3e52"/>
+        <g fill="#fff" opacity=".8"><circle cx="0" cy="0" r="1.4"/><circle cx="47" cy="29" r="0.9"/><circle cx="94" cy="58" r="0.9"/><circle cx="141" cy="87" r="1.4"/><circle cx="188" cy="116" r="0.9"/><circle cx="235" cy="25" r="0.9"/><circle cx="42" cy="54" r="1.4"/><circle cx="89" cy="83" r="0.9"/><circle cx="136" cy="112" r="0.9"/><circle cx="183" cy="21" r="1.4"/><circle cx="230" cy="50" r="0.9"/><circle cx="37" cy="79" r="0.9"/><circle cx="84" cy="108" r="1.4"/><circle cx="131" cy="17" r="0.9"/><circle cx="178" cy="46" r="0.9"/><circle cx="225" cy="75" r="1.4"/><circle cx="32" cy="104" r="0.9"/><circle cx="79" cy="13" r="0.9"/><circle cx="126" cy="42" r="1.4"/><circle cx="173" cy="71" r="0.9"/><circle cx="220" cy="100" r="0.9"/><circle cx="27" cy="9" r="1.4"/><circle cx="74" cy="38" r="0.9"/><circle cx="121" cy="67" r="0.9"/><circle cx="168" cy="96" r="1.4"/><circle cx="215" cy="5" r="0.9"/></g><rect width="240" height="150" fill="url(#g6f)"/></svg><span class="idx"><span style="color:var(--holo-200)">◆ SELECTED</span></span><span class="mult tag" style="--tag:var(--c-silver)">×1.35</span></div>
+      <div class="bd">
+        <h3>Frostline Relay</h3>
+        <div class="meta"><span class="pips " style="--pip:var(--holo-400)"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span><span>25 rounds</span></div>
+        <div class="foot"><span class="tag "><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg> Best R25 · Cleared</span></div>
+      </div></div><div class="panel mcard  locked">
+            <div class="art"><svg class="map-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07060f"/><stop offset="1" stop-color="#2a1840"/></linearGradient>
+    <linearGradient id="g7f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#020810" stop-opacity=".95"/></linearGradient></defs>
+    <rect width="240" height="150" fill="url(#g7)"/><g fill="#120c22"><rect x="0" y="40" width="30" height="110"/><rect x="28" y="62" width="24" height="88"/><rect x="50" y="30" width="34" height="120"/><rect x="82" y="54" width="22" height="96"/><rect x="102" y="20" width="30" height="130"/><rect x="130" y="48" width="26" height="102"/><rect x="154" y="36" width="32" height="114"/><rect x="184" y="58" width="24" height="92"/><rect x="206" y="28" width="34" height="122"/></g>
+        <g><rect x="2" y="36" width="3" height="2" fill="#45e3f2" opacity="0.35"/><rect x="39" y="89" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="76" y="42" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="113" y="95" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="150" y="48" width="3" height="2" fill="#45e3f2" opacity="0.83"/><rect x="187" y="101" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="224" y="54" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="25" y="107" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="62" y="60" width="3" height="2" fill="#45e3f2" opacity="0.71"/><rect x="99" y="113" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="136" y="66" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="173" y="119" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="210" y="72" width="3" height="2" fill="#45e3f2" opacity="0.59"/><rect x="11" y="125" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="48" y="78" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="85" y="131" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="122" y="84" width="3" height="2" fill="#45e3f2" opacity="0.47"/><rect x="159" y="37" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="196" y="90" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="233" y="43" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="34" y="96" width="3" height="2" fill="#45e3f2" opacity="0.35"/><rect x="71" y="49" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="108" y="102" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="145" y="55" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="182" y="108" width="3" height="2" fill="#45e3f2" opacity="0.83"/><rect x="219" y="61" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="20" y="114" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="57" y="67" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="94" y="120" width="3" height="2" fill="#45e3f2" opacity="0.71"/><rect x="131" y="73" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="168" y="126" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="205" y="79" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="6" y="132" width="3" height="2" fill="#45e3f2" opacity="0.59"/><rect x="43" y="85" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="80" y="38" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="117" y="91" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="154" y="44" width="3" height="2" fill="#45e3f2" opacity="0.47"/><rect x="191" y="97" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="228" y="50" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="29" y="103" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="66" y="56" width="3" height="2" fill="#45e3f2" opacity="0.35"/><rect x="103" y="109" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="140" y="62" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="177" y="115" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="214" y="68" width="3" height="2" fill="#45e3f2" opacity="0.83"/><rect x="15" y="121" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="52" y="74" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="89" y="127" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="126" y="80" width="3" height="2" fill="#45e3f2" opacity="0.71"/><rect x="163" y="133" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="200" y="86" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="237" y="39" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="38" y="92" width="3" height="2" fill="#45e3f2" opacity="0.59"/><rect x="75" y="45" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="112" y="98" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="149" y="51" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="186" y="104" width="3" height="2" fill="#45e3f2" opacity="0.47"/><rect x="223" y="57" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="24" y="110" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="61" y="63" width="3" height="2" fill="#ff4fd8" opacity="0.83"/><rect x="98" y="116" width="3" height="2" fill="#45e3f2" opacity="0.35"/><rect x="135" y="69" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="172" y="122" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="209" y="75" width="3" height="2" fill="#ff4fd8" opacity="0.71"/><rect x="10" y="128" width="3" height="2" fill="#45e3f2" opacity="0.83"/><rect x="47" y="81" width="3" height="2" fill="#ff4fd8" opacity="0.35"/><rect x="84" y="134" width="3" height="2" fill="#ff4fd8" opacity="0.47"/><rect x="121" y="87" width="3" height="2" fill="#ff4fd8" opacity="0.59"/><rect x="158" y="40" width="3" height="2" fill="#45e3f2" opacity="0.71"/><rect x="195" y="93" width="3" height="2" fill="#ff4fd8" opacity="0.83"/></g>
+        <rect x="104" y="58" width="26" height="6" fill="#ff4fd8" opacity=".9"/><rect x="156" y="74" width="4" height="30" fill="#45e3f2" opacity=".9"/>
+        <path d="M0 128 H240 V150 H0Z" fill="#1b1030"/><path d="M0 128 H240" stroke="#ff4fd8" stroke-width="1" opacity=".6"/>
+        <g stroke="#9ab" stroke-width=".6" opacity=".35"><path d="M0 0 l-3 9"/><path d="M41 23 l-3 9"/><path d="M82 46 l-3 9"/><path d="M123 69 l-3 9"/><path d="M164 92 l-3 9"/><path d="M205 115 l-3 9"/><path d="M6 18 l-3 9"/><path d="M47 41 l-3 9"/><path d="M88 64 l-3 9"/><path d="M129 87 l-3 9"/><path d="M170 110 l-3 9"/><path d="M211 13 l-3 9"/><path d="M12 36 l-3 9"/><path d="M53 59 l-3 9"/><path d="M94 82 l-3 9"/><path d="M135 105 l-3 9"/><path d="M176 8 l-3 9"/><path d="M217 31 l-3 9"/><path d="M18 54 l-3 9"/><path d="M59 77 l-3 9"/><path d="M100 100 l-3 9"/><path d="M141 3 l-3 9"/><path d="M182 26 l-3 9"/><path d="M223 49 l-3 9"/><path d="M24 72 l-3 9"/><path d="M65 95 l-3 9"/><path d="M106 118 l-3 9"/><path d="M147 21 l-3 9"/><path d="M188 44 l-3 9"/><path d="M229 67 l-3 9"/></g><rect width="240" height="150" fill="url(#g7f)"/></svg><span class="idx">THEATRE 03</span><span class="mult tag" style="--tag:var(--c-silver)">×1.7</span><div class="lockbadge"><span><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg></span></div></div>
+      <div class="bd">
+        <h3>Neon District</h3>
+        <div class="meta"><span class="pips " style="--pip:var(--c-warning)"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span>25 rounds</span></div>
+        <div class="foot"><span class="btn btn--sm" style="--btn-line:rgba(213,226,239,.5);--btn-text:var(--c-silver)"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg> Unlock</span><span class="cur cur--silver cur--sm"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>2,000</span></div>
+      </div></div><div class="panel mcard  locked">
+            <div class="art"><svg class="map-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g8" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140c08"/><stop offset="1" stop-color="#5a2a14"/></linearGradient>
+    <linearGradient id="g8f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#020810" stop-opacity=".95"/></linearGradient></defs>
+    <rect width="240" height="150" fill="url(#g8)"/><g fill="#3a2a2a" opacity=".6"><ellipse cx="70" cy="40" rx="40" ry="12"/><ellipse cx="160" cy="30" rx="50" ry="14"/></g>
+        <g fill="#140a08"><rect x="20" y="30" width="12" height="70"/><rect x="44" y="44" width="10" height="56"/><rect x="180" y="22" width="14" height="80"/>
+        <path d="M0 100 V70 L30 60 L60 72 L90 58 L120 74 L150 60 L210 66 L240 56 V100Z"/><rect x="0" y="96" width="240" height="54"/></g>
+        <path d="M0 122 Q60 112 120 124 T240 118 V132 Q180 126 120 136 T0 132Z" fill="#ff7a1a"/>
+        <path d="M0 122 Q60 112 120 124 T240 118" stroke="#ffd27a" stroke-width="1.5" fill="none"/>
+        <rect x="0" y="100" width="240" height="40" fill="url(#g8g)"/>
+        <defs><radialGradient id="g8g" cx=".5" cy="1" r=".8"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".45"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient></defs><rect width="240" height="150" fill="url(#g8f)"/></svg><span class="idx">THEATRE 04</span><span class="mult tag" style="--tag:var(--c-silver)">×2.1</span><div class="lockbadge"><span><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg></span></div></div>
+      <div class="bd">
+        <h3>Ironworks Foundry</h3>
+        <div class="meta"><span class="pips " style="--pip:var(--c-hostile)"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span>30 rounds</span></div>
+        <div class="foot"><span class="label" style="display:flex;gap:6px;align-items:center"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg> Locked</span><span class="cur cur--silver cur--sm is-short"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>3,000</span></div>
+      </div></div><div class="panel mcard  locked">
+            <div class="art"><svg class="map-art" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g9" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f88b8"/><stop offset="1" stop-color="#cfe6d0"/></linearGradient>
+    <linearGradient id="g9f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#020810" stop-opacity=".95"/></linearGradient></defs>
+    <rect width="240" height="150" fill="url(#g9)"/><path d="M0 70 Q60 52 120 66 T240 58 V150 H0Z" fill="#5f8f6a" opacity=".7"/>
+        <path d="M0 76 Q120 52 240 76 L240 104 Q120 82 0 104Z" fill="#8c9a90"/>
+        <g stroke="#6e7c72" stroke-width="1"><path d="M6 70 v32"/><path d="M30 66.29179606750063 v30.76393202250021"/><path d="M54 62.94657697249032 v29.648858990830107"/><path d="M78 60.29179606750063 v28.76393202250021"/><path d="M102 58.587321804458156 v28.195773934819385"/><path d="M126 58 v28"/><path d="M150 58.587321804458156 v28.195773934819385"/><path d="M174 60.29179606750063 v28.76393202250021"/><path d="M198 62.94657697249032 v29.648858990830107"/><path d="M222 66.29179606750063 v30.76393202250021"/><path d="M246 70 v32"/></g>
+        <path d="M0 104 Q120 82 240 104 V150 H0Z" fill="#3c6f86"/>
+        <g fill="#e6f6ff" opacity=".5"><rect x="80" y="100" width="8" height="40"/><rect x="150" y="98" width="8" height="42"/></g>
+        <g fill="#24482c"><circle cx="10" cy="70" r="16"/><circle cx="30" cy="62" r="12"/><circle cx="228" cy="66" r="16"/><circle cx="206" cy="60" r="10"/><path d="M60 78 q4 14 0 22M180 76 q-4 16 0 24" stroke="#24482c" stroke-width="2" fill="none"/></g><rect width="240" height="150" fill="url(#g9f)"/></svg><span class="idx">THEATRE 05</span><span class="mult tag" style="--tag:var(--c-silver)">×2.6</span><div class="lockbadge"><span><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg></span></div></div>
+      <div class="bd">
+        <h3>Overgrown Dam</h3>
+        <div class="meta"><span class="pips " style="--pip:var(--c-hostile)"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span>30 rounds</span></div>
+        <div class="foot"><span class="label" style="display:flex;gap:6px;align-items:center"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg> Locked</span><span class="cur cur--silver cur--sm is-short"><svg class="ic "  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.6 21.5 12 12 22.4 2.5 12Z"/><path stroke="rgba(0,0,0,.38)" stroke-width="1.2" d="M2.5 12h19M12 1.6 8.6 12 12 22.4 15.4 12Z"/></svg>4,000</span></div>
+      </div></div></section>
+  <footer class="mfoot"><span class="hint"><span class="key ">Enter</span>Deploy</span><span class="hint"><span class="key ">A</span><span class="key ">D</span>Theatre</span><span class="hint"><span class="key ">Tab</span>Loadout</span><span class="hint"><span class="key ">Esc</span>Quit</span><div class="grow"></div><span class="ver">Build 0.9.4 · Holo Command UI</span></footer><div class="scan"></div></main></body></html>

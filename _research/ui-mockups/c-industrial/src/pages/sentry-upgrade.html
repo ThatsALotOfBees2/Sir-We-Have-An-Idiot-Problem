@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sentry upgrade — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.state = new URLSearchParams(location.search).get('state') || 'upgrade';</script>
+<style>
+  html[data-state='upgrade'] .max-only { display: none; }
+  html[data-state='max'] .upg-only { display: none; }
+  .h-upg { left: 700px; top: 132px; }
+  .wl-main { left: 536px; top: 386px; }
+  .wl-far { left: 1004px; top: 452px; transform: translate(-50%,-100%) scale(.8); opacity: .85; }
+  .leader { position: absolute; inset: 0; pointer-events: none; }
+  .tiername { grid-column: 1 / -1; font: 700 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); margin-top: 4px; } .tiername b { color: var(--accent); } .tiername span { color: var(--text-3); }
+</style>
+</head>
+<body>
+<!--@include icons-->
+<div class="screen">
+  <div class="bg" style="background-image:url(bg/sentry-scene.jpg)"></div>
+  <div class="h-root">
+    <!--@include hud-squad-->
+    <!--@include hud-top-->
+    <!--@include hud-mm-->
+    <!--@include hud-eco-->
+    <div class="h-cross" style="opacity:.35"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i></div>
+    <!--@include hud-vitals-->
+    <!--@include hud-dock-->
+    <!--@include hud-weapon-->
+
+    <!-- world-space labels -->
+    <div class="h-wl wl-main">
+      <div class="plate">
+      <div class="t"><span class="tier upg-only">T2</span><span class="tier max-only">T5</span>MG Sentry · "Gerald"</div>
+      <span class="fk-pips upg-only"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+      <span class="fk-pips max-only"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+      <div class="fk-bar"><i style="--v:75%;--bar:var(--friendly)"></i></div></div>
+      <div class="stem"></div>
+    </div>
+    <svg class="leader" viewBox="0 0 1280 720"><path d="M608 318 L 640 300 L 700 300" fill="none" stroke="rgba(255,210,26,.75)" stroke-width="1.2"/><circle cx="608" cy="318" r="2.5" fill="#ffd21a"/></svg>
+
+    <!-- upgrade card -->
+    <div class="h-upg fk-panel fk-panel--glass">
+      <div class="tape"></div>
+      <div class="hd">
+        <div>
+          <div class="fk-stamp" style="margin-bottom:8px;white-space:nowrap">MG-07 "Gerald" · 47 kills</div>
+          <div class="nm">MG Sentry</div>
+        </div>
+        <div class="tierbox">
+          <div class="tn upg-only">T2 → <b>T3</b></div>
+          <div class="tn max-only"><b>T5</b> · max</div>
+          <span class="fk-pips fk-pips--lg upg-only"><i class="on"></i><i class="on"></i><i class="next"></i><i></i><i></i></span>
+          <span class="fk-pips fk-pips--lg max-only"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+        </div>
+        <div class="tiername upg-only">Reinforced <span>→</span> <b>Veteran</b></div><div class="tiername max-only"><b>Prototype</b> · final tier</div>
+        <div class="hprow"><span class="k">HP</span><div class="fk-bar fk-bar--seg" style="--seg:5%"><i style="--v:75%;--bar:var(--friendly)"></i></div><span class="upg-only">540 / 720</span><span class="max-only">1,280 / 1,700</span></div>
+      </div>
+
+      <div class="stats upg-only">
+        <div class="st">{{ic:damage}}<span class="lb">Damage</span><span class="cur">18</span><span class="to">▶</span><span class="nx">24</span><span class="dl">+33%</span></div>
+        <div class="st">{{ic:firerate}}<span class="lb">Fire rate</span><span class="cur">9/s</span><span class="to">▶</span><span class="nx">11/s</span><span class="dl">+22%</span></div>
+        <div class="st">{{ic:range}}<span class="lb">Range</span><span class="cur">45 m</span><span class="to">▶</span><span class="nx">50 m</span><span class="dl">+5 m</span></div>
+        <div class="st">{{ic:health}}<span class="lb">Max HP</span><span class="cur">720</span><span class="to">▶</span><span class="nx">900</span><span class="dl">+180</span></div>
+      </div>
+      <div class="stats max-only">
+        <div class="st">{{ic:damage}}<span class="lb">Damage</span><span class="cur"></span><span class="to"></span><span class="nx">38</span><span class="dl flat">max</span></div>
+        <div class="st">{{ic:firerate}}<span class="lb">Fire rate</span><span class="cur"></span><span class="to"></span><span class="nx">2×14/s</span><span class="dl flat">max</span></div>
+        <div class="st">{{ic:range}}<span class="lb">Range</span><span class="cur"></span><span class="to"></span><span class="nx">60 m</span><span class="dl flat">max</span></div>
+        <div class="st">{{ic:health}}<span class="lb">Max HP</span><span class="cur"></span><span class="to"></span><span class="nx">1,700</span><span class="dl flat">max</span></div>
+      </div>
+
+      <div class="perks">
+        <div class="perk new upg-only"><span class="badge">T3</span><div><div class="pn">AP Belt</div><div class="pd">Rounds ignore 30% of robot armour.</div></div><span class="fk-chip fk-chip--accent">Unlocks</span></div>
+        <div class="perk owned max-only"><span class="badge">T3</span><div><div class="pn">AP Belt</div><div class="pd">Rounds ignore 30% of robot armour.</div></div><span class="fk-chip fk-chip--ok">{{ic:check}} Active</span></div>
+        <div class="perk locked upg-only"><span class="badge">{{ic:lock}}</span><div><div class="pn">T5 · Twin Feed</div><div class="pd">Second barrel. Shreds shields.</div></div></div>
+        <div class="perk owned max-only"><span class="badge">T5</span><div><div class="pn">Twin Feed</div><div class="pd">Second barrel. Shreds shields.</div></div><span class="fk-chip fk-chip--ok">{{ic:check}} Active</span></div>
+      </div>
+
+      <div class="ft upg-only">
+        <button class="fk-btn fk-btn--primary"><span style="display:inline-flex;align-items:center;gap:8px"><span class="fk-key">E</span>Upgrade</span><span class="price">{{ic:credits}}180</span></button>
+        <button class="fk-btn fk-btn--ghost fk-btn--sm">Hold <span class="fk-key fk-key--sm">X</span> scrap +75</button>
+      </div>
+      <div class="ft max-only">
+        <span class="fk-rstamp fk-rstamp--accent">Fully upgraded</span>
+        <span class="fk-spacer"></span>
+        <button class="fk-btn fk-btn--ghost fk-btn--sm">Hold <span class="fk-key fk-key--sm">X</span> scrap +410</button>
+      </div>
+      <div class="note upg-only">You have 285 ¢. Upgrades are non-refundable. So is Gerald.</div>
+      <div class="note max-only">Logistics has nothing more to bolt onto it. Please stop asking.</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Call-in uplink — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.state = new URLSearchParams(location.search).get('state') || 'typing';</script>
+<style>
+  html[data-state='typing'] .ready-only { display: none; }
+  html[data-state='ready'] .typing-only { display: none; }
+  html[data-state='typing'] .h-dock { opacity: .0; }
+  html[data-state='typing'] .bg { filter: saturate(.75) brightness(.85); }
+  html[data-state='ready'] .h-dock .h-ci:nth-of-type(2) { box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255,210,26,.55); color: var(--accent); }
+</style>
+</head>
+<body>
+<!--@include icons-->
+<div class="screen">
+  <div class="bg" style="background-image:url(bg/hud.jpg)"></div>
+  <div class="h-root">
+    <!--@include hud-squad-->
+    <!--@include hud-top-->
+    <!--@include hud-mm-->
+    <!--@include hud-eco-->
+    <div class="h-cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i></div>
+    <!--@include hud-vitals-->
+    <!--@include hud-dock-->
+    <!--@include hud-weapon-->
+
+    <!-- ===== Q held: uplink open, operator has typed ▼ ▲ ===== -->
+    <div class="h-uplink fk-panel fk-panel--hud typing-only">
+      <div class="head">
+        <div class="t"><span class="fk-key fk-key--accent">Q</span><b>Call-in uplink</b><span class="fk-spacer"></span><span class="fk-stamp">Line open</span></div>
+        <div class="buffer">
+          <span class="slot in d"><svg><use href="#i-arrow-up"/></svg></span>
+          <span class="slot in u"><svg><use href="#i-arrow-up"/></svg></span>
+          <span class="slot caret"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span>
+          <span class="m">2 matches</span>
+        </div>
+      </div>
+      <div class="list">
+        <div class="h-cirow match" style="--cat:var(--cat-defense)"><span class="ico">{{ci:sentry_mg}}</span><div><div class="n">MG Sentry</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}150</span><span class="state ok">Ready</span></div></div>{{code:DURRU:2}}</div>
+        <div class="h-cirow match" style="--cat:var(--cat-defense)"><span class="ico">{{ci:sentry_mortar}}</span><div><div class="n">Mortar Sentry</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}260</span><span class="state ok">Ready</span></div></div>{{code:DURRD:2}}</div>
+        <div class="h-cirow dim" style="--cat:var(--cat-supply)"><span class="ico">{{ci:resupply}}</span><div><div class="n">Resupply Pod</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}60</span><span class="state ok">Ready</span></div></div>{{code:DDUR}}</div>
+        <div class="h-cirow dim cool" style="--cat:var(--cat-offense);--p:45%"><span class="ico">{{ci:orbital_lance}}</span><div><div class="n">Orbital Lance</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}220</span><span class="state cd">{{ic:clock}} 12s</span></div></div>{{code:RRU}}</div>
+        <div class="h-cirow dim" style="--cat:var(--cat-defense)"><span class="ico">{{ci:mine_field}}</span><div><div class="n">Mine Field</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}130</span><span class="state ok">Ready</span></div></div>{{code:DLUR}}</div>
+        <div class="h-cirow dim short" style="--cat:var(--cat-offense)"><span class="ico">{{ci:eagle_carpet}}</span><div><div class="n">Carpet Bomber</div><div class="m"><span class="fk-cur fk-cur--credits is-short">{{ic:credits}}300</span><span class="state bad">Short 15 ¢</span></div></div>{{code:URDR}}</div>
+        <div class="h-cirow dim" style="--cat:var(--cat-supply)"><span class="ico">{{ci:repair_drone}}</span><div><div class="n">Gate Repair Drone</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}120</span><span class="state ok">Ready</span></div></div>{{code:UDUD}}</div>
+        <div class="h-cirow dim cool" style="--cat:var(--cat-offense);--p:80%"><span class="ico">{{ci:ems_pulse}}</span><div><div class="n">EMS Pulse</div><div class="m"><span class="fk-cur fk-cur--credits">{{ic:credits}}150</span><span class="state cd">{{ic:clock}} 4s</span></div></div>{{code:RRLD}}</div>
+      </div>
+      <div class="foot"><span><span class="fk-key fk-key--sm">W</span><span class="fk-key fk-key--sm">A</span><span class="fk-key fk-key--sm">S</span><span class="fk-key fk-key--sm">D</span> dial</span><span><span class="fk-key fk-key--sm">Bksp</span> clear</span><span class="fk-spacer"></span><span class="t-3" style="font-style:italic">Release Q to hang up</span></div>
+    </div>
+
+    <!-- ===== code complete: beacon in hand ===== -->
+    <svg class="h-arc ready-only" viewBox="0 0 1280 720">
+      <path d="M720 600 Q 760 380 800 360" fill="none" stroke="#ffd21a" stroke-width="2.5" stroke-dasharray="7 7" opacity=".9"/>
+      <ellipse cx="800" cy="372" rx="46" ry="12" fill="rgba(255,210,26,.12)" stroke="#ffd21a" stroke-width="2"/>
+      <ellipse cx="800" cy="372" rx="6" ry="2" fill="#ffd21a"/>
+      <text x="852" y="368" fill="#ffd21a" font-family="FK Sans" font-weight="700" font-size="13" letter-spacing="1.5">18 M</text>
+    </svg>
+    <div class="h-ready fk-panel fk-panel--hud fk-panel--accent ready-only">
+      <span class="ico">{{ci:sentry_mg}}</span>
+      <div><div class="t"><span>MG Sentry</span> ready</div>
+        <div class="k"><span><span class="fk-key fk-key--sm">LMB</span> throw beacon</span><span><span class="fk-key fk-key--sm">RMB</span> cancel (refund)</span></div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{
+ "mm01": {
+  "info": {
+   "clips": [],
+   "materials": [
+    "sm002_head:MeshStandardMaterial",
+    "sm002_helmet:MeshStandardMaterial",
+    "sm002_body:MeshStandardMaterial",
+    "sm002_equipment:MeshStandardMaterial",
+    "sm002_combat_knife:MeshStandardMaterial"
+   ],
+   "textures": [
+    "map 2048x2048",
+    "normalMap 2048x2048",
+    "roughnessMap 2048x2048",
+    "metalnessMap 2048x2048",
+    "map 2048x1024",
+    "normalMap 2048x1024",
+    "roughnessMap 2048x1024",
+    "metalnessMap 2048x1024",
+    "map 1024x1024",
+    "normalMap 1024x1024",
+    "roughnessMap 1024x1024",
+    "metalnessMap 1024x1024"
+   ],
+   "box": [
+    [
+     -0.678,
+     -0.003,
+     -0.252
+    ],
+    [
+     0.678,
+     1.841,
+     0.202
+    ]
+   ],
+   "bones": 80,
+   "fingerBones": 31,
+   "rigOk": []
+  },
+  "steps": [
+   "shot front",
+   "shot q34",
+   "shot face",
+   "shot hand_open",
+   {
+    "n": [
+     0.7737917541181503,
+     -0.6299979778049485,
+     0.065945956816411
+    ],
+    "tsideLen": 0.014981860051906585
+   },
+   "shot hand_fist",
+   "shot hand_fist_palm"
+  ],
+  "logs": []
+ }
+}

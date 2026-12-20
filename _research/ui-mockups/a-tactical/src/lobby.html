@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Co-op lobby — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="menu.css">
+<style>
+  .shade { background: linear-gradient(90deg, rgba(5,7,9,.97) 0, rgba(5,7,9,.9) 300px, rgba(5,7,9,.7) 600px, rgba(5,7,9,.6) 100%), linear-gradient(180deg, rgba(5,7,9,.4), rgba(5,7,9,.85)); }
+  .hdr { position: absolute; left: 392px; top: 36px; }
+  .hdr .h2 { font-size: 34px; margin-top: 6px; }
+  .room { position: absolute; left: 392px; top: 118px; width: 250px; padding: 16px 18px; }
+  .code { margin-top: 8px; font-family: var(--font-mono); font-weight: 700; font-size: 46px; letter-spacing: .18em; color: var(--signal); line-height: 1; }
+  .room .btn { width: 100%; margin-top: 14px; justify-content: space-between; }
+  .net { margin-top: 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg-2); }
+  .net .d { width: 7px; height: 7px; background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .callsign { position: absolute; left: 392px; top: 302px; width: 250px; padding: 12px 18px; }
+  .input { margin-top: 8px; display: flex; align-items: center; height: 36px; padding: 0 10px; border: 1px solid var(--line-3); background: rgba(0,0,0,.35); font-size: 15px; font-weight: 600; }
+  .input::after { content: ""; width: 2px; height: 18px; background: var(--signal); margin-left: 2px; }
+  .roster { position: absolute; left: 656px; right: 40px; top: 118px; bottom: 296px; padding: 12px 16px 8px; }
+  .pl { display: grid; grid-template-columns: 38px 1fr auto auto; gap: 14px; align-items: center; height: 62px; border-top: 1px solid var(--line-1); }
+  .pl .av { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line-3); font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--friendly); }
+  .pl .nm { display: flex; align-items: center; gap: 8px; font-stretch: 80%; font-weight: 700; font-size: 17px; letter-spacing: .03em; }
+  .pl .lo { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; color: var(--fg-3); text-transform: uppercase; }
+  .pl .ci { display: flex; gap: 2px; } .pl .ci .i { width: 13px; height: 13px; }
+  .pl .ping { font-family: var(--font-mono); font-size: 11px; color: var(--fg-3); text-align: right; min-width: 64px; }
+  .pl .st { min-width: 96px; display: flex; justify-content: flex-end; }
+  .pl.me { background: linear-gradient(90deg, rgba(255,255,255,.04), transparent); }
+  .pl.empty .av { border-style: dashed; color: var(--fg-4); }
+  .pl.empty .nm { color: var(--fg-3); font-weight: 500; font-stretch: 90%; font-size: 14px; letter-spacing: 0; }
+  .bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 11px; margin-right: 6px; vertical-align: -1px; }
+  .bars i { width: 3px; background: var(--success); } .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; } .bars i:nth-child(3) { height: 11px; }
+  .bars.mid i:nth-child(3) { background: rgba(255,255,255,.2); }
+  .bf { position: absolute; left: 392px; right: 40px; top: 446px; }
+  .mrow { margin-top: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .mc { position: relative; height: 112px; border: 1px solid var(--line-2); overflow: hidden; background: var(--ink-1); }
+  .mc .thumb { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .mc .thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,9,0) 20%, rgba(5,7,9,.96)); }
+  .mc .info { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; flex-direction: column-reverse; gap: 3px; }
+  .mc .nm { font-stretch: 78%; font-weight: 700; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
+  .mc.sel { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+  .mc.sel::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--signal); z-index: 2; }
+  .mc.more { display: grid; place-items: center; border-style: dashed; color: var(--fg-3); text-align: center; background: transparent; }
+  .foot2 { position: absolute; left: 392px; right: 40px; bottom: 32px; display: flex; align-items: center; gap: 14px; }
+  .foot2 .deploy { min-width: 300px; height: 60px; font-size: 21px; flex-direction: column; gap: 2px; }
+  .foot2 .deploy .sub { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+</style></head>
+<body><!--@icons-->
+<div class="screen grain">
+  <div class="bg"></div><div class="shade"></div>
+  <!--@include:_rail.html {"@deploy":"","@coop":"on","@cnt":"3/4","@loadout":""}-->
+
+  <div class="top">
+    <div class="who"><div class="av">{{i:user}}</div><div><div class="name">Trooper-07</div><div class="label label--micro">Callsign</div></div></div>
+    <div class="glass glass--s wallet"><span class="label label--micro">Silver</span><span class="cur cur--silver">{{i:silver}}1,640</span></div>
+  </div>
+
+  <div class="hdr">
+    <div class="row" style="gap:8px"><span class="badge badge--signal badge--fill">{{i:crown:i--s}}Host</span><span class="label">Co-op · up to 4 troopers</span></div>
+    <div class="h2">Squad lobby</div>
+    <p class="body-s" style="margin-top:4px">Credits, XP and modifiers are shared. Loadouts and Silver stay yours.</p>
+  </div>
+
+  <section class="room glass">
+    <div class="label label--micro">Room code</div>
+    <div class="code">K7QX</div>
+    <button class="btn btn--s is-hover"><span class="row" style="gap:8px">{{i:copy:i--s}}Copy code</span><span class="label label--micro t-success">{{i:check:i--s}} Copied</span></button>
+    <div class="net"><span class="d"></span>Online · peer-to-peer (WebRTC)</div>
+  </section>
+
+  <section class="callsign glass">
+    <div class="label label--micro">Your callsign</div>
+    <div class="input">Trooper-07</div>
+    <div class="row" style="margin-top:10px"><span class="label label--micro grow">18 chars max</span><button class="btn btn--s">Rename</button></div>
+  </section>
+
+  <section class="roster glass">
+    <div class="row" style="height:24px;margin-bottom:6px"><span class="sect grow"><span class="label">Squad</span><span class="rule"></span></span><span class="label label--micro" style="margin-left:12px">3 / 4 · 2 ready</span></div>
+    <div class="pl me"><div class="av">01</div>
+      <div><div class="nm">Trooper-07 <span class="label label--micro">(you)</span></div><div class="lo"><span>AR-7 Warden · P-9</span><span class="ci t-signal">{{i:sentry_mg}}{{i:resupply}}{{i:orbital_lance}}{{i:mine_field}}{{i:ems_pulse}}</span></div></div>
+      <span class="ping">host</span><span class="st"><span class="badge badge--signal badge--fill">{{i:crown:i--s}}Host</span></span></div>
+    <div class="pl"><div class="av">02</div>
+      <div><div class="nm">Bravo</div><div class="lo"><span>LMG-90 Bulwark · R-44</span><span class="ci t-signal">{{i:tesla_tower}}{{i:hardwall}}{{i:resupply}}</span></div></div>
+      <span class="ping"><span class="bars"><i></i><i></i><i></i></span>38 ms</span><span class="st"><span class="badge badge--success badge--fill">{{i:check:i--s}}Ready</span></span></div>
+    <div class="pl"><div class="av">03</div>
+      <div><div class="nm">Kettle</div><div class="lo"><span>SG-12 Breaker · P-9</span><span class="ci t-signal">{{i:eagle_carpet}}{{i:resupply}}</span></div></div>
+      <span class="ping"><span class="bars mid"><i></i><i></i><i></i></span>112 ms</span><span class="st"><span class="badge badge--muted">Not ready</span></span></div>
+    <div class="pl empty"><div class="av">04</div>
+      <div><div class="nm">Open slot — share <b class="mono" style="color:var(--signal);font-weight:700">K7QX</b> to invite</div></div>
+      <span class="ping"></span><span class="st"></span></div>
+  </section>
+
+  <section class="bf">
+    <div class="sect"><span class="label">Battlefield · host picks</span><span class="rule"></span><span class="label label--micro">From your unlocked maps</span></div>
+    <div class="mrow">
+      <div class="mc sel"><div class="thumb" style="background-image:url(assets/map_rust_canyon.jpg)"></div><div class="info"><span class="nm">Rust Canyon</span><span class="label label--micro">20 rds · ×1.0</span></div></div>
+      <div class="mc"><div class="thumb" style="background-image:url(assets/map_frost_relay.jpg)"></div><div class="info"><span class="nm">Frostline Relay</span><span class="label label--micro">25 rds · ×1.35</span></div></div>
+      <div class="mc"><div class="thumb" style="background-image:url(assets/map_neon_district.jpg)"></div><div class="info"><span class="nm">Neon District</span><span class="label label--micro">25 rds · ×1.7</span></div></div>
+      <div class="mc more"><div>{{i:lock}}<div class="label label--micro" style="margin-top:8px">2 more in the Armory</div></div></div>
+    </div>
+  </section>
+
+  <footer class="foot2">
+    <button class="btn btn--danger">{{i:log-out:i--s}}Leave squad</button>
+    <span class="grow"></span>
+    <span class="label label--micro" style="text-align:right">Your loadout<br><span style="color:var(--fg-2)">AR-7 Warden · P-9 Sidekick · 5 call-ins</span></span>
+    <button class="btn btn--primary deploy"><span>Deploy squad</span><span class="sub mono">1 not ready · deploy anyway</span></button>
+  </footer>
+</div>
+</body></html>

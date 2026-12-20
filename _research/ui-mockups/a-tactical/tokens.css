@@ -1,0 +1,179 @@
+/* ==========================================================================
+   SWHAIP — "Tactical Glass" design tokens
+   Fonts: Archivo (variable: wdth 62–125, wght 100–900) + JetBrains Mono (wght)
+   Both SIL OFL 1.1 — see fonts/*.txt. Self-hosted, no CDN.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo-latin-standard-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  /* ---------- Neutrals (cool graphite) ---------- */
+  --ink-0: #050708;          /* page black */
+  --ink-1: #0b0e11;
+  --ink-2: #12171b;
+  --ink-3: #1b2227;
+  --ink-4: #27313a;
+
+  --fg-1: #eef2f4;           /* primary text */
+  --fg-2: #b2bcc3;           /* secondary */
+  --fg-3: #77838c;           /* tertiary / labels */
+  --fg-4: #4d5860;           /* disabled */
+  --fg-inv: #0b0e11;         /* on accent */
+
+  /* ---------- Glass ---------- */
+  --glass-bg: rgba(10, 13, 16, 0.58);
+  --glass-bg-strong: rgba(9, 12, 15, 0.80);
+  --glass-bg-weak: rgba(12, 16, 20, 0.36);
+  --glass-hover: rgba(255, 255, 255, 0.045);
+  --glass-blur: blur(14px) saturate(135%);
+  --glass-blur-heavy: blur(26px) saturate(120%);
+  --scrim: linear-gradient(180deg, rgba(4,6,8,.55), rgba(4,6,8,.78));
+
+  /* ---------- Hairlines ---------- */
+  --line-1: rgba(225, 236, 245, 0.09);   /* dividers */
+  --line-2: rgba(225, 236, 245, 0.16);   /* panel border */
+  --line-3: rgba(225, 236, 245, 0.30);   /* emphasised */
+  --hair: 1px;
+
+  /* ---------- Signal accent (the one warm colour) ---------- */
+  --signal: #ff8a1e;
+  --signal-hi: #ffb46a;
+  --signal-lo: rgba(255, 138, 30, 0.14);
+  --signal-line: rgba(255, 138, 30, 0.55);
+
+  /* ---------- Semantic ---------- */
+  --hostile: #ff4b3f;
+  --hostile-lo: rgba(255, 75, 63, 0.16);
+  --friendly: #4cb8ff;
+  --friendly-lo: rgba(76, 184, 255, 0.16);
+  --credits: #ffd04d;
+  --xp: #5ef0cf;
+  --silver: #d3dce6;
+  --success: #46e08a;
+  --success-lo: rgba(70, 224, 138, 0.14);
+  --warning: #ffc23a;
+  --danger: #ff4b3f;
+  --danger-lo: rgba(255, 75, 63, 0.14);
+  --info: #9fb4c4;
+
+  /* call-in category tints (desaturated so they never fight the signal) */
+  --cat-offense: #ff6a4d;
+  --cat-defense: #5fd88d;
+  --cat-supply: #5aa9ff;
+
+  /* ---------- Rarity ---------- */
+  --rarity-common: #aeb8c0;
+  --rarity-rare: #4cb8ff;
+  --rarity-epic: #b98cff;
+  --rarity-legendary: #ffb347;
+
+  /* ---------- Sentry tiers (I → V: steel → cobalt → aqua → violet → solar) ---------- */
+  --tier-1: #9aa6af;
+  --tier-2: #5aa9ff;
+  --tier-3: #47e2d0;
+  --tier-4: #b98cff;
+  --tier-5: #ffc46b;
+
+  /* ---------- Typography ---------- */
+  --font-ui: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  --stretch-display: 72%;      /* condensed headings / numerics */
+  --stretch-tight: 84%;
+  --stretch-body: 100%;
+
+  /* Type scale (px at 1280×720 reference; multiply by --hud-scale in-game) */
+  --fs-micro: 10px;   /* mono tags, key hints */
+  --fs-label: 11px;   /* mono uppercase labels */
+  --fs-small: 12px;
+  --fs-body: 14px;
+  --fs-lead: 16px;
+  --fs-h3: 20px;
+  --fs-h2: 28px;
+  --fs-h1: 44px;
+  --fs-display: 72px;
+  --fs-num-s: 22px;   /* HUD secondary numbers */
+  --fs-num-m: 34px;
+  --fs-num-l: 56px;   /* ammo, health */
+
+  --tracking-label: 0.16em;
+  --tracking-display: 0.035em;
+  --lh-tight: 1.0;
+  --lh-snug: 1.2;
+  --lh-body: 1.45;
+
+  /* ---------- Spacing (4px grid) ---------- */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+  --safe-x: 32px;   /* HUD safe area */
+  --safe-y: 24px;
+
+  /* ---------- Shape ---------- */
+  --radius-0: 0;
+  --radius-1: 2px;
+  --radius-2: 4px;
+  --cut-s: 6px;      /* chamfer sizes for angled corners */
+  --cut-m: 10px;
+  --cut-l: 16px;
+
+  /* ---------- Elevation / glow (kept minimal) ---------- */
+  --shadow-1: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.35);
+  --shadow-2: 0 1px 0 rgba(255,255,255,.05) inset, 0 18px 50px rgba(0,0,0,.55);
+  --text-shadow-hud: 0 1px 2px rgba(0,0,0,.65), 0 0 12px rgba(0,0,0,.35);
+  --glow-signal: 0 0 0 1px var(--signal-line), 0 0 18px rgba(255,138,30,.22);
+  --glow-hostile: 0 0 14px rgba(255,75,63,.35);
+
+  /* ---------- Motion ---------- */
+  --dur-instant: 60ms;   /* press feedback */
+  --dur-fast: 120ms;     /* hover */
+  --dur-base: 200ms;     /* panel open / tab switch */
+  --dur-slow: 360ms;     /* screen transitions */
+  --dur-count: 900ms;    /* number roll-ups */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-snap: cubic-bezier(.3, 1.35, .5, 1);   /* tiny overshoot: tier-up, ready */
+  --ease-linear: linear;
+
+  /* ---------- Z layers ---------- */
+  --z-world-labels: 10;
+  --z-hud: 20;
+  --z-hud-alert: 30;
+  --z-callin: 40;
+  --z-modal-scrim: 50;
+  --z-modal: 60;
+  --z-menu: 70;
+  --z-toast: 80;
+  --z-tooltip: 90;
+  --z-cursor: 100;
+
+  /* ---------- Runtime-tunable (Settings → HUD) ---------- */
+  --hud-scale: 1;
+  --crosshair-color: #ffffff;
+  --crosshair-size: 9px;
+  --crosshair-gap: 6px;
+}
+
+/* Colour-blind remaps: only hostile / friendly / success / danger move. */
+:root[data-cvd="deutan"], :root[data-cvd="protan"] {
+  --hostile: #ff9f1c; --hostile-lo: rgba(255,159,28,.16);
+  --friendly: #3d8bff; --friendly-lo: rgba(61,139,255,.16);
+  --success: #3d8bff; --danger: #ff9f1c;
+}
+:root[data-cvd="tritan"] {
+  --hostile: #ff3f6c; --friendly: #34d8e8; --success: #34d8e8; --danger: #ff3f6c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-count: 0ms; }
+}

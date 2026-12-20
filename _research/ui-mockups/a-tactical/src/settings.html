@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<style>
+  .bg { background-image: url(assets/menu_scene.jpg); background-size: 1800px auto; background-position: -560px -190px; filter: blur(22px) saturate(.6) brightness(.38); transform: scale(1.08); }
+  .shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(5,7,9,.55), rgba(5,7,9,.25) 30%, rgba(5,7,9,.6)); }
+
+  .top { position: absolute; left: 48px; right: 48px; top: 30px; display: flex; align-items: flex-end; gap: 28px; }
+  .top .h2 { font-size: 34px; }
+  .top .tabs { margin-left: 8px; }
+  .top .tabwrap { display: flex; align-items: center; gap: 6px; flex: 1; border-bottom: 1px solid var(--line-1); }
+  .unsaved { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; }
+  .unsaved .dot { width: 6px; height: 6px; background: var(--signal); }
+
+  .body { position: absolute; left: 48px; right: 48px; top: 108px; bottom: 76px; display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+  .body.full { grid-template-columns: 1fr; }
+  .list { padding: 6px 20px 10px; overflow: hidden; }
+  .grp { display: flex; align-items: center; gap: 10px; height: 24px; margin-top: 4px; }
+  .grp::before { content: ""; width: 5px; height: 5px; background: var(--signal); }
+  .grp .label { color: var(--fg-2); }
+  .grp .rule { flex: 1; height: 1px; background: var(--line-1); }
+  .opt { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; height: 31px; padding: 0 10px 0 14px; margin: 0 -10px 0 -14px; }
+  .opt + .opt { box-shadow: inset 0 1px 0 rgba(255,255,255,.035); }
+  .opt .lb { display: flex; align-items: baseline; gap: 10px; font-size: 14px; color: var(--fg-1); white-space: nowrap; }
+  .opt .lb small { font-size: 11.5px; color: var(--fg-3); }
+  .opt .lb .mod { width: 5px; height: 5px; background: var(--signal); transform: translateY(-2px); }
+  .opt.focus { background: linear-gradient(90deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); }
+  .opt.focus::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; background: var(--signal); }
+  .opt .slider { width: 320px; }
+  .opt .seg > span { height: 26px; min-width: 64px; }
+  .opt .stepper { width: 228px; height: 26px; }
+  .opt.preset { height: 48px; margin-bottom: 0; }
+  .opt.preset .lb { font-stretch: 80%; font-weight: 700; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
+  .opt.preset .seg > span { height: 32px; min-width: 76px; font-size: 13px; }
+
+  .side { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .side .h3 { font-size: 22px; font-stretch: 78%; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+  .side p { font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+  .meter { display: flex; gap: 3px; } .meter i { width: 22px; height: 6px; background: rgba(255,255,255,.12); transform: skewX(-20deg); } .meter i.on { background: var(--warning); }
+  .kvs { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 7px; font-size: 12.5px; }
+  .kvs dt { color: var(--fg-3); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding-top: 2px; }
+  .kvs dd { margin: 0; color: var(--fg-1); text-align: right; }
+  .cmp { position: relative; height: 150px; border: 1px solid var(--line-2); overflow: hidden; background: url(assets/scene_combat.jpg) 52% 46% / 620px auto; }
+  .cmp .half { position: absolute; inset: 0 50% 0 0; background: inherit; filter: brightness(1.12) contrast(.86) saturate(1.05); border-right: 1px solid var(--signal); }
+  .cmp .lbl { position: absolute; bottom: 6px; padding: 2px 6px; background: rgba(0,0,0,.6); }
+  .perf { padding: 12px 14px; border: 1px solid var(--line-1); background: rgba(0,0,0,.2); }
+  .perf .big { font-stretch: 70%; font-weight: 800; font-size: 34px; line-height: 1; }
+
+  .foot { position: absolute; left: 48px; right: 48px; bottom: 24px; height: 40px; display: flex; align-items: center; gap: 10px; }
+  .foot .hint { display: flex; align-items: center; gap: 8px; margin-right: 18px; }
+
+  /* controls tab */
+  .binds { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; padding: 6px 20px 10px; }
+  .bh { display: grid; grid-template-columns: 1fr 92px 92px 26px; padding: 2px 0 0; }
+  .bh .label { font-size: 9.5px; }
+  .bind { position: relative; display: grid; grid-template-columns: 1fr 92px 92px 26px; align-items: center; height: 27px; }
+  .bind + .bind { box-shadow: inset 0 1px 0 rgba(255,255,255,.035); }
+  .bind .nm { font-size: 13px; color: var(--fg-1); white-space: nowrap; }
+  .bind .nm small { color: var(--fg-3); font-size: 11px; margin-left: 6px; }
+  .bind .cap { justify-self: start; display: inline-flex; align-items: center; min-width: 64px; height: 21px; padding: 0 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .04em; border: 1px solid var(--line-2); background: rgba(255,255,255,.04); color: var(--fg-1); }
+  .bind .cap.none { color: var(--fg-4); border-style: dashed; background: transparent; }
+  .bind .rs { color: var(--fg-4); display: grid; place-items: center; }
+  .bind.conflict .cap.c { border-color: var(--danger); color: #ffd0cc; background: var(--danger-lo); }
+  .bind.conflict .nm { color: #ffd0cc; }
+  .bind.conflict::before { content: ""; position: absolute; left: -12px; top: 5px; bottom: 5px; width: 2px; background: var(--danger); }
+  .bind.listen .cap.l { border-color: var(--signal); color: var(--signal); background: var(--signal-lo); box-shadow: 0 0 0 3px rgba(255,138,30,.12); }
+  .bind.custom .rs { color: var(--fg-2); }
+
+  /* hud tab */
+  .xs { display: flex; gap: 4px; }
+  .xs span { width: 34px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-2); background: rgba(0,0,0,.25); }
+  .xs span.on { border-color: var(--signal); background: var(--signal-lo); }
+  .sw { display: flex; gap: 6px; }
+  .sw span { width: 22px; height: 22px; border: 1px solid rgba(0,0,0,.6); outline: 1px solid transparent; outline-offset: 2px; }
+  .sw span.on { outline-color: var(--fg-1); }
+  .prev { position: relative; height: 230px; border: 1px solid var(--line-2); overflow: hidden; background: url(assets/scene_combat.jpg) 50% 50% / 1100px auto; }
+  .prev .xh { position: absolute; left: 50%; top: 50%; }
+  .prev .xh i { position: absolute; background: #9cff57; box-shadow: 0 0 0 1px rgba(0,0,0,.7); }
+  .cvd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .cvd .label { font-size: 9px; letter-spacing: .1em; }
+  .cvd > div { padding: 8px 8px 7px; border: 1px solid var(--line-1); }
+  .cvd i { display: block; height: 14px; margin-bottom: 6px; }
+  .fov { position: relative; height: 170px; border: 1px solid var(--line-1); background: rgba(0,0,0,.2); }
+</style></head>
+<body><!--@icons-->
+<div class="screen grain">
+  <div class="bg"></div><div class="shade"></div>
+
+  <header class="top">
+    <div><div class="label label--micro" style="margin-bottom:6px">Main menu · 06</div><div class="h2">Settings</div></div>
+    <div class="tabwrap">
+      <span class="key">Q</span>
+      <nav class="tabs" id="tabs"></nav>
+      <span class="key">E</span>
+      <span class="grow"></span>
+      <div class="unsaved"><span class="dot"></span><span class="label" id="unsaved" style="color:var(--fg-2)">3 unsaved changes</span></div>
+    </div>
+  </header>
+
+  <main id="body"></main>
+
+  <footer class="foot">
+    <span class="hint label label--micro"><span class="key">↑</span><span class="key">↓</span> select</span>
+    <span class="hint label label--micro"><span class="key">←</span><span class="key">→</span> adjust</span>
+    <span class="grow"></span>
+    <button class="btn btn--ghost" id="reset">{{i:rotate-ccw:i--s}}Reset tab to default <span class="key">R</span></button>
+    <button class="btn">Back <span class="key">Esc</span></button>
+    <button class="btn btn--primary" style="min-width:170px">Apply <span class="key">Enter</span></button>
+  </footer>
+</div>
+
+<script>
+// ---- Settings schema: the same structure the game's plain-DOM Settings screen would consume ----
+const ico = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+const TABS = [['graphics', 'Graphics', 'monitor'], ['gameplay', 'Gameplay', 'crosshair'], ['audio', 'Audio', 'volume-2'], ['controls', 'Controls', 'keyboard'], ['hud', 'HUD', 'scan']];
+const slider = (v, min, max, fmt) => { const p = (v - min) / (max - min) * 100; return `<div class="slider"><div class="track"><div class="fill" style="width:${p}%"></div><div class="thumb" style="left:${p}%"></div></div><div class="val">${fmt ? fmt(v) : v}</div></div>`; };
+const seg = (opts, on, cls = '') => `<div class="seg ${cls}">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}">${o}</span>`).join('')}</div>`;
+const tog = (on) => `<span class="toggle ${on ? 'on' : ''}">${on ? 'ON' : 'OFF'}<span class="sw"></span></span>`;
+const step = (v, i, n) => `<div class="stepper"><span class="a">${ico('chevron-left', 'i--s')}</span><span class="v">${v}</span><span class="a">${ico('chevron-right', 'i--s')}</span></div>`;
+const pct = (v) => v + '%';
+const opt = (label, ctrl, o = {}) => `<div class="opt ${o.focus ? 'focus' : ''} ${o.cls || ''}"><div class="lb">${label}${o.mod ? '<span class="mod"></span>' : ''}${o.sub ? `<small>${o.sub}</small>` : ''}</div>${ctrl}</div>`;
+const grp = (t, meta = '') => `<div class="grp"><span class="label">${t}</span><span class="rule"></span>${meta ? `<span class="label label--micro">${meta}</span>` : ''}</div>`;
+
+const PAGES = {
+graphics: () => `<div class="body"><section class="glass list">
+  ${opt('Preset', seg(['Low', 'Medium', 'High', 'Ultra', 'Auto', 'Custom'], 5, 'seg--signal'), { cls: 'preset', sub: 'Auto suggested: High' })}
+  ${grp('Display')}
+  ${opt('Resolution scale', slider(85, 50, 100, (v) => v + '%'), { sub: '1088 × 612', mod: true })}
+  ${opt('Anti-aliasing', seg(['Off', 'FXAA', 'SMAA', 'MSAA 4×'], 2))}
+  ${opt('Frame rate limit', seg(['30', '60', '120', '144', 'Display'], 4), { sub: 'V-sync is set by the browser' })}
+  ${opt('Show FPS counter', tog(true))}
+  ${grp('Lighting & post-processing')}
+  ${opt('Shadows', seg(['Off', 'Low', 'Medium', 'High'], 3))}
+  ${opt('Ambient occlusion', seg(['Off', 'Low', 'High'], 2), { focus: true, mod: true })}
+  ${opt('Bloom', slider(60, 0, 100, pct))}
+  ${opt('Film grain', slider(20, 0, 100, pct))}
+  ${opt('Motion effects', seg(['Off', 'Reduced', 'Full'], 2), { sub: 'Blur, lens kick' })}
+  ${grp('World detail')}
+  ${opt('Texture quality', seg(['Low', 'Medium', 'High'], 2))}
+  ${opt('Vegetation density', slider(70, 0, 100, pct), { mod: true })}
+  ${opt('Particle density', slider(100, 25, 100, pct))}
+</section>
+<aside class="glass side">
+  <div><div class="label label--micro">Lighting & post</div><div class="h3" style="margin-top:6px">Ambient occlusion</div></div>
+  <p>Darkens creases and contact points so robots, gates and sentries sit in the world instead of floating on it.</p>
+  <div class="cmp"><div class="half"></div><span class="lbl label label--micro" style="left:6px;color:var(--fg-2)">Off</span><span class="lbl label label--micro" style="right:6px;color:var(--fg-1)">High</span></div>
+  <dl class="kvs"><dt>GPU cost</dt><dd><span class="meter" style="justify-content:flex-end"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></dd><dt>Applies</dt><dd>Instantly</dd><dt>Recommended</dt><dd>High on dedicated GPUs</dd></dl>
+  <div class="perf" style="margin-top:auto"><div class="row"><div><div class="label label--micro">Estimated</div><div class="big">112 <small style="font-size:16px;color:var(--fg-3)">FPS</small></div></div><span class="grow"></span><div style="text-align:right"><div class="label label--micro">Last 10 s avg</div><div class="mono" style="font-size:13px;margin-top:4px">8.9 ms · 1% low 74</div></div></div></div>
+</aside></div>`,
+
+gameplay: () => `<div class="body"><section class="glass list">
+  ${grp('Camera')}
+  ${opt('Field of view', slider(95, 60, 120, (v) => v + '°'), { focus: true, mod: true, sub: 'Horizontal' })}
+  ${opt('Camera shake', slider(70, 0, 100, pct))}
+  ${opt('Head bob', slider(40, 0, 100, pct))}
+  ${grp('Mouse')}
+  ${opt('Mouse sensitivity', slider(1.2, 0.2, 3, (v) => v.toFixed(2)))}
+  ${opt('ADS sensitivity', slider(0.8, 0.3, 1.5, (v) => '×' + v.toFixed(2)), { sub: 'Multiplier while aiming' })}
+  ${opt('Invert Y axis', tog(false))}
+  ${grp('Input behaviour')}
+  ${opt('Aim down sights', seg(['Hold', 'Toggle'], 0))}
+  ${opt('Crouch', seg(['Hold', 'Toggle'], 1))}
+  ${opt('Sprint', seg(['Hold', 'Toggle'], 0))}
+  ${opt('Auto tactical sprint', tog(true), { sub: 'No double-tap needed', mod: true })}
+  ${grp('Feedback')}
+  ${opt('Damage numbers', seg(['Off', 'Single', 'Stacked'], 2))}
+  ${opt('Hit markers', seg(['Off', 'Visual', 'Visual + audio'], 2))}
+</section>
+<aside class="glass side">
+  <div><div class="label label--micro">Camera</div><div class="h3" style="margin-top:6px">Field of view</div></div>
+  <p>How much of the lane you see at once. Higher shows more flankers; lower makes distant robots bigger. Your weapon keeps its own fixed FOV.</p>
+  <div class="fov"><svg viewBox="0 0 316 170" width="100%" height="100%">
+    <defs><linearGradient id="fg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a1e" stop-opacity=".28"/><stop offset="1" stop-color="#ff8a1e" stop-opacity="0"/></linearGradient></defs>
+    <path d="M158 158 L28 22 L288 22 Z" fill="none" stroke="rgba(255,255,255,.14)" stroke-dasharray="3 4"/>
+    <path d="M158 158 L58 22 L258 22 Z" fill="url(#fg)" stroke="#ff8a1e"/>
+    <path d="M158 158 L88 22 L228 22 Z" fill="none" stroke="rgba(255,255,255,.14)" stroke-dasharray="3 4"/>
+    <path d="M128 126 A 42 42 0 0 1 188 126" fill="none" stroke="#ff8a1e"/>
+    <text x="158" y="116" text-anchor="middle" fill="#eef2f4" font-family="Archivo" font-stretch="72%" font-weight="800" font-size="18">95°</text>
+    <text x="34" y="16" fill="#77838c" font-family="JetBrains Mono" font-size="9" letter-spacing="1.2">120°</text>
+    <text x="266" y="16" fill="#77838c" font-family="JetBrains Mono" font-size="9" letter-spacing="1.2">120°</text>
+    <text x="100" y="16" fill="#77838c" font-family="JetBrains Mono" font-size="9" letter-spacing="1.2">60°</text>
+    <circle cx="158" cy="158" r="4" fill="#fff"/>
+  </svg></div>
+  <dl class="kvs"><dt>Range</dt><dd>60° – 120°</dd><dt>Default</dt><dd>90°</dd><dt>Note</dt><dd>Above 105° may cause edge stretch</dd></dl>
+  <div class="note" style="margin-top:auto">${ico('info')}<span>Motion-sensitive? Set <b style="color:var(--fg-1)">Camera shake</b> and <b style="color:var(--fg-1)">Head bob</b> to 0 and <b style="color:var(--fg-1)">Motion effects</b> to Off.</span></div>
+</aside></div>`,
+
+audio: () => `<div class="body"><section class="glass list">
+  ${grp('Mix')}
+  ${opt('Master volume', slider(80, 0, 100, pct))}
+  ${opt('Music', slider(55, 0, 100, pct))}
+  ${opt('Sound effects', slider(90, 0, 100, pct), { sub: 'Weapons, robots, call-ins' })}
+  ${opt('Interface', slider(60, 0, 100, pct))}
+  ${opt('Voice & announcer', slider(75, 0, 100, pct), { focus: true, mod: true })}
+  ${grp('Behaviour')}
+  ${opt('Mute when unfocused', tog(true), { sub: 'Tab out = silence' })}
+  ${opt('Dynamic range', seg(['Wide', 'Night'], 0), { sub: 'Night compresses explosions' })}
+  ${opt('Hit-marker sound', seg(['Off', 'Click', 'Thunk'], 2))}
+  ${opt('Announcer attitude', seg(['Off', 'Dry', 'Bone dry'], 2), { mod: true })}
+  ${grp('Cues & accessibility')}
+  ${opt('Announcer subtitles', tog(true))}
+  ${opt('Subtitle size', seg(['S', 'M', 'L', 'XL'], 1))}
+  ${opt('Low-health heartbeat', tog(true))}
+  ${opt('Call-in voice confirmation', tog(false), { sub: '“Sentry inbound.”' })}
+</section>
+<aside class="glass side">
+  <div><div class="label label--micro">Mix</div><div class="h3" style="margin-top:6px">Voice & announcer</div></div>
+  <p>Command callouts: gate damage, boss arrivals, intermission, and the occasional remark about your decision-making.</p>
+  <div class="perf"><div class="label label--micro" style="margin-bottom:8px">Sample line</div><div style="font-size:15px;line-height:1.45;color:var(--fg-1)">“Gate two is down. On the bright side, gate three has never looked more important.”</div>
+    <div class="row" style="margin-top:12px"><button class="btn btn--s">${ico('play', 'i--s')}Play sample</button><span class="grow"></span><span class="meter"><i class="on" style="background:var(--signal)"></i><i class="on" style="background:var(--signal)"></i><i class="on" style="background:var(--signal)"></i><i style=""></i><i></i></span></div></div>
+  <dl class="kvs"><dt>Output</dt><dd>System default</dd><dt>Channels</dt><dd>Stereo · HRTF off</dd></dl>
+</aside></div>`,
+
+controls: () => {
+  const B = (n, a, b, o = {}) => `<div class="bind ${o.cls || ''}"><span class="nm">${n}${o.sub ? `<small>${o.sub}</small>` : ''}</span><span class="cap ${o.ca || ''} ${a === '—' ? 'none' : ''}">${a}</span><span class="cap ${o.cb || ''} ${b === '—' ? 'none' : ''}">${b}</span><span class="rs">${ico('rotate-ccw', 'i--s')}</span></div>`;
+  const H = (t) => `${grp(t)}<div class="bh"><span></span><span class="label label--micro">Primary</span><span class="label label--micro">Alternate</span><span></span></div>`;
+  return `<div class="body full"><section class="glass binds">
+  <div>
+    ${H('Movement')}
+    ${B('Move forward', 'W', '↑')}${B('Move back', 'S', '↓')}${B('Strafe left', 'A', '←')}${B('Strafe right', 'D', '→')}
+    ${B('Jump', 'Space', '—')}${B('Crouch / slide', 'C', 'L-Ctrl', { cls: 'custom' })}${B('Sprint', 'L-Shift', '—')}${B('Tactical sprint', 'Shift ×2', '—', { sub: 'or Auto' })}
+    ${H('Combat')}
+    ${B('Fire', 'Mouse 1', '—')}${B('Aim down sights', 'Mouse 2', '—')}${B('Reload', 'R', '—')}${B('Throw grenade', 'Press key…', '—', { cls: 'listen', ca: 'l' })}
+    ${B('Inspect weapon', 'F', '—', { cls: 'conflict', ca: 'c' })}${B('Primary / secondary / support', '1 · 2 · 3', 'Wheel')}
+  </div>
+  <div>
+    ${H('Call-ins')}
+    ${B('Open call-in uplink', 'Q', 'Mouse 4', { sub: 'hold' })}${B('Code ▲ up', 'W', '↑')}${B('Code ▼ down', 'S', '↓')}${B('Code ◀ left', 'A', '←')}${B('Code ▶ right', 'D', '→')}
+    ${H('Interface')}
+    ${B('Interact / upgrade sentry', 'F', 'E', { cls: 'conflict custom', ca: 'c' })}${B('Supply panel', 'B', '—')}${B('Minimap zoom', 'M', '—')}${B('Pause', 'Esc', '—')}${B('Squad ping', 'Z', 'Mouse 3')}
+    <div class="note note--danger" style="margin-top:12px">${ico('triangle-alert')}<span><b style="color:#ffd0cc">F is bound twice</b> — Inspect weapon and Interact. Interact wins in-game until you rebind one. Call-in codes may share movement keys; they only apply while the uplink is open.</span></div>
+    <div class="note" style="margin-top:8px">${ico('keyboard')}<span><b style="color:var(--fg-1)">Throw grenade</b> is listening. Press any key or mouse button · <span class="key">Esc</span> cancel · <span class="key">Del</span> clear</span></div>
+  </div>
+</section></div>`; },
+
+hud: () => {
+  const xs = (on) => `<div class="xs">${['cross', 'dot', 'circle', 'chev'].map((k, i) => `<span class="${i === on ? 'on' : ''}">${{
+    cross: '<svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 1v5M9 12v5M1 9h5M12 9h5" stroke="#eef2f4" stroke-width="2"/></svg>',
+    dot: '<svg width="18" height="18" viewBox="0 0 18 18"><rect x="7.5" y="7.5" width="3" height="3" fill="#eef2f4"/></svg>',
+    circle: '<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6" stroke="#eef2f4" stroke-width="1.5" fill="none"/><rect x="8" y="8" width="2" height="2" fill="#eef2f4"/></svg>',
+    chev: '<svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 13l6-6 6 6" stroke="#eef2f4" stroke-width="2" fill="none"/></svg>' }[k]}</span>`).join('')}</div>`;
+  const sw = (on) => `<div class="sw">${['#ffffff', '#9cff57', '#3ff0ff', '#ffd04d', '#ff5be1', '#ff4b3f'].map((c, i) => `<span class="${i === on ? 'on' : ''}" style="background:${c}"></span>`).join('')}</div>`;
+  return `<div class="body"><section class="glass list">
+  ${grp('Layout')}
+  ${opt('HUD scale', slider(100, 70, 130, pct))}
+  ${opt('Minimap size', seg(['Small', 'Medium', 'Large'], 1))}
+  ${opt('Minimap orientation', seg(['Rotate with view', 'North up'], 0))}
+  ${opt('Show tutorial hints', tog(true), { sub: 'Context prompts for new players' })}
+  ${grp('Crosshair')}
+  ${opt('Style', xs(0))}
+  ${opt('Colour', sw(1), { focus: true, mod: true })}
+  ${opt('Size', slider(9, 4, 16, (v) => v + ' px'))}
+  ${opt('Gap', slider(6, 0, 12, (v) => v + ' px'))}
+  ${opt('Outline', tog(true))}
+  ${grp('Accessibility')}
+  ${opt('Colour-blind mode', seg(['Off', 'Protan', 'Deutan', 'Tritan'], 2), { mod: true, sub: 'Hostile / friendly' })}
+  ${grp('Elements')}
+  ${opt('Damage direction indicator', tog(true))}
+  ${opt('Kill feed', seg(['Off', 'Mine', 'Squad'], 2))}
+  ${opt('Sentry labels', seg(['Off', 'Nearby', 'Always'], 1), { sub: 'Tier pips + HP above sentries' })}
+</section>
+<aside class="glass side">
+  <div class="row"><div><div class="label label--micro">Live preview</div><div class="h3" style="margin-top:6px">Crosshair</div></div><span class="grow"></span><span class="badge badge--muted">Deutan</span></div>
+  <div class="prev"><div class="xh"><i style="left:-1px;top:-15px;width:2px;height:9px"></i><i style="left:-1px;top:6px;width:2px;height:9px"></i><i style="top:-1px;left:-15px;width:9px;height:2px"></i><i style="top:-1px;left:6px;width:9px;height:2px"></i></div></div>
+  <div class="cvd">
+    <div><i style="background:#ff9f1c"></i><div class="label label--micro">Hostile</div></div>
+    <div><i style="background:#3d8bff"></i><div class="label label--micro">Friendly</div></div>
+    <div><i style="background:#3d8bff"></i><div class="label label--micro">Success</div></div>
+    <div><i style="background:#ff9f1c"></i><div class="label label--micro">Danger</div></div>
+  </div>
+  <p style="font-size:12px">Deutan swaps red/green semantics for orange/blue across the HUD, minimap and world labels. Shapes stay distinct: hostiles are circles, friendlies are chevrons.</p>
+</aside></div>`; },
+};
+
+const tab = (location.hash || '#graphics').slice(1);
+document.getElementById('tabs').innerHTML = TABS.map(([k, l, i]) => `<span class="tab ${k === tab ? 'is-active' : ''}">${ico(i)}${l}</span>`).join('');
+document.getElementById('body').innerHTML = PAGES[tab]();
+document.getElementById('unsaved').textContent = { graphics: '3 unsaved changes', gameplay: '2 unsaved changes', audio: '2 unsaved changes', controls: '1 conflict · 2 changes', hud: '2 unsaved changes' }[tab];
+</script>
+</body></html>

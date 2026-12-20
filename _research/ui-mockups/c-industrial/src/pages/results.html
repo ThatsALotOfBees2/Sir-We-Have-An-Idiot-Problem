@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run results — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.state = new URLSearchParams(location.search).get('state') || 'victory';</script>
+<style>
+  html[data-state='victory'] .defeat { display: none; }
+  html[data-state='defeat'] .victory { display: none; }
+  html[data-state='defeat'] { --res: var(--danger); }
+  html[data-state='victory'] { --res: var(--success); }
+  .res-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,12,9,.94) 0%, rgba(11,12,9,.86) 60%, rgba(11,12,9,.92) 100%); }
+  .band { position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--tape-hazard); }
+  html[data-state='defeat'] .band { background: var(--tape-danger); }
+  .left { position: absolute; left: 48px; top: 52px; width: 720px; }
+  .bigres { display: flex; align-items: flex-end; gap: 22px; }
+  .bigres h1 { font: 900 128px/0.76 var(--font-display); text-transform: uppercase; letter-spacing: .01em; color: var(--res); }
+  .bigres .fk-rstamp { font-size: 20px; margin-bottom: 8px; }
+  .reason { display: flex; align-items: center; gap: 12px; margin-top: 16px; font: 600 18px/1 var(--font-ui); color: var(--text-2); }
+  .reason b { color: var(--text); font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 26px; }
+  .stat { --ch: 8px; padding: 12px 14px; }
+  .stat b { display: block; font: 900 34px/0.85 var(--font-display); margin-top: 8px; }
+  .stat b small { font: 700 15px/1 var(--font-ui); color: var(--text-2); margin-left: 3px; }
+  .kills { margin-top: 22px; }
+  .kills .row { display: grid; grid-template-columns: 22px 120px 1fr 52px; gap: 10px; align-items: center; height: 24px; }
+  .kills .row .ic { width: 16px; height: 16px; color: var(--hostile); }
+  .kills .row .n { font: 700 15px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .04em; }
+  .kills .row .fk-bar { height: 8px; }
+  .kills .row .v { text-align: right; font: 700 15px/1 var(--font-ui); }
+  .pay { position: absolute; right: 48px; top: 52px; width: 400px; }
+  .pay .inner { padding: 18px 20px 20px; }
+  .ln { display: grid; grid-template-columns: 1fr auto 70px; gap: 10px; align-items: center; height: 34px; border-bottom: 1px dashed var(--line-2); font: 600 16px/1 var(--font-ui); }
+  .ln .q { color: var(--text-2); font-size: 14px; }
+  .ln .v { text-align: right; font-weight: 700; }
+  .ln.mult .v { color: var(--accent); }
+  .ln.muted { color: var(--text-3); }
+  .total { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 16px; }
+  .total .fk-cur { font: 900 56px/0.8 var(--font-display); letter-spacing: .01em; }
+  .total .fk-cur .ic { width: 40px; height: 40px; }
+  .bal { margin-top: 14px; display: flex; justify-content: space-between; font: 600 14px/1 var(--font-ui); color: var(--text-2); }
+  .bal b { color: var(--text); }
+  .unlock { margin-top: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; background: rgba(255,210,26,.08); border: 1px dashed rgba(255,210,26,.45); font: 600 14px/1.25 var(--font-ui); color: var(--text-2); }
+  .unlock b { color: var(--accent); }
+  .actions { position: absolute; right: 48px; bottom: 44px; width: 400px; display: flex; flex-direction: column; gap: 8px; }
+  .actions .fk-btn { width: 100%; justify-content: space-between; }
+  .squadline { position: absolute; left: 48px; bottom: 44px; display: flex; gap: 8px; }
+  .squadline .p { padding: 8px 12px; min-width: 170px; }
+  .squadline .p .n { font: 700 15px/1 var(--font-ui); }
+  .squadline .p .m { font: 600 12px/1 var(--font-ui); letter-spacing: .08em; color: var(--text-2); text-transform: uppercase; margin-top: 5px; }
+  .squadline .p.mvp { --edge: var(--accent); }
+</style>
+</head>
+<body>
+<!--@include icons-->
+<div class="screen">
+  <div class="p-bg sharp"></div>
+  <div class="res-scrim"></div>
+  <div class="band"></div>
+
+  <div class="left">
+    <div class="fk-stamp" style="color:var(--res)"><span class="victory">After-action report · operation complete</span><span class="defeat">After-action report · incident #4471</span></div>
+    <div class="bigres" style="margin-top:14px">
+      <h1 class="victory">Victory</h1><h1 class="defeat">Defeat</h1>
+      <span class="fk-rstamp fk-rstamp--ok victory">Commendation filed</span>
+      <span class="fk-rstamp defeat">Blame: pending</span>
+    </div>
+    <div class="reason victory"><span class="fk-chip fk-chip--ok">{{ic:core}} Core held</span><span><b>Rust Canyon</b> · all 20 rounds · co-op squad of 4</span></div>
+    <div class="reason defeat"><span class="fk-chip fk-chip--bad">{{ic:core}} Core destroyed</span><span><b>Neon District</b> · fell on round 14 · co-op squad of 4</span></div>
+
+    <div class="stats victory">
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Rounds</span><b>20<small>/ 20</small></b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Kills</span><b>412</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Bosses</span><b>2</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Time</span><b>38:12</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Headshots</span><b>96</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Accuracy</span><b>41<small>%</small></b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Call-ins</span><b>37</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Credits earned</span><b class="t-credits">18,420</b></div>
+    </div>
+    <div class="stats defeat">
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Rounds</span><b>13<small>/ 25</small></b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Kills</span><b>268</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Bosses</span><b>1</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Time</span><b>24:51</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Headshots</span><b>51</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Accuracy</span><b>33<small>%</small></b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Call-ins</span><b>22</b></div>
+      <div class="stat fk-panel fk-panel--raised"><span class="fk-stamp">Credits earned</span><b class="t-credits">11,060</b></div>
+    </div>
+
+    <div class="kills">
+      <div class="fk-head" style="margin-bottom:8px"><span class="fk-stamp" style="color:var(--text)">Robots scrapped by type</span><div class="fk-rule fk-rule--dash"></div></div>
+<div class="victory">
+      <div class="row">{{ic:robot}}<span class="n">Scrapper</span><div class="fk-bar"><i style="--v:100%;--bar:var(--hostile)"></i></div><span class="v">×180</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Skitter</span><div class="fk-bar"><i style="--v:41%;--bar:var(--hostile)"></i></div><span class="v">×74</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Ranger</span><div class="fk-bar"><i style="--v:34%;--bar:var(--hostile)"></i></div><span class="v">×61</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Crusher</span><div class="fk-bar"><i style="--v:12%;--bar:var(--hostile)"></i></div><span class="v">×22</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Bulwark</span><div class="fk-bar"><i style="--v:8%;--bar:var(--hostile)"></i></div><span class="v">×14</span></div>
+      <div class="row">{{ic:boss}}<span class="n">Overseer</span><div class="fk-bar"><i style="--v:2%;--bar:var(--hostile)"></i></div><span class="v">×2</span></div>
+      </div>
+      <div class="defeat">
+      <div class="row">{{ic:robot}}<span class="n">Scrapper</span><div class="fk-bar"><i style="--v:100%;--bar:var(--hostile)"></i></div><span class="v">×112</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Skitter</span><div class="fk-bar"><i style="--v:46%;--bar:var(--hostile)"></i></div><span class="v">×51</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Ranger</span><div class="fk-bar"><i style="--v:39%;--bar:var(--hostile)"></i></div><span class="v">×44</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Phantom</span><div class="fk-bar"><i style="--v:28%;--bar:var(--hostile)"></i></div><span class="v">×31</span></div>
+      <div class="row">{{ic:robot}}<span class="n">Juggernaut</span><div class="fk-bar"><i style="--v:16%;--bar:var(--hostile)"></i></div><span class="v">×18</span></div>
+      <div class="row">{{ic:boss}}<span class="n">Overseer</span><div class="fk-bar"><i style="--v:1%;--bar:var(--hostile)"></i></div><span class="v">×1</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pay fk-panel fk-panel--glass fk-screws" style="--ch:14px">
+    <div class="fk-tape fk-tape--fine"></div>
+    <div class="inner">
+      <div class="fk-stamp" style="color:var(--silver)">Payroll · Silver</div>
+      <div class="fk-h2" style="margin:8px 0 12px;font-size:28px">Hazard pay</div>
+      <div class="victory">
+        <div class="ln"><span>Rounds cleared</span><span class="q">20 × 14</span><span class="v">280</span></div>
+        <div class="ln"><span>Robots scrapped</span><span class="q">412 × 0.6</span><span class="v">247</span></div>
+        <div class="ln"><span>Bosses</span><span class="q">2 × 120</span><span class="v">240</span></div>
+        <div class="ln"><span>Victory bonus</span><span class="q"></span><span class="v">400</span></div>
+        <div class="ln mult"><span>Theatre multiplier</span><span class="q">Rust Canyon</span><span class="v">×1.0</span></div>
+        <div class="total"><span class="fk-stamp">Total earned</span><span class="fk-cur fk-cur--silver">{{ic:silver}}1,167</span></div>
+        <div class="bal"><span>Balance</span><span>2,450 → <b>3,617</b></span></div>
+        <div class="unlock">{{ic:lock}}<span>You can now afford <b>Ironworks Foundry</b> (3,000). Logistics is mildly impressed.</span></div>
+      </div>
+      <div class="defeat">
+        <div class="ln"><span>Rounds cleared</span><span class="q">13 × 14</span><span class="v">182</span></div>
+        <div class="ln"><span>Robots scrapped</span><span class="q">268 × 0.6</span><span class="v">161</span></div>
+        <div class="ln"><span>Bosses</span><span class="q">1 × 120</span><span class="v">120</span></div>
+        <div class="ln muted"><span>Victory bonus</span><span class="q">not this time</span><span class="v">0</span></div>
+        <div class="ln mult"><span>Theatre multiplier</span><span class="q">Neon District</span><span class="v">×1.7</span></div>
+        <div class="total"><span class="fk-stamp">Total earned</span><span class="fk-cur fk-cur--silver">{{ic:silver}}787</span></div>
+        <div class="bal"><span>Balance</span><span>2,450 → <b>3,237</b></span></div>
+        <div class="unlock">{{ic:info}}<span>Silver is paid <b>win or lose</b>. The robots, regrettably, also get paid.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="squadline">
+    <div class="p fk-panel fk-panel--glass mvp"><div class="n t-accent">Trooper-07 · MVP</div><div class="m">148 kills · 31 HS</div></div>
+    <div class="p fk-panel fk-panel--glass"><div class="n">Bravo-Six</div><div class="m">121 kills · 12 revives</div></div>
+    <div class="p fk-panel fk-panel--glass"><div class="n">Lt. Dan</div><div class="m">88 kills · 3 deaths</div></div>
+    <div class="p fk-panel fk-panel--glass"><div class="n">Kowalski</div><div class="m">55 kills · 7 deaths</div></div>
+  </div>
+
+  <div class="actions">
+    <button class="fk-btn fk-btn--primary fk-btn--lg"><span>Return to base</span><span class="fk-key">Enter</span></button>
+    <button class="fk-btn"><span>Redeploy same theatre</span><span class="fk-key fk-key--sm">R</span></button>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Main menu — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  .hero { position: absolute; left: 32px; top: 96px; width: 600px; }
+  .hero .kicker { display: flex; align-items: center; gap: 10px; }
+  .hero .kicker .fk-stamp { color: var(--text-2); }
+  .logo { margin-top: 18px; font: 900 98px/0.8 var(--font-display); text-transform: uppercase; letter-spacing: -.005em; color: var(--text); text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .logo .sm { display: block; font-size: 44px; line-height: .9; color: var(--text-2); letter-spacing: .02em; margin-bottom: 6px; }
+  .logo .idiot { color: var(--accent); position: relative; }
+  .logo-tape { width: 300px; margin: 20px 0 14px; }
+  .tagline { font: 500 18px/1.35 var(--font-ui); color: var(--text-2); max-width: 500px; }
+  .tagline em { font-style: normal; color: var(--text); }
+
+  .lastop { position: absolute; left: 32px; bottom: 140px; width: 520px; padding: 14px 18px 14px 18px; display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; }
+  .lastop .res { font: 900 30px/0.9 var(--font-display); color: var(--success); text-transform: uppercase; }
+  .lastop .d { font: 600 14px/1.3 var(--font-ui); color: var(--text-2); }
+  .lastop .d b { color: var(--text); font-weight: 700; }
+  .lastop .fk-cur { font-size: 22px; }
+
+  .record { position: absolute; left: 32px; bottom: 56px; width: 520px; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .record > div { padding: 10px 16px 10px 0; border-right: 1px solid var(--line-2); margin-right: 16px; }
+  .record > div:last-child { border-right: 0; margin-right: 0; }
+  .record b { display: block; font: 900 34px/0.9 var(--font-display); margin-top: 6px; }
+  .record b small { font: 700 14px/1 var(--font-ui); color: var(--text-2); margin-left: 4px; }
+
+  .ops { position: absolute; right: 32px; top: 86px; bottom: 50px; width: 520px; display: flex; flex-direction: column; }
+  .ops .fk-head { margin-bottom: 10px; }
+  .ops .fk-h2 { font-size: 30px; }
+  .maplist { display: flex; flex-direction: column; gap: 5px; }
+  .ops .m-map { height: 58px; grid-template-columns: 96px 1fr auto; } .ops .m-map .thumb { width: 96px; height: 58px; } .ops .m-map.open { height: auto; grid-template-rows: 58px auto; }
+  .m-map.open { height: auto; grid-template-rows: 66px auto; }
+  .m-map .desc { grid-column: 1 / -1; padding: 8px 14px 9px 14px; font: 500 15px/1.3 var(--font-ui); color: var(--text-2); border-top: 1px dashed var(--line-2); display: flex; gap: 14px; align-items: center; }
+  .m-map .desc .q { flex: 1; }
+  .m-map .best { font: 700 12px/1 var(--font-ui); letter-spacing: .1em; color: var(--text-2); text-transform: uppercase; }
+  .m-map .best b { color: var(--text); }
+  .m-map .price.short { color: var(--danger); }
+  .m-map .lockline { display: inline-flex; align-items: center; gap: 6px; font: 700 12px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+
+  .deploy { margin-top: auto; }
+  .kit { display: flex; align-items: center; gap: 12px; padding: 9px 12px; margin-bottom: 8px; }
+  .kit .w { display: flex; flex-direction: column; gap: 3px; }
+  .kit .w b { font: 700 16px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .04em; }
+  .kit .w span { font: 600 13px/1 var(--font-ui); color: var(--text-2); }
+  .kit .cis { display: flex; gap: 3px; margin-left: 8px; }
+  .kit .cis span { width: 24px; height: 24px; display: grid; place-items: center; background: rgba(0,0,0,.35); border-bottom: 2px solid var(--cat); }
+  .kit .cis span svg { width: 15px; height: 15px; }
+  .kit .cis span.empty { border: 1px dashed var(--line-2); }
+  .bigdeploy { width: 100%; height: 66px; justify-content: space-between; padding: 0 24px; --ch: 14px; }
+  .bigdeploy .l { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .bigdeploy .l b { font: 900 36px/0.8 var(--font-display); letter-spacing: .04em; }
+  .bigdeploy .l span { font: 700 12px/1 var(--font-ui); letter-spacing: .14em; opacity: .7; }
+  .bigdeploy .r { display: flex; align-items: center; gap: 12px; }
+  .bigdeploy .r svg { width: 26px; height: 26px; }
+</style>
+</head>
+<body data-page="deploy">
+<!--@include icons-->
+<div class="screen">
+  <div class="m-bg"></div>
+  <div class="m-grain"></div>
+  <!--@include topbar-->
+
+  <section class="hero">
+    <div class="kicker"><span class="fk-chip fk-chip--accent">Form 7-B</span><span class="fk-stamp">Dept. of Perimeter Defence · Robot Incident Desk</span></div>
+    <h1 class="logo"><span class="sm">Sir, we have</span>An <span class="idiot">idiot</span><br>problem</h1>
+    <div class="fk-tape logo-tape"></div>
+    <p class="tagline">Hold five chokepoints against the robot invasion. Under no circumstances <em>let them reach the core</em>. This has been a problem before.</p>
+  </section>
+
+  <div class="lastop fk-panel fk-panel--glass">
+    <div><div class="fk-stamp">Last operation</div><div class="res" style="margin-top:6px">Victory</div></div>
+    <div class="d"><b>Rust Canyon</b> · 20 / 20 rounds · 412 kills · 2 bosses<br><span class="t-3">Commendation filed. Nobody read it.</span></div>
+    <div style="text-align:right"><div class="fk-stamp">Paid out</div><div class="fk-cur fk-cur--silver" style="margin-top:6px">{{ic:silver}}+693</div></div>
+  </div>
+
+  <div class="record">
+    <div><span class="fk-stamp">Runs</span><b>14</b></div>
+    <div><span class="fk-stamp">Wins</span><b>3</b></div>
+    <div><span class="fk-stamp">Scrapped</span><b>4,210</b></div>
+    <div><span class="fk-stamp">Best round</span><b>23<small>Frostline</small></b></div>
+  </div>
+
+  <aside class="ops">
+    <div class="fk-head"><div><div class="fk-stamp">Step 1 · choose theatre</div><h2 class="fk-h2" style="margin-top:6px">Operation select</h2></div><div class="fk-rule" style="align-self:flex-end;margin-bottom:6px"></div><span class="fk-stamp" style="margin-bottom:3px">5 theatres</span></div>
+    <div class="maplist">
+      <div class="m-map fk-panel open is-selected">
+        <div class="thumb" style="background-image:url(bg/map-rust.jpg)"></div>
+        <div><div class="nm">Rust Canyon</div><div class="meta"><span class="fk-diff" data-d="1"><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="sep"></span>20 rounds<span class="sep"></span><span class="t-silver">×1.0 silver</span></div></div>
+        <div class="right"><span class="fk-chip fk-chip--accent">{{ic:check}} Selected</span></div>
+        <div class="desc"><span class="q">Dried-out mining canyon. The robots came out of the dig site first.</span><span class="best">Best <b>R20</b> · cleared</span></div>
+      </div>
+      <div class="m-map fk-panel">
+        <div class="thumb" style="background-image:url(bg/map-frost.jpg)"></div>
+        <div><div class="nm">Frostline Relay</div><div class="meta"><span class="fk-diff" data-d="2"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sep"></span>25 rounds<span class="sep"></span><span class="t-silver">×1.35 silver</span></div></div>
+        <div class="right"><span class="best">Best <b>R23</b></span></div>
+      </div>
+      <div class="m-map fk-panel is-locked">
+        <div class="thumb" style="background-image:url(bg/map-neon.jpg)"></div>
+        <div><div class="nm">Neon District</div><div class="meta"><span class="fk-diff" data-d="3"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sep"></span>25 rounds<span class="sep"></span><span class="t-silver">×1.7 silver</span></div></div>
+        <div class="right"><span class="lockline">{{ic:lock}} Requisition</span><span class="fk-cur fk-cur--silver price">{{ic:silver}}2,000</span></div>
+      </div>
+      <div class="m-map fk-panel is-locked">
+        <div class="thumb" style="background-image:url(bg/map-iron.jpg)"></div>
+        <div><div class="nm">Ironworks Foundry</div><div class="meta"><span class="fk-diff" data-d="4"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sep"></span>30 rounds<span class="sep"></span><span class="t-silver">×2.1 silver</span></div></div>
+        <div class="right"><span class="lockline">{{ic:lock}} Locked</span><span class="fk-cur fk-cur--silver price short">{{ic:silver}}3,000</span></div>
+      </div>
+      <div class="m-map fk-panel is-locked">
+        <div class="thumb" style="background-image:url(bg/map-dam.jpg)"></div>
+        <div><div class="nm">Overgrown Dam</div><div class="meta"><span class="fk-diff" data-d="5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="sep"></span>30 rounds<span class="sep"></span><span class="t-silver">×2.6 silver</span></div></div>
+        <div class="right"><span class="lockline">{{ic:lock}} Locked</span><span class="fk-cur fk-cur--silver price short">{{ic:silver}}4,000</span></div>
+      </div>
+    </div>
+
+    <div class="deploy">
+      <div class="kit fk-panel fk-panel--glass">
+        <div class="w"><b>AR-7 Warden</b><span>P-9 Sidekick</span></div>
+        <div class="cis">
+          <span style="--cat:var(--cat-defense)">{{ci:sentry_mg}}</span><span style="--cat:var(--cat-supply)">{{ci:resupply}}</span><span style="--cat:var(--cat-offense)">{{ci:orbital_lance}}</span><span style="--cat:var(--cat-defense)">{{ci:mine_field}}</span><span style="--cat:var(--cat-offense)">{{ci:eagle_carpet}}</span><span style="--cat:var(--cat-supply)">{{ci:repair_drone}}</span><span style="--cat:var(--cat-offense)">{{ci:ems_pulse}}</span><span style="--cat:var(--cat-defense)">{{ci:sentry_mortar}}</span>
+        </div>
+        <div class="fk-spacer"></div>
+        <button class="fk-btn fk-btn--sm">Edit kit <span class="fk-key fk-key--sm">L</span></button>
+      </div>
+      <button class="fk-btn fk-btn--primary bigdeploy">
+        <span class="l"><b>Deploy</b><span>Rust Canyon · 20 rounds · solo</span></span>
+        <span class="r"><span class="fk-key">Enter</span><svg><use href="#i-play"/></svg></span>
+      </button>
+    </div>
+  </aside>
+
+  <footer class="m-foot">
+    <span>Build 1.0 · Perimeter Defence Initiative</span>
+    <span class="fk-spacer"></span>
+    <span class="hint"><span class="fk-key fk-key--sm">Tab</span> Next tab</span>
+    <span class="hint"><span class="fk-key fk-key--sm">Esc</span> Quit to desktop (not recommended)</span>
+  </footer>
+</div>
+</body>
+</html>

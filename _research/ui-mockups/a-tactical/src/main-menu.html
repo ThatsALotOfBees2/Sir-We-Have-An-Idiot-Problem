@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Main menu — SWHAIP</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css"><link rel="stylesheet" href="menu.css">
+<style>
+
+  /* selected-map detail */
+  .detail { position: absolute; right: 40px; top: 96px; width: 340px; padding: 18px 20px 16px; }
+  .detail .h2 { font-size: 32px; margin-top: 8px; }
+  .detail .desc { margin-top: 10px; font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+  .kv { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line-1); }
+  .kv > div { padding: 8px 0 8px; border-bottom: 1px solid var(--line-1); }
+  .kv > div:nth-child(odd) { border-right: 1px solid var(--line-1); }
+  .kv > div:nth-child(even) { padding-left: 14px; }
+  .kv .v { margin-top: 4px; font-size: 19px; }
+  .diff { display: inline-flex; gap: 3px; margin-top: 8px; } .diff i { width: 16px; height: 6px; background: rgba(255,255,255,.14); transform: skewX(-20deg); } .diff i.on { background: var(--signal); }
+  .threats { margin-top: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* map strip */
+  .maps { position: absolute; left: 392px; right: 40px; top: 436px; }
+  .cards { margin-top: 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .mc { position: relative; height: 138px; background: var(--ink-1); border: 1px solid var(--line-2); overflow: hidden; }
+  .mc .thumb { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .mc .thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,9,0) 25%, rgba(5,7,9,.92) 100%); }
+  .mc .info { position: absolute; left: 10px; right: 10px; bottom: 9px; }
+  .mc .nm { font-stretch: 78%; font-weight: 700; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; line-height: 1.05; }
+  .mc .meta { margin-top: 5px; display: flex; justify-content: space-between; align-items: center; }
+  .mc .idx { position: absolute; top: 8px; left: 10px; color: var(--fg-2); }
+  .mc .mult { position: absolute; top: 7px; right: 8px; }
+  .mc.sel { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+  .mc.sel::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--signal); z-index: 2; }
+  .mc.locked .thumb { filter: grayscale(1) brightness(.42) contrast(1.1); }
+  .mc .lock { position: absolute; top: 24px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--fg-2); }
+  .mc .lock .i { width: 18px; height: 18px; }
+  .mc .lock .cur { font-size: 14px; }
+  .mc.afford .lock { color: var(--fg-1); }
+  .mc.afford { border-color: rgba(211,220,230,.35); }
+
+  /* deploy footer */
+  .foot { position: absolute; left: 392px; right: 270px; bottom: 32px; height: 76px; display: flex; align-items: center; gap: 0; padding: 0 14px 0 18px; }
+  .deploy { position: absolute; right: 40px; bottom: 32px; width: 218px; height: 76px !important; font-size: 24px !important; flex-direction: column; gap: 2px !important; --cut: 12px !important; }
+  .deploy .sub { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+  .lo { display: flex; align-items: center; gap: 14px; }
+  .wpn { display: flex; align-items: center; gap: 10px; }
+  .wpn img { height: 22px; filter: brightness(2.1) contrast(.95) drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+  .wpn .plate { width: 58px; height: 34px; display: grid; place-items: center; background: radial-gradient(closest-side, rgba(200,215,230,.16), transparent); }
+  .wpn .nm { white-space: nowrap; font-stretch: 80%; font-weight: 700; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; }
+  .callins { display: flex; gap: 3px; }
+  .callins span { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--line-2); background: rgba(255,255,255,.03); }
+  .callins span .i { width: 14px; height: 14px; }
+  .callins span.off { color: var(--cat-offense); } .callins span.def { color: var(--cat-defense); } .callins span.sup { color: var(--cat-supply); }
+  .callins span.empty { border-style: dashed; color: var(--fg-4); }
+  .foot .btn--xl { width: 236px; margin-left: auto; }
+</style></head>
+<body><!--@icons-->
+<div class="screen grain">
+  <div class="bg"></div><div class="shade"></div>
+
+  <!--@include:_rail.html {"@deploy":"on","@coop":"hov","@cnt":"0/4","@loadout":""}-->
+
+  <div class="top">
+    <div class="who"><div class="av">{{i:user}}</div><div><div class="name">Trooper-07</div><div class="label label--micro">Callsign</div></div></div>
+    <div class="glass glass--s wallet"><span class="label label--micro">Silver</span><span class="cur cur--silver">{{i:silver}}1,640</span></div>
+  </div>
+
+  <section class="glass detail">
+    <div class="row"><span class="label">Battlefield 01 / 05</span><span class="grow"></span><span class="badge badge--success">{{i:check:i--s}}Unlocked</span></div>
+    <div class="h2">Rust Canyon</div>
+    <p class="desc">A dried-out mining canyon. The robots came out of the old dig site first.</p>
+    <div class="kv">
+      <div><div class="label label--micro">Difficulty</div><div class="diff"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+      <div><div class="label label--micro">Rounds</div><div class="num v">20</div></div>
+      <div><div class="label label--micro">Silver multiplier</div><div class="num v t-silver">×1.00</div></div>
+      <div><div class="label label--micro">Personal best</div><div class="num v">Round 18</div></div>
+    </div>
+    <div class="threats">
+      <span class="badge badge--muted">Boss R10 · Titan</span><span class="badge badge--muted">Boss R20 · Overseer</span>
+    </div>
+  </section>
+
+  <section class="maps">
+    <div class="sect"><span class="label">Select battlefield</span><span class="rule"></span><span class="label label--micro"><span class="key">A</span> <span class="key">D</span>&nbsp; browse</span></div>
+    <div class="cards">
+      <div class="mc sel"><div class="thumb" style="background-image:url(assets/map_rust_canyon.jpg)"></div><span class="label label--micro idx">01</span><span class="badge badge--muted mult" style="color:var(--silver)">×1.0</span>
+        <div class="info"><div class="nm">Rust Canyon</div><div class="meta"><span class="diff" style="margin:0"><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="label label--micro">20 rds</span></div></div></div>
+      <div class="mc locked afford"><div class="thumb" style="background-image:url(assets/map_frost_relay.jpg)"></div><span class="label label--micro idx">02</span><span class="badge badge--muted mult" style="color:var(--silver)">×1.35</span>
+        <div class="lock">{{i:lock}}<span class="cur cur--silver">{{i:silver}}1,200</span></div>
+        <div class="info"><div class="nm">Frostline Relay</div><div class="meta"><span class="diff" style="margin:0"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="label label--micro">25 rds</span></div></div></div>
+      <div class="mc locked"><div class="thumb" style="background-image:url(assets/map_neon_district.jpg)"></div><span class="label label--micro idx">03</span><span class="badge badge--muted mult" style="color:var(--silver)">×1.7</span>
+        <div class="lock">{{i:lock}}<span class="cur cur--silver">{{i:silver}}2,000</span></div>
+        <div class="info"><div class="nm">Neon District</div><div class="meta"><span class="diff" style="margin:0"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="label label--micro">25 rds</span></div></div></div>
+      <div class="mc locked"><div class="thumb" style="background-image:url(assets/map_ironworks.jpg)"></div><span class="label label--micro idx">04</span><span class="badge badge--muted mult" style="color:var(--silver)">×2.1</span>
+        <div class="lock">{{i:lock}}<span class="cur cur--silver">{{i:silver}}3,000</span></div>
+        <div class="info"><div class="nm">Ironworks Foundry</div><div class="meta"><span class="diff" style="margin:0"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="label label--micro">30 rds</span></div></div></div>
+      <div class="mc locked"><div class="thumb" style="background-image:url(assets/map_verdant_dam.jpg)"></div><span class="label label--micro idx">05</span><span class="badge badge--muted mult" style="color:var(--silver)">×2.6</span>
+        <div class="lock">{{i:lock}}<span class="cur cur--silver">{{i:silver}}4,000</span></div>
+        <div class="info"><div class="nm">Overgrown Dam</div><div class="meta"><span class="diff" style="margin:0"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="label label--micro">30 rds</span></div></div></div>
+    </div>
+  </section>
+
+  <footer class="glass glass--strong foot">
+    <div class="lo">
+      <div><div class="label label--micro">Primary</div><div class="wpn" style="margin-top:4px"><span class="plate"><img src="assets/w_ar_warden.png" alt=""></span><span class="nm">AR-7 Warden</span></div></div>
+      <div class="vdiv"></div>
+      <div><div class="label label--micro">Sidearm</div><div class="wpn" style="margin-top:4px"><span class="plate" style="width:44px"><img src="assets/w_p_sidekick.png" alt="" style="height:24px"></span><span class="nm">P-9 Sidekick</span></div></div>
+      <div class="vdiv"></div>
+      <div><div class="label label--micro">Call-ins · 5/8 &nbsp;<span style="color:var(--fg-2)">[L] Edit</span></div><div class="callins" style="margin-top:5px">
+        <span class="def">{{i:sentry_mg}}</span><span class="sup">{{i:resupply}}</span><span class="off">{{i:orbital_lance}}</span><span class="def">{{i:mine_field}}</span><span class="off">{{i:ems_pulse}}</span><span class="empty"></span><span class="empty"></span><span class="empty"></span>
+      </div></div>
+    </div>
+  </footer>
+  <button class="btn btn--primary btn--xl deploy"><span>Deploy</span><span class="sub mono">Rust Canyon · Solo · <span class="key" style="height:16px;font-size:9px">Enter</span></span></button>
+</div>
+</body></html>

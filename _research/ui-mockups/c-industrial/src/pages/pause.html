@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pause — Field Kit</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  .pz-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11,12,9,.95) 0%, rgba(11,12,9,.88) 36%, rgba(11,12,9,.78) 100%); }
+  .side { position: absolute; left: 56px; top: 64px; bottom: 56px; width: 330px; display: flex; flex-direction: column; }
+  .side .t { font: 900 96px/0.78 var(--font-display); text-transform: uppercase; margin-top: 14px; }
+  .side .sub { font: 600 17px/1.3 var(--font-ui); color: var(--text-2); margin-top: 12px; }
+  .side .sub b { color: var(--text); }
+  .menu { display: flex; flex-direction: column; gap: 8px; margin-top: 30px; }
+  .menu .fk-btn { justify-content: space-between; width: 100%; height: 50px; font-size: 17px; }
+  .menu .fk-btn .l { display: inline-flex; align-items: center; gap: 12px; }
+  .menu .fk-btn .ic { width: 18px; height: 18px; }
+  .menu .fk-btn.sel { background: var(--accent); }
+  .abandon { margin-top: auto; }
+  .abandon .warnline { display: flex; gap: 8px; align-items: flex-start; font: 500 13px/1.3 var(--font-ui); color: var(--text-3); margin-top: 8px; }
+  .abandon .fk-btn { width: 100%; justify-content: space-between; }
+  .main { position: absolute; left: 440px; right: 56px; top: 64px; bottom: 56px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 14px; }
+  .card { --ch: 12px; padding: 16px 18px; }
+  .card .fk-head { margin-bottom: 12px; }
+  .run { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr) 1.6fr; gap: 0; padding: 0; }
+  .run > div { padding: 14px 16px; border-right: 1px dashed var(--line-2); }
+  .run > div:last-child { border-right: 0; }
+  .run b { display: block; font: 900 30px/0.85 var(--font-display); margin-top: 8px; }
+  .run .mods { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .qa .row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 12px; height: 44px; }
+  .qa .row .lb { font: 700 15px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .04em; }
+  .qa .more { margin-top: 10px; font: 600 13px/1.3 var(--font-ui); color: var(--text-3); }
+  .ctl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; font: 600 14px/1.1 var(--font-ui); color: var(--text-2); }
+  .ctl .ks { display: flex; gap: 3px; justify-content: flex-end; }
+  .ctl .sep { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 2px 0; }
+</style>
+</head>
+<body>
+<!--@include icons-->
+<div class="screen">
+  <div class="p-bg sharp"></div>
+  <div class="pz-scrim"></div>
+  <div class="fk-tape" style="position:absolute;left:0;top:0;width:100%"></div>
+
+  <aside class="side">
+    <div class="fk-chip fk-chip--warn" style="align-self:flex-start">{{ic:squad}} Co-op · the battle continues</div>
+    <div class="t">Menu</div>
+    <div class="sub"><b>Rust Canyon</b> · Round 12 / 20 · Gate 2<br>The robots have been asked to wait. They declined.</div>
+    <div class="menu">
+      <button class="fk-btn fk-btn--primary"><span class="l">{{ic:play}} Resume</span><span class="fk-key">Esc</span></button>
+      <button class="fk-btn"><span class="l">{{ic:gear}} Settings</span>{{ic:chevron}}</button>
+      <button class="fk-btn"><span class="l">{{ic:keyboard}} Controls</span>{{ic:chevron}}</button>
+      <button class="fk-btn"><span class="l">{{ic:squad}} Squad · K7Q2</span><span class="fk-stamp">3 online</span></button>
+    </div>
+    <div class="abandon">
+      <button class="fk-btn fk-btn--danger"><span class="l" style="display:inline-flex;gap:10px;align-items:center">{{ic:exit}} End run for squad</span><span class="fk-stamp" style="color:inherit">Hold</span></button>
+      <div class="warnline">{{ic:info}}<span>Everyone still earns Silver for rounds cleared. Nobody earns a medal.</span></div>
+    </div>
+  </aside>
+
+  <section class="main">
+    <div class="run card fk-panel fk-panel--glass">
+      <div><span class="fk-stamp">Kills</span><b>148</b></div>
+      <div><span class="fk-stamp">Accuracy</span><b>39%</b></div>
+      <div><span class="fk-stamp">Credits</span><b class="t-credits">285</b></div>
+      <div><span class="fk-stamp">XP</span><b class="t-xp">1,340</b></div>
+      <div><span class="fk-stamp">Reinf.</span><b>3</b></div>
+      <div><span class="fk-stamp">Modifiers</span><div class="mods"><span class="fk-chip">Hollow Pts</span><span class="fk-chip" style="color:var(--rarity-epic)">Tesla Coils</span><span class="fk-chip">Bandolier ×3</span><span class="fk-chip fk-chip--solid">+3</span></div></div>
+    </div>
+
+    <div class="qa card fk-panel fk-panel--glass">
+      <div class="fk-head"><span class="fk-stamp" style="color:var(--accent)">Quick adjust</span><div class="fk-rule"></div></div>
+      <div class="row"><span class="lb">Sensitivity</span><div class="fk-slider" style="--v:34%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>1.15</output></div></div>
+      <div class="row"><span class="lb">ADS multiplier</span><div class="fk-slider" style="--v:50%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>0.75×</output></div></div>
+      <div class="row"><span class="lb">Field of view</span><div class="fk-slider" style="--v:62%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>92°</output></div></div>
+      <div class="row"><span class="lb">Master volume</span><div class="fk-slider is-changed" style="--v:70%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>70</output></div></div>
+      <div class="row"><span class="lb">Music</span><div class="fk-slider" style="--v:40%"><div class="track"><div class="fill"></div><div class="thumb"></div></div><output>40</output></div></div>
+      <div class="row"><span class="lb">Invert Y</span><div style="display:flex;justify-content:flex-end"><span class="fk-toggle"></span></div></div>
+      <div class="row"><span class="lb">Hit markers</span><div style="display:flex;justify-content:flex-end"><span class="fk-toggle on"></span></div></div>
+      <div class="more">Changes save instantly. Everything else lives in Settings, which is where settings live.</div>
+    </div>
+
+    <div class="card fk-panel fk-panel--glass">
+      <div class="fk-head"><span class="fk-stamp" style="color:var(--accent)">Controls reference</span><div class="fk-rule"></div></div>
+      <div class="ctl">
+        <span class="ks"><span class="fk-key fk-key--sm">W</span><span class="fk-key fk-key--sm">A</span><span class="fk-key fk-key--sm">S</span><span class="fk-key fk-key--sm">D</span></span><span>Move</span>
+        <span class="ks"><span class="fk-key fk-key--sm">LMB</span><span class="fk-key fk-key--sm">RMB</span></span><span>Fire / throw beacon · aim down sights</span>
+        <span class="ks"><span class="fk-key fk-key--sm">Shift</span></span><span>Sprint · tap twice for tactical sprint</span>
+        <span class="ks"><span class="fk-key fk-key--sm">C</span><span class="fk-key fk-key--sm">Space</span></span><span>Crouch / slide · jump</span>
+        <span class="ks"><span class="fk-key fk-key--sm">R</span><span class="fk-key fk-key--sm">F</span></span><span>Reload · inspect weapon</span>
+        <span class="ks"><span class="fk-key fk-key--sm">1</span><span class="fk-key fk-key--sm">2</span><span class="fk-key fk-key--sm">3</span></span><span>Primary · secondary · support</span>
+        <span class="ks"><span class="fk-key fk-key--sm">G</span></span><span>Grenade</span>
+        <span class="ks"><span class="fk-key fk-key--sm">C</span><span class="fk-key fk-key--sm">+ Space</span></span><span>Slide-jump (while sprinting)</span>
+        <span class="sep"></span>
+        <span class="ks"><span class="fk-key fk-key--sm fk-key--accent">Q</span><span class="fk-key fk-key--sm">+ WASD</span></span><span>Dial call-in code, then click to throw</span>
+        <span class="ks"><span class="fk-key fk-key--sm">E</span></span><span>Terminal · upgrade sentry</span>
+        <span class="ks"><span class="fk-key fk-key--sm">B</span></span><span>Supply panel (intermission) · ready up</span>
+        <span class="ks"><span class="fk-key fk-key--sm">M</span></span><span>Minimap zoom</span>
+        <span class="ks"><span class="fk-key fk-key--sm">Esc</span></span><span>This menu</span>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
