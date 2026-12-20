@@ -162,7 +162,7 @@ export const ENEMIES_EXPANSION = {
   smoker: {
     id: 'smoker', name: 'Fogger', role: 'Smoke Screen',
     desc: 'Vents thick smoke. Robots inside the cloud are invisible to sentries.',
-    hp: 260, armor: 0.2, speed: 2.8, radius: 0.6, height: 1.7,
+    hp: 260, armor: 0.2, speed: 2.8, radius: 0.65, height: 1.7,
     threat: 3, weight: 3, minRound: 9, xp: 10, credits: 14, maxAlive: 3,
     targets: 'gate', aggroRange: 6,
     attack: { type: 'melee', damage: 12, range: 1.6, cooldown: 1.2, windup: 0.3 },
@@ -216,7 +216,7 @@ export const ENEMIES_EXPANSION = {
   foreman: {
     id: 'foreman', name: 'Foreman', role: 'Repair Buffer',
     desc: 'Heavy-duty repair rig. Nearby robots regenerate and gain armour plating.',
-    hp: 500, armor: 0.4, speed: 2.4, radius: 0.8, height: 2.4,
+    hp: 500, armor: 0.4, speed: 2.4, radius: 0.8, height: 2.5,
     threat: 7, weight: 1.5, minRound: 17, xp: 25, credits: 30, maxAlive: 2,
     targets: 'gate', aggroRange: 8,
     attack: { type: 'melee', damage: 30, range: 2, cooldown: 1.4, windup: 0.4 },
@@ -529,7 +529,7 @@ export const ENEMIES_EXPANSION = {
   harvester: {
     id: 'harvester', name: 'Harvester', role: 'Mini-Boss',
     desc: 'Four-legged scrap reclaimer with saw arms. Spits out Nibblers and fires rocket volleys.',
-    hp: 7000, armor: 0.5, speed: 1.8, radius: 2.2, height: 3.6,
+    hp: 7000, armor: 0.5, speed: 1.8, radius: 2.4, height: 3.6,
     threat: 35, weight: 0.5, minRound: 18, miniBossRound: 15, xp: 300, credits: 320,
     targets: 'any', aggroRange: 25,
     attack: { type: 'melee', damage: 60, range: 3.5, cooldown: 1.6, windup: 0.6, splashRadius: 4 },

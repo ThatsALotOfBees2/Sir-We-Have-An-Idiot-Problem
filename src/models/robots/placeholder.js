@@ -100,5 +100,6 @@ export function createPlaceholderRobot(typeId) {
     setShield(hp01) { const sh = root.userData.shieldMesh; if (sh) sh.visible = hp01 > 0; },
     dispose() { root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (!o.material.userData.shared) o.material.dispose(); } }); },
   };
+  rig.placeholder = true;
   return rig;
 }

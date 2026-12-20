@@ -24,6 +24,8 @@ const LOOP_SOUNDS = {
 // co-op snapshot encoding (see src/net/): anim states by index
 const NET_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead'];
 const CHANNELS = new Set(['flame', 'sweep', 'hack', 'pull']);
+// the base roster keeps its original behaviour where expansion rules would change it
+const ORIGINAL = new Set(['scrapper', 'skitter', 'ranger', 'bomber', 'shieldbearer', 'gunner', 'sniper', 'mender', 'drone', 'brute', 'stalker', 'howler', 'tank', 'titan', 'overseer']);
 const LOS_TYPES = new Set(['projectile', 'beam', 'mortar', 'sweep', 'pull', 'arc']);
 const q2 = (v) => Math.round(v * 100) / 100;
 const nz = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -469,6 +471,7 @@ export class EnemyManager {
     const a = e.anim;
     a.time += dt;
     e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
+    e.losBlockT = (e.losBlockT || 0) - dt;
     e.cooldown -= dt; e.leapCd -= dt; e.chargeCd -= dt; e.burrowCd -= dt; e.blinkCd -= dt; e.sinceHit += dt;
     // decoys, mines, nests, gnats expire quietly
     if (e.lifeT > 0) { e.lifeT -= dt; if (e.lifeT <= 0) { this._kill(e, { source: 'self', quiet: true }, false); return; } }
@@ -537,7 +540,9 @@ export class EnemyManager {
         if (def.bombsGates) wantLat = target.lateral ?? 0;
       } else {
         const tp = lane.project(target.position, e.pathDist);
-        if (distToTarget > stopRange) { wantDist = tp.dist; wantLat = tp.lateral; }
+        // gate-ignoring robots (climbers, phasers, new flyers) whose shot is blocked press on over / past the gate
+        const press = e.losBlockT > 0 && (ignoreGates && !ORIGINAL.has(e.typeId));
+        if (distToTarget > stopRange || press) { wantDist = tp.dist; wantLat = def.climb ? wantLat : tp.lateral; }
         else { wantDist = e.pathDist; if (def.preferredRange) wantLat = e.lateral + e.strafe * 2; }
         if (blocker) wantDist = Math.min(wantDist, blocker.pathDist - e.radius - 0.7);
       }
@@ -589,7 +594,10 @@ export class EnemyManager {
     } else if (def.climb) {
       // up the wall once at the edge of the lane
       const atWall = Math.abs(e.lateral) > latMax - 0.6;
-      e.climbY = clamp(e.climbY + (atWall ? 2.5 : -4) * dt, 0, def.climb.height);
+      // high enough to get over a standing gate when passing one
+      let top = def.climb.height;
+      for (const g of ctx.chokepoints.list) if (!g.destroyed && Math.abs(g.cp.dist - e.pathDist) < 4 + e.radius) { top = Math.max(top, 6); break; }
+      e.climbY = clamp(e.climbY + (atWall ? 2.5 : -4) * dt, 0, Math.max(top, e.climbY - 2 * dt));
       e.position.y = e.climbY;
       if (e.climbY > 0.15) {
         lane.sample(e.pathDist, _s);
@@ -672,7 +680,8 @@ export class EnemyManager {
         }
         ctx.effects.smoke(_v.copy(e.position).setY(1.6), { scale: sm.radius * 0.6, duration: sm.duration });
         ctx.audio?.play('robot_smoke', { position: e.position });
-        e.rig.attack?.(); e.atkSeq++;
+        if (e.rig.summon) e.rig.summon(); else e.rig.attack?.();
+        e.atkSeq++;
       }
     }
     if (def.holo) {
@@ -747,7 +756,7 @@ export class EnemyManager {
     if (!target || e.cooldown > 0) return;
     const inRange = dist <= (atk.range ?? 2) && (atk.minRange == null || dist >= atk.minRange);
     if (!inRange) return;
-    if (LOS_TYPES.has(atk.type) && target.kind === 'player' && !this._los(e, target, atk.type !== 'mortar')) return;
+    if (LOS_TYPES.has(atk.type) && target.kind === 'player' && !this._los(e, target, atk.type !== 'mortar')) { e.losBlockT = 1.2; return; }
     if (atk.type === 'hack' && !(target.kind === 'turret' || target.kind === 'gate')) return;
     e.windup = atk.windup || 0.01;
     if (atk.type === 'beam') ctx.audio?.play('sniper_charge', { position: e.position });
@@ -1007,7 +1016,7 @@ export class EnemyManager {
       e.cloakLook = e.cloak = nz(r[10]);
       e.state = NET_STATES[r[6]] || 'walk';
       n.state = e.state; n.aimYaw = nz(r[11]); n.aimPitch = nz(r[12]); n.attackT = nz(r[13]); n.speed = nz(r[14]);
-      if (r[15] !== n.atkSeq) { n.atkSeq = r[15]; if (e.def.summon || e.def.holo) e.rig.summon?.(); e.rig.attack?.(); }
+      if (r[15] !== n.atkSeq) { n.atkSeq = r[15]; if ((e.def.summon || e.def.holo || e.def.smoke) && e.rig.summon && e.state !== 'windup' && e.state !== 'attack') e.rig.summon(); else e.rig.attack?.(); }
       if (r[16] !== n.flinchSeq) { n.flinchSeq = r[16]; e.rig.flinch?.(_v.set(0, 0, -1)); }
       n.laser = !!(r[17] & 2); n.lx = nz(r[18]); n.ly = nz(r[19]); n.lz = nz(r[20]);
       e.stunTimer = r[17] & 4 ? 1 : 0;
