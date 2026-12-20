@@ -167,6 +167,43 @@ await step('gun handling: inspect, sprint-out delay, ADS while sliding', async (
   if (got.fired < 1) throw new Error('the trigger tap made during sprint-out never fired');
   if (!got.slid || got.maxAds < 0.3) throw new Error('could not aim while sliding');
 });
+await step('movement edge cases: call-in menu, modal and death mid-slide, tac-sprint-out', async () => {
+  const got = await page.evaluate(() => {
+    const { ctx } = window.__GAME__, I = ctx.input, W = ctx.weapons, P = ctx.player, G = ctx.game;
+    const press = (c) => { I.down.add(c); I.justPressed.add(c); }, release = (c) => { I.down.delete(c); I.justReleased.add(c); };
+    const sim = (sec, fn) => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) { I.locked = true; G.update(1 / 60); fn?.(); } };
+    const slide = () => { press('KeyW'); press('ShiftLeft'); sim(0.7); press('KeyC'); sim(1 / 60); release('KeyC'); sim(0.1); return P.sliding; };
+    const reset = () => { for (const c of [...I.down]) release(c); sim(0.6); };
+    const out = {};
+    window.__GAME__.teleport(0); sim(1);
+    // 1. hold Q mid-slide: the call-in code (WASD) must not steer or restart movement
+    out.slid1 = slide(); press('KeyQ'); sim(0.1);
+    out.menu = ctx.stratagems.menuOpen; press('KeyD'); press('KeyA'); sim(1.2);
+    out.menuStill = ctx.stratagems.menuOpen; out.speedInMenu = +Math.hypot(P.velocity.x, P.velocity.z).toFixed(2); out.stateInMenu = P.moveState;
+    reset(); ctx.stratagems.ready = null;
+    // 2. pause modal mid-slide (freezes the run): the slide resumes after closing and ends normally, nothing sticks
+    out.slid2 = slide(); G.openModal(ctx.ui.pause); sim(1.5); out.frozen = P.sliding; G.closeModal(); reset(); sim(1.2);
+    out.afterModal = P.moveState; out.slideKAfterModal = +P.slideK.toFixed(2);
+    // 3. die mid-slide, respawn: clean state, FOV back to normal
+    out.slid3 = slide(); P.god = false; P.takeDamage(1e6, null, { type: 'energy' }); out.deadState = P.moveState;
+    P.respawnTimer = 0.05; sim(0.2); reset(); sim(0.6); P.god = true;
+    out.respawned = P.alive && !P.sliding && !P.sprinting; out.respawnState = P.moveState;
+    out.fov = +ctx.camera.fov.toFixed(1); out.fovWant = ctx.settings.fov;
+    // 4. tactical sprint -> fire: the sprint-out delay is longer than after a normal sprint
+    press('KeyW'); press('ShiftLeft'); sim(0.6); release('ShiftLeft'); sim(0.05); press('ShiftLeft'); sim(0.4);
+    out.tac = P.tacSprinting; press('Mouse0'); sim(1 / 60); out.tacOut = +W.sprintOutLeft.toFixed(3); release('Mouse0'); reset();
+    press('KeyW'); press('ShiftLeft'); sim(0.6); press('Mouse0'); sim(1 / 60); out.sprintOut = +W.sprintOutLeft.toFixed(3); release('Mouse0'); reset();
+    I.locked = false;
+    return out;
+  });
+  console.log('     edge', JSON.stringify(got));
+  if (!got.slid1 || !got.menu || !got.menuStill) throw new Error('call-in menu did not open mid-slide');
+  if (got.speedInMenu > 0.5 || !['idle', 'crouch'].includes(got.stateInMenu)) throw new Error(`movement not locked while typing a call-in code (${got.speedInMenu} m/s, ${got.stateInMenu})`);
+  if (got.afterModal !== 'idle' || got.slideKAfterModal > 0.05) throw new Error(`stuck after a modal mid-slide: ${got.afterModal} slideK ${got.slideKAfterModal}`);
+  if (got.deadState !== 'dead' || !got.respawned || got.respawnState !== 'idle') throw new Error('death / respawn mid-slide left a bad state');
+  if (Math.abs(got.fov - got.fovWant) > 1) throw new Error(`FOV ${got.fov} after respawn (want ${got.fovWant})`);
+  if (!got.tac || !(got.tacOut > got.sprintOut && got.sprintOut > 0)) throw new Error(`tactical sprint-out ${got.tacOut} not longer than sprint-out ${got.sprintOut}`);
+});
 await step('spawn all robots', async () => {
   await page.evaluate(() => { const g = window.__GAME__; for (const id of Object.keys(g.enemies)) g.spawn(id, 1, { pathDist: 40 }); });
   await page.waitForTimeout(3000);
@@ -324,6 +361,7 @@ for (const qn of ['auto', 'low', 'medium', 'high', 'ultra']) {
     if (qn === 'auto' && st.name !== 'low') throw new Error(`auto picked ${st.name} on a software GPU`);
     if (qn !== 'auto' && st.name !== qn) throw new Error(`asked for ${qn}, got ${st.name}`);
     if (st.calls <= 0) throw new Error('nothing rendered');
+    if (st.name === 'low' && (st.passes.length !== 1 || /GTAO|bloom|composite|SMAA|FXAA/.test(st.passes.join()))) throw new Error(`'low' must draw straight to the canvas, got ${st.passes}`);
     if (qn === 'ultra') await page.screenshot({ path: `${out}/quality_ultra.png` });
   });
 }

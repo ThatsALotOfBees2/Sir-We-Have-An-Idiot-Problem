@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { WORLD_TIME } from './worldMaterials.js';
 import { pbrTerrainMaterial, pbrPropMaterial, THEME_SETS } from './pbr.js';
 import { rng, fbm2 } from './noise.js';
+import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // per theme: grass (clumps per m^2 at density 1, colours, height range, where) and stones
 const DETAIL = {
@@ -102,7 +103,10 @@ function grassMaterial(cfg) {
 /** Small irregular stone (displaced icosahedron), unit size. */
 function stoneGeo(seed) {
   const R = rng(`stone${seed}`);
-  const g = new THREE.IcosahedronGeometry(1, 1);
+  // welded first: the per-vertex jitter below otherwise tears the unwelded icosahedron into cracked facets
+  let g = new THREE.IcosahedronGeometry(1, 1);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g);
   const p = g.attributes.position;
   const sq = 0.45 + R() * 0.3;
   for (let i = 0; i < p.count; i++) {
@@ -110,10 +114,7 @@ function stoneGeo(seed) {
     const k = 0.78 + fbm2(x * 1.7 + seed, z * 1.7 + y * 1.3, 2, seed) * 0.45;
     p.setXYZ(i, x * k, Math.max(-0.3, y * k * sq), z * k * (0.8 + R() * 0.3));
   }
-  g.deleteAttribute('uv');
-  const ng = g.index ? g : g;
-  ng.computeVertexNormals();
-  return ng;
+  return toCreasedNormals(g, THREE.MathUtils.degToRad(50));
 }
 
 /** Small debris chunk (bent box). */

@@ -72,7 +72,7 @@ function neonMaterial(color) {
 export function neonAllMat() { const m = neonMaterial(0xffffff); delete m.userData.tintKey; m.name = 'neonAll'; return m; }
 /** Shared vertex-coloured paint (cars, barrels, dumpsters, painted machinery). */
 export function paintAllMat() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.35, roughness: 0.5, roughnessMap: grimeTexture(256, 3) });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.15, roughness: 0.55, roughnessMap: grimeTexture(256, 3) });
   m.name = 'paintAll';
   // painted steel in the field: chipped edges to bare metal, grime in corners, dust on top, mud at the foot
   surfaceLayer(m, { kind: 'paint', proj: 'tri', scale: 1.2, wear: 0.6, grime: 0.65, rust: 0.12, dust: 0.4, ground: 0.5, bare: 0x6e7074, edgeRadius: 0.03 });
@@ -101,22 +101,23 @@ export function makeMaterials(style) {
     woodDark: () => std({ color: 0x5a4430, metalness: 0, roughness: 0.9 }),
     rust: () => P('rust_coarse_01', { metalness: 0.5, size: 1.6 }, () => std({ color: 0x7a4426, metalness: 0.45, roughness: 0.85, roughnessMap: grime })),
     hazard: () => std({ map: hazardTex(), metalness: 0.2, roughness: 0.6 }),
-    barrelRed: () => std({ color: 0x8a2a22, metalness: 0.5, roughness: 0.5, roughnessMap: grime }),
-    barrelBlue: () => std({ color: 0x2a4a78, metalness: 0.5, roughness: 0.5, roughnessMap: grime }),
-    barrelYellow: () => std({ color: 0xc89a20, metalness: 0.4, roughness: 0.55, roughnessMap: grime }),
+    barrelRed: () => std({ color: 0x7a2620, metalness: 0.2, roughness: 0.5, roughnessMap: grime }),
+    barrelBlue: () => std({ color: 0x28425e, metalness: 0.2, roughness: 0.5, roughnessMap: grime }),
+    barrelYellow: () => std({ color: 0xb08a24, metalness: 0.15, roughness: 0.55, roughnessMap: grime }),
     paintWhite: () => std({ color: 0xd8dadc, metalness: 0.3, roughness: 0.45 }),
     paintRed: () => std({ color: 0xa83226, metalness: 0.3, roughness: 0.5 }),
     paintYellow: () => std({ color: 0xbc9228, metalness: 0.35, roughness: 0.5, roughnessMap: grime }),
-    pipePaint: () => std({ color: pal.pipe ?? 0x6a7a6a, metalness: 0.6, roughness: 0.5, roughnessMap: grime }),
+    pipePaint: () => std({ color: pal.pipe ?? 0x6a7a6a, metalness: 0.25, roughness: 0.5, roughnessMap: grime }),
     tankPaint: () => std({ color: pal.tank ?? 0x8a8c88, metalness: 0.55, roughness: 0.5, map: panelTexture(512, '#a8aaa4', '#5a5c58') }),
     rubber: () => std({ color: 0x18181a, metalness: 0, roughness: 0.9 }),
     glass: () => std({ color: 0x0c1218, metalness: 0.9, roughness: 0.06 }),
     glassClear: () => std({ color: 0x9ac0d8, metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.25, depthWrite: false }),
     signBack: () => std({ color: 0x141418, metalness: 0.6, roughness: 0.5 }),
     // saguaro: dusty grey-green, waxy (not a saturated toy green); fine vertical ribs from the bark map
-    cactus: () => std({ color: 0x8a9a78, metalness: 0, roughness: 0.62, map: cactusTex() }),
+    cactus: () => std({ color: 0x9a9a86, metalness: 0, roughness: 0.66, map: cactusTex() }),
     tarp: () => std({ color: pal.tarp ?? 0x6a6448, metalness: 0, roughness: 0.95, side: THREE.DoubleSide }),
-    wreckPaint: () => std({ color: pal.wreck ?? 0x5a5a48, metalness: 0.5, roughness: 0.75, map: panelTexture(256, '#8a8a78', '#3a3a30'), roughnessMap: grime }),
+    wreckPaint: () => surfaceLayer(std({ color: pal.wreck ?? 0x5a5a48, metalness: 0.2, roughness: 0.78, map: panelTexture(256, '#8a8a78', '#3a3a30'), roughnessMap: grime }),
+      { kind: 'paint', proj: 'tri', scale: 1.0, wear: 0.85, grime: 0.7, rust: 0.45, dust: 0.5, ground: 0.6, bare: 0x5a5c60, edgeRadius: 0.05 }),
     burnt: () => std({ color: 0x2a2624, metalness: 0.4, roughness: 0.9 }),
     robotScrap: () => std({ color: 0x5c6066, metalness: 0.75, roughness: 0.55, map: panelTexture(256, '#8a9098', '#2c3036'), roughnessMap: grime }),
     bark: () => std({ color: pal.bark ? new THREE.Color(pal.bark).lerp(new THREE.Color(0xffffff), 0.6) : 0xe0d8cc, metalness: 0, roughness: 0.95, map: barkTexture() }),
@@ -126,7 +127,7 @@ export function makeMaterials(style) {
     pineNeedles: () => addSway(cardMaterial(needleAtlas(), { color: 0xe8ece4, rough: 0.8 }), { amp: 0.1, freq: 1.1 }),
     needles: () => addSway(std({ color: 0x24402e, metalness: 0, roughness: 0.85, flatShading: true }), { amp: 0.12, freq: 1.1 }),
     snowSway: () => addSway(std({ color: 0xeef4fa, metalness: 0, roughness: 0.7, flatShading: true }), { amp: 0.12, freq: 1.1 }),
-    snow: () => P('snow_02', { tint: 0xf4f8ff, size: 2.5 }, () => std({ color: 0xe6eef6, metalness: 0, roughness: 0.75 })),
+    snow: () => P('snow_02', { tint: 0xf4f8ff, size: 2.5, top: 'snow_02', topMin: -0.2, topMax: 0.2 }, () => std({ color: 0xe6eef6, metalness: 0, roughness: 0.75 })),
     leafDark: () => addSway(std({ color: 0x33472a, metalness: 0, roughness: 0.8 }), { amp: 0.3, freq: 1.3 }),
     leafLight: () => addSway(std({ color: 0x4a5e32, metalness: 0, roughness: 0.8 }), { amp: 0.3, freq: 1.3 }),
     vine: () => addSway(std({ color: 0x3a3424, metalness: 0, roughness: 0.9 }), { amp: 0.35, freq: 1.0 }),
@@ -134,7 +135,7 @@ export function makeMaterials(style) {
     concreteLight: () => P('concrete_wall_008', { tint: 0xf0ece4, streaks: 0.8 }, () => std({ color: 0xb0aca4, metalness: 0, roughness: 0.9, roughnessMap: grime })),
     concrete: () => P('concrete_wall_008', { tint: 0xb8b4ac, streaks: 0.8 }, () => std({ color: 0x8c8a84, metalness: 0, roughness: 0.9, roughnessMap: grime })),
     concreteMoss: () => terrainMaterial('concrete', { sideScale: 1 / 6, topScale: 1 / 4, topMin: 0.4, topMax: 0.7 }),
-    rock: () => pbrTerrainMaterial({ side: rockSets[0], top: rockSets[1], tint: pal.rock ?? 0xffffff, topMin: 0.62, topMax: 0.85, heightBlend: 0.7, macro: 0.3 })
+    rock: () => pbrTerrainMaterial({ side: rockSets[0], top: rockSets[1], tint: pal.rock ?? 0xffffff, topMin: 0.76, topMax: 0.93, heightBlend: 0.7, macro: 0.3 })
       || terrainMaterial(style.rockTex || 'canyon', { sideScale: 1 / 6, topScale: 1 / 4, topMin: 0.5, topMax: 0.85, flat: style.rockTex === 'ice', color: pal.rock ?? 0xffffff }),
     rockDark: () => P('rock_face', { tint: 0x5a504c }, () => std({ color: 0x2a2220, metalness: 0.1, roughness: 0.9, flatShading: true })),
     ice: () => pbrTerrainMaterial({ side: 'rock_boulder_dry', top: 'snow_02', tint: 0xc8d6e4, topMin: 0.5, topMax: 0.75, heightBlend: 0.6, sideRough: 0.7 })
@@ -145,13 +146,13 @@ export function makeMaterials(style) {
     carWhite: () => carPaint(0xc8cacc),
     carBlack: () => carPaint(0x141418),
     carYellow: () => carPaint(0xc89a10),
-    dumpGreen: () => std({ color: 0x2a4a32, metalness: 0.5, roughness: 0.6, roughnessMap: grime }),
-    dumpBlue: () => std({ color: 0x22385a, metalness: 0.5, roughness: 0.6, roughnessMap: grime }),
+    dumpGreen: () => std({ color: 0x2a4a32, metalness: 0.2, roughness: 0.6, roughnessMap: grime }),
+    dumpBlue: () => std({ color: 0x22385a, metalness: 0.2, roughness: 0.6, roughnessMap: grime }),
     baseHull: () => std({ color: pal.base ?? 0x6a7060, metalness: 0.5, roughness: 0.55, map: panelTexture(512, '#a4aa98', '#4a5044'), roughnessMap: grime }),
     sandbag: () => P('sandy_gravel_02', { tint: pal.sandbag ?? 0x8a7a5a, size: 1.2, macro: 0.1 }, () => std({ color: pal.sandbag ?? 0x8a7a5a, metalness: 0, roughness: 0.95 })),
     concreteDS: () => P('concrete_wall_008', { tint: 0x8a8680, side: THREE.DoubleSide }, () => std({ color: 0x6a6662, metalness: 0, roughness: 0.9, roughnessMap: grime, side: THREE.DoubleSide })),
     yellowDS: () => surfaceLayer(std({ color: 0xbc9228, metalness: 0.3, roughness: 0.55, roughnessMap: grime, side: THREE.DoubleSide }), { kind: 'paint', proj: 'tri', scale: 1.2, wear: 0.55, grime: 0.6, dust: 0.3, bare: 0x6e7074, edgeRadius: 0.03 }),
-    stackPaint: () => std({ color: 0x5a524c, metalness: 0.5, roughness: 0.6, roughnessMap: grime }),
+    stackPaint: () => std({ color: 0x5a524c, metalness: 0.2, roughness: 0.6, roughnessMap: grime }),
     puddle: () => std({ color: 0x18221e, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.85 }),
     canopy: () => std({ color: 0x2c3e24, metalness: 0, roughness: 0.9 }),
     damFace: () => terrainMaterial('concrete', { sideScale: 1 / 14, topScale: 1 / 10, topMin: 0.6, topMax: 0.8 }),

@@ -36,14 +36,26 @@ export default {
     const profile = (o) => {
       const h1 = T1(o.d, o.side), h2 = T2(o.d, o.side);
       const n = fbm2(o.d * 0.03, o.side * 2, 2, 4);
-      return [[0.05, -0.5, 0], [0.05, 0, 0], [0.12, 0.45, 0], [0.12, h1, 0], [1.6, h1 + 0.05, 0], [1.7, h1 + 0.45, 0], [1.8, h2, 0], [3.3, h2 + 0.1, 0], [3.4, h2 + 0.65, 0],
+      // tier faces subdivided vertically so the vertex tint can carry run-off streaks and a damp foot
+      const l1 = (t) => 0.45 + (h1 - 0.45) * t, l2 = (t) => h1 + 0.45 + (h2 - h1 - 0.45) * t;
+      return [[0.05, -0.5, 0], [0.05, 0, 0], [0.12, 0.45, 0], [0.12, l1(0.2), 0], [0.12, l1(0.5), 0], [0.12, l1(0.8), 0], [0.12, h1, 0], [1.6, h1 + 0.05, 0], [1.7, h1 + 0.45, 0],
+        [1.72, l2(0.3), 0], [1.76, l2(0.7), 0], [1.8, h2, 0], [3.3, h2 + 0.1, 0], [3.4, h2 + 0.65, 0],
         [6, h2 + 0.9, 0.5], [12, h2 + 1.6 + n * 2, 1], [22, h2 + 3 + n * 4, 1], [34, h2 + 5 + n * 6, 1]];
     };
     const wallMat = terrainMaterial('concrete', { sideScale: 1 / 12, topScale: 1 / 8, topMin: 0.5, topMax: 0.72 });
     M.register('damWall', wallMat);
     addStrip(W, profile, wallMat, {
       amp: 1.4, freq: 0.08, vAmp: 0.6,
-      tint: (o, e0, y, c, nz) => { const ao = 0.6 + 0.4 * smooth(0, 3, y); const v = 0.88 + (nz - 0.5) * 0.3; c.setRGB(ao * v, ao * v, ao * v * 0.96); },
+      tint: (o, e0, y, c, nz) => {
+        const ao = 0.6 + 0.4 * smooth(0, 3, y); const v = 0.88 + (nz - 0.5) * 0.3;
+        // water run-off: dark streaks hanging below each tier lip, varying along the wall
+        const h1 = T1(o.d, o.side), lip = y <= h1 + 0.2 ? h1 : T2(o.d, o.side);
+        const s = fbm2(o.d * 0.9, o.side * 3 + 1, 3, 11);
+        const run = smooth(0.4, 0.66, s) * (1 - smooth(0, 2.5 + s * 7, lip - y)) * 0.55;
+        const damp = (1 - smooth(0, 1.8, y)) + (y > h1 + 0.2 ? (1 - smooth(0, 1.2, y - h1 - 0.45)) * 0.6 : 0); // wet mossy foot of each tier
+        const k = ao * v * (1 - run);
+        c.setRGB(k * (1 - damp * 0.34), k * (1 - damp * 0.16), k * 0.96 * (1 - damp * 0.42));
+      },
     });
     W.terrainHeight = (x, z) => { const i = W.field.info(x, z); if (i.e < 4) return null; return profileHeight(profile, i.d, i.side, i.e); };
 

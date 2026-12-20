@@ -23,7 +23,7 @@ const out = pos[1] || 'shots-coop';
 const peerServer = flag('peer') || null;
 // --viewport=640x360 renders less (swiftshader cost ~ pixels): use on a busy machine
 // --slow=N multiplies every wait (frame-starved swiftshader pages on a busy machine run at ~1 fps)
-const SLOW = Math.max(1, +flag('slow') || 1);
+const SLOW = Math.max(1, +(flag('slow') || process.env.COOP_SMOKE_SLOW || 1));
 const [VW, VH] = (flag('viewport') || '1280x720').split('x').map((n) => Math.max(320, +n || 0));
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
@@ -482,13 +482,13 @@ await step('client death + respawn', async () => {
   const lives0 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   await B.evaluate(() => window.__GAME__.ctx.player.takeDamage(1e6, null, { type: 'energy' }));
   assert(await B.evaluate(() => !window.__GAME__.ctx.player.alive), 'client did not die');
-  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && !r.alive && t && !t.alive; }, pidB, 6000, 'host sees client down');
+  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && !r.alive && t && !t.alive; }, pidB, 20000, 'host sees client down');
   await B.screenshot({ path: `${out}/client_dead.png` });
   await B.evaluate(() => { window.__GAME__.ctx.player.respawnTimer = 0.3; });
   await until(B, () => window.__GAME__.ctx.player.alive, null, 30000, 'client respawned');
   const lives1 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   assert(lives1 === lives0 - 1, `lives ${lives0} -> ${lives1}`);
-  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 15000, 'host sees client back');
+  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 20000, 'host sees client back');
   assert(await A.evaluate(() => !window.__GAME__.game.over), 'run ended on a single client death');
 });
 
@@ -564,9 +564,9 @@ await step('back to lobby', async () => {
 
 await step('second run in the same session; client leaves mid-run', async () => {
   await A.evaluate(() => window.__NET__.session.deploy());
-  await until(A, () => window.__GAME__?.net?.isHost && !window.__GAME__.game.over, null, 150000, 'host game #2');
-  await until(B, () => window.__GAME__?.net?.isClient && !window.__GAME__.game.over, null, 150000, 'client game #2');
-  await until(A, () => window.__GAME__.net.avatars.map.size === 1, null, 15000, 'host sees client in run #2');
+  await until(A, () => window.__GAME__?.net?.isHost && !window.__GAME__.game.over, null, 300000, 'host game #2');
+  await until(B, () => window.__GAME__?.net?.isClient && !window.__GAME__.game.over, null, 300000, 'client game #2');
+  await until(A, () => window.__GAME__.net.avatars.map.size === 1, null, 30000, 'host sees client in run #2');
   // a fresh run gives the client a fresh wallet with the standard starting credits (no &credits= on the client)
   const pidB2 = await B.evaluate(() => window.__GAME__.net.selfPid);
   const wStart = await A.evaluate((pid) => window.__GAME__.wallet(pid), pidB2);

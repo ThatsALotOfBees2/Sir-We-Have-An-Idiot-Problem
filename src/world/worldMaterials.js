@@ -123,7 +123,7 @@ float laneMask(){
 const PBR_TERRAIN = {
   canyon: { tint: 0xffeee0, topTint: 0xfff0e0, heightBlend: 0.7 },
   ice: { tint: 0xdfe6ee, topTint: 0xf6f9ff, sideRough: 0.8, snowLine: 9 },
-  concrete: { tint: 0xe0ded8, topTint: 0xd8e8c8, heightBlend: 0.8, streaks: 1 },
+  concrete: { tint: 0xdcdde0, topTint: 0xd8e8c8, heightBlend: 0.8, streaks: 1.5 },
   industrial: { tint: 0xd8d0c8, topTint: 0xffffff, metal: 0.65, streaks: 0.8 },
 };
 export function terrainMaterial(kind, opts = {}) {

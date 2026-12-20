@@ -6,7 +6,7 @@ import { rng } from './noise.js';
 
 // count = particles at particleScale 1. lit: colour follows the scene light (sky/sun) instead of glowing.
 const PRESETS = {
-  dust:   { count: 2200, box: [70, 22, 70], size: 0.22, color: 0xd8b088, opacity: 0.16, vel: [2.2, -0.12, 0.8], wob: 0.8, glow: 1, add: false, lit: true },
+  dust:   { count: 2600, box: [70, 22, 70], size: 0.07, color: 0xd8b088, opacity: 0.22, vel: [2.2, -0.12, 0.8], wob: 0.8, glow: 1, add: false, lit: true },
   snow:   { count: 6000, box: [60, 26, 60], size: 0.075, color: 0xffffff, opacity: 0.95, vel: [0.6, -1.25, 0.3], wob: 0.7, glow: 1, add: false, lit: true, flake: true },
   rain:   { count: 9000, box: [44, 22, 44], size: 0.006, color: 0xb8c8e0, opacity: 0.32, vel: [0.9, -17, 0.5], wob: 0, glow: 1, add: false, streak: true, lit: true },
   embers: { count: 1600, box: [60, 26, 60], size: 0.06, color: 0xff7a20, opacity: 1, vel: [0.3, 1.2, 0.2], wob: 1.4, glow: 4.5, add: true },
@@ -89,7 +89,7 @@ export function createWeather(kind, { pixelScale = 600, density = 1, sunDir = nu
       vec3 q = abs(rel) / (uBox * 0.5);
       vA = (1.0 - smoothstep(0.7, 1.0, max(q.x, max(q.y, q.z)))) * (0.6 + 0.4 * s);
       vFog = -mv.z;
-      ${streak ? 'vA *= smoothstep(0.5, 2.0, -mv.z);' : 'gl_PointSize = min(uSize * (0.6 + 0.8 * s) / max(0.5, -mv.z), 28.0); vA *= smoothstep(1.2, 4.0, -mv.z);'}
+      ${streak ? 'vA *= smoothstep(0.5, 2.0, -mv.z);' : 'gl_PointSize = min(uSize * (0.6 + 0.8 * s) / max(0.5, -mv.z), 12.0); vA *= smoothstep(1.5, 5.0, -mv.z);'}
     }`;
   const fs = /* glsl */`
     uniform vec3 uColor; uniform float uOpacity; uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;

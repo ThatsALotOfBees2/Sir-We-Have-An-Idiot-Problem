@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { leafCluster, pineCrown } from './foliage.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm3 } from './noise.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -35,18 +35,52 @@ export function merge(list) {
   return mergeGeometries(a, false);
 }
 
-/** Displaced icosahedron rock. */
-export function rockGeo(r, seed, { detail = 2, squash = 0.65, rough = 0.35, flat = false } = {}) {
+/**
+ * Displaced icosahedron rock. Vertices are welded before displacement so normals are smooth
+ * (an unwelded icosahedron shades as flat low-poly facets); `cuts` planar fractures give the
+ * broad flat faces and crisp-ish edges of real broken stone, and a baked vertex-colour AO darkens
+ * the foot and the concave parts so the rock sits in the ground instead of floating on it.
+ */
+export function rockGeo(r, seed, { detail = 2, squash = 0.65, rough = 0.35, flat = false, cuts = 0, ao = true } = {}) {
   let g = new THREE.IcosahedronGeometry(r, detail);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g);
   const p = g.attributes.position;
+  const rr = rng(`rock${seed}`);
+  const planes = [];
+  for (let k = 0; k < cuts; k++) {
+    const n = new THREE.Vector3(rr.range(-1, 1), rr.range(-0.35, 1), rr.range(-1, 1)).normalize();
+    planes.push([n, r * rr.range(0.5, 0.74)]);
+  }
+  const v = new THREE.Vector3();
+  const dent = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const n = fbm3(x * 0.9 / r + seed, y * 0.9 / r, z * 0.9 / r, 3, seed | 0);
-    const k = 1 + (n - 0.5) * rough * 2.2;
-    p.setXYZ(i, x * k, Math.max(-r * 0.25, y * k * squash), z * k * (0.8 + (seed % 3) * 0.1));
+    const fine = cuts ? (fbm3(x * 3.1 / r + seed, y * 3.1 / r, z * 3.1 / r, 3, (seed | 0) + 7) - 0.5) * 0.12 : 0;
+    const k = 1 + (n - 0.5) * rough * 2.2 + fine;
+    v.set(x * k, y * k, z * k);
+    for (const [pn, d] of planes) { const h = v.dot(pn) - d; if (h > 0) v.addScaledVector(pn, -h); }
+    dent[i] = v.length() / r;
+    p.setXYZ(i, v.x, Math.max(-r * 0.25, v.y * squash), v.z * (0.8 + (seed % 3) * 0.1));
   }
-  if (flat && g.index) g = g.toNonIndexed();
-  g.computeVertexNormals();
+  if (ao) {
+    // foot + cavity occlusion (multiplies the material tint; white = unoccluded)
+    const col = new Float32Array(p.count * 3);
+    let mean = 0; for (let i = 0; i < p.count; i++) mean += dent[i]; mean /= p.count;
+    for (let i = 0; i < p.count; i++) {
+      const yy = p.getY(i) / r;
+      const foot = 0.5 + 0.5 * THREE.MathUtils.smoothstep(yy, -0.25, 0.35);
+      const cav = THREE.MathUtils.clamp(1 + (dent[i] - mean) * 1.6, 0.72, 1.05);
+      const a = Math.min(1, foot * cav);
+      col[i * 3] = a; col[i * 3 + 1] = a; col[i * 3 + 2] = a;
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
+  if (flat) { g = g.toNonIndexed(); g.computeVertexNormals(); }
+  // fractured stone: crisp edges where the cut planes meet, smooth shading across the rest
+  else if (cuts) g = toCreasedNormals(g, THREE.MathUtils.degToRad(38));
+  else g.computeVertexNormals();
   return g;
 }
 
@@ -87,11 +121,11 @@ export function buildPropKinds(M, themeKey) {
   const R = rng(`props-${themeKey}`);
 
   K.rock = () => ({
-    variants: [0, 1, 2].map((i) => [{ g: rockGeo(1, 3 + i * 7, { detail: 1, squash: 0.6, flat: themeKey === 'ice' }), m: M('rock') }]),
+    variants: [0, 1, 2].map((i) => [{ g: rockGeo(1, 3 + i * 7, { detail: 3, squash: 0.6, cuts: 7 }), m: M('rock') }]),
     collider: { type: 'circle', r: 0.95, top: 0.7 }, place: 'both', size: [0.6, 1.4],
   });
   K.boulder = () => ({
-    variants: [0, 1].map((i) => [{ g: rockGeo(1, 11 + i * 5, { detail: 2, squash: 0.75, rough: 0.45 }), m: M('rock') }]),
+    variants: [0, 1].map((i) => [{ g: rockGeo(1, 11 + i * 5, { detail: 3, squash: 0.75, rough: 0.4, cuts: 9 }), m: M('rock') }]),
     collider: { type: 'circle', r: 0.92, top: 1.2 }, place: 'both', size: [1.6, 2.8],
   });
   K.ice_rock = () => ({
@@ -111,7 +145,7 @@ export function buildPropKinds(M, themeKey) {
     collider: { type: 'circle', r: 0.9, top: 0.8 }, place: 'both', size: [0.8, 1.6],
   });
   K.snow_drift = () => ({
-    variants: [0, 1].map((i) => [{ g: T(rockGeo(1, 31 + i, { detail: 2, squash: 0.35, rough: 0.2 }), 0, -0.05, 0, 0, 0, 0, 1.8, 1, 1.1), m: M('snow') }]),
+    variants: [0, 1].map((i) => [{ g: T(rockGeo(1, 31 + i, { detail: 3, squash: 0.35, rough: 0.2, ao: false }), 0, -0.05, 0, 0, 0, 0, 1.8, 1, 1.1), m: M('snow') }]),
     collider: { type: 'circle', r: 1.4, top: 0.45 }, place: 'edge', size: [1, 1.8],
   });
 
@@ -161,7 +195,7 @@ export function buildPropKinds(M, themeKey) {
     variants: [0, 1, 2].map((v) => {
       const r = rng(`cac${v}`);
       const H = r.range(2.6, 4.2);
-      const ribbed = (rad, h) => { const g = lathe([[0, 0], [rad, 0], [rad * 1.02, h * 0.5], [rad * 0.92, h * 0.9], [rad * 0.5, h * 0.98], [0, h]], 16); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); const a = Math.atan2(z, x); const k = 1 + Math.cos(a * 8) * 0.07; p.setX(i, x * k); p.setZ(i, z * k); } g.computeVertexNormals(); return g; };
+      const ribbed = (rad, h) => { const g = lathe([[0, 0], [rad, 0], [rad * 1.02, h * 0.5], [rad * 0.92, h * 0.9], [rad * 0.5, h * 0.98], [0, h]], 32); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); const a = Math.atan2(z, x); const k = 1 + Math.cos(a * 8) * 0.07; p.setX(i, x * k); p.setZ(i, z * k); } g.computeVertexNormals(); return g; };
       const gs = [ribbed(0.28, H)];
       const arms = v === 2 ? 1 : 2;
       for (let a = 0; a < arms; a++) {

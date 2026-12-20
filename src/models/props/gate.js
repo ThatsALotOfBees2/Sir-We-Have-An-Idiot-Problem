@@ -44,7 +44,7 @@ void main() {
   float sb = fract(y01 * 1.2 - uTime * 0.22);
   float band = smoothstep(0.82, 0.97, sb) * (1.0 - smoothstep(0.97, 1.0, sb));
   float lines = 0.5 + 0.5 * sin(p.y * 55.0 - uTime * 6.0);
-  float bottom = exp(-p.y * 3.2);
+  float bottom = exp(-p.y * 5.0);
   float sides = exp(-min(p.x, uSize.x - p.x) * 3.0);
   float topFade = 1.0 - smoothstep(0.62, 1.0, y01);
   float riseEdge = smoothstep(uRise - 0.06, uRise, y01) * step(uRise, 0.999);
@@ -58,8 +58,9 @@ void main() {
     hit += (ring * 0.7 + flash * 0.8) * h.w;
     hitCell += exp(-length(hc.yz / 2.4 - h.xy) * 1.2) * max(0.0, 1.0 - h.z * 2.0) * h.w;
   }
-  float I = (edge * (0.11 + 0.11 * pulse) + cell * 0.6 + lines * 0.02 + band * 0.22) * topFade * (1.0 - dead * 0.85);
-  I += bottom * 0.4 + sides * 0.42 + riseEdge * 2.0;
+  // kept faint: robots behind the sheet must stay readable from the firing line
+  float I = (edge * (0.065 + 0.065 * pulse) + cell * 0.4 + lines * 0.012 + band * 0.12) * topFade * (1.0 - dead * 0.85);
+  I += bottom * 0.16 + sides * 0.32 + riseEdge * 2.0;
   I += hit * (0.25 + edge * 1.4) + hitCell * 0.35;
   float fl = 1.0 - uFlick * step(0.45, hash12(vec2(floor(uTime * 26.0), floor(p.y * 2.5))));
   I *= uPower * fl;
