@@ -463,7 +463,7 @@ src/net/NetSession.js    lobby + roster + message routing; survives menu <-> gam
 src/net/NetGame.js       base of the in-game controllers (avatars, fx, own player state, roster)
 src/net/NetHost.js       host controller: streams the simulation, applies client requests
 src/net/NetClient.js     client controller: puppets, requests, mirrors
-src/net/Avatars.js       remote players (PROP_FACTORIES.soldier if present, else built-in trooper) + nameplates
+src/net/Avatars.js       remote players (PROP_FACTORIES.soldier({variant}) — Rocketbox soldier a/b by pid — else built-in trooper) + nameplates
 src/net/NetFx.js         cosmetic replication (effects, positional sounds, projectiles, beacons)
 src/net/NetDeployables.js client puppets of turrets / mines / barricades / domes / pods / drones
 src/net/supply.js        supply-panel purchases shared by solo, host and client requests
@@ -620,6 +620,11 @@ strafe roll, slide eye height ≈ 0.87 m with a lean. Sounds: `slide` (scrape), 
 
 ### D. Viewmodel + gun handling (owner: GUN-ANIM) — `models/weapons/{rig,hands,anim,reloads}.js`, `game/WeaponSystem.js`
 Articulated gloved hands fitted to each gun by a contact solver (`rig.nodes.gripR/gripL`), 2-bone arm IK.
+Skinned realistic arms (`models/player/fpArms.js`, Rocketbox gloves + sleeves from `public/models/player/arms.glb`)
+replace the procedural hand/arm meshes once loaded (`?models=proc` keeps the procedural ones): the hand skeleton is
+measured from the bind pose and passed to `fitGrip(opts, side, skel)`, the rig's Hand objects become mesh-less joint
+frames, and `FPArms.update(hands, arms)` copies wrist / finger / elbow / shoulder frames onto the bones each frame.
+`rig.skinned` tells which is active. Sleeves are tapered and re-weighted at load so the cuffs never cover the hands.
 `rig.update(dt, s)` state (WeaponSystem reuses one object): `ads, moveSpeed01, speed, strafe, fwd, sprint,
 tacSprint, slide (slideK), crouch, grounded, jumping, landImpulse, lookDX, lookDY, lookDelta, lookYawRate,
 lookPitchRate, wallDist, inspect, firing, reloading, reloadKind, reloadT, holster 0..1, equipT 0..1, bobPhase,
@@ -646,9 +651,14 @@ light pool = `q.maxLights`), `stats()` (+ `lights`, `soft`). ParticlePool: `MODE
 
 ### E. Co-op (owner: MOVEMENT)
 Player state messages (`ps` / `p`) carry optional `ms` = index into `MOVE_STATES` (protocol.js; older peers → 'idle',
-no protocol version bump). `Avatars` passes `{sprint, tacSprint, slide, air, moveState}` to
-`PROP_FACTORIES.soldier` `update(dt, s)` (sprint pose, tac sprint with rifle beside the helmet, slide, in-air);
-the fallback trooper has rough versions.
+no protocol version bump). `Avatars` passes `{moveYaw, sprint, tacSprint, slide, air, moveState}` to
+`PROP_FACTORIES.soldier` `update(dt, s)` (sprint pose, tac sprint with rifle beside the helmet, slide, in-air).
+`props/soldier.js` shows the procedural trooper (`props/soldierProc.js`) at once and swaps in a Microsoft Rocketbox
+soldier (`models/player/soldierRig.js`: `soldier_a|b.glb` + `anims.json` clips baked by `player/bake.js` via
+`player/qa.html?bake=1`; AnimationMixer state machine idle/walk/run/sprint/crouch/slide/jump/death with
+speed-matched playback, legs turned to the travel direction, aim pitch on the spine, gun in the right hand,
+2-bone IK arms + finger grip) when the assets load; `?models=proc` keeps the procedural one. `player/qa.html`
+(no params) is the pose viewer (`window.api.shot({st, cam})`). The fallback trooper has rough versions.
 
 ### Tests
 `scripts/smoke.mjs <url> <outDir>` adds: movement (sprint → tac sprint → slide → slide-jump), gun handling
