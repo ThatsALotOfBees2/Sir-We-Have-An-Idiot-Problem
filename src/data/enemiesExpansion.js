@@ -497,7 +497,7 @@ export const ENEMIES_EXPANSION = {
   widow: {
     id: 'widow', name: 'Widow', role: 'Elite Spider Tank',
     desc: 'Huge spider tank: triple plasma battery and a mine-laying abdomen.',
-    hp: 3500, armor: 0.6, speed: 2.4, radius: 2.0, height: 2.8,
+    hp: 3500, armor: 0.6, speed: 2.4, radius: 2.2, height: 2.8,
     threat: 20, weight: 1, minRound: 26, xp: 90, credits: 95, maxAlive: 2,
     targets: 'any', aggroRange: 50, preferredRange: 26,
     attack: { type: 'projectile', damage: 60, range: 50, cooldown: 3.5, windup: 0.8, burst: 3, burstGap: 0.25, projectileSpeed: 42, spread: 0.02, visual: 'plasma', splashRadius: 3, color: 0xff3070 },
