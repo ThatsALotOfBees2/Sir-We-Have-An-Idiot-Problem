@@ -240,7 +240,7 @@ export class Game {
       ctx.runStats.killsByType[def.id] = (ctx.runStats.killsByType[def.id] || 0) + 1;
       if (def.boss) ctx.runStats.bossesKilled++;
       // co-op: every squad member's own wallet gets the full reward (host pays the client wallets)
-      payAll(ctx, def.credits * s.creditGainMult, def.xp * s.xpGainMult, 'kill');
+      payAll(ctx, Math.round(def.credits * BALANCE.killCreditMult * s.creditGainMult), Math.round(def.xp * BALANCE.killXpMult * s.xpGainMult), 'kill');
       if (s.healOnKill > 0 && source !== 'remote') ctx.player.heal(s.healOnKill); // co-op: clients heal themselves
     });
     ev.on('enemy:damaged', ({ amount }) => { ctx.runStats.damageDealt += amount; });

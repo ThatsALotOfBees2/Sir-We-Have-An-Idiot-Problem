@@ -41,17 +41,17 @@ export class WaveDirector {
     // co-op: squad size at the start of each wave (joins/leaves take effect next wave)
     this.playerMult = BALANCE.playerMult(this.ctx.net?.playerCount || 1);
     let budget = Math.round(BALANCE.waveBudget(round, diff) * this.playerMult);
-    const pool = REGULAR_ENEMY_IDS.filter((id) => ENEMIES[id].minRound <= round);
+    const pool = REGULAR_ENEMY_IDS.filter((id) => BALANCE.minRoundFor(ENEMIES[id]) <= round);
     const q = [];
     const counts = {};
     let guard = 0;
-    while (budget > 0 && guard++ < 20000) {
+    while (budget > 0 && guard++ < 40000) {
       const id = weightedPick(pool, (i) => {
         const d = ENEMIES[i];
         if (d.threat > budget + 1) return 0;
         const n = d.pack || 1;
         if (d.threat * n > budget + 1) return 0;
-        const age = round - d.minRound;
+        const age = round - BALANCE.minRoundFor(d);
         // a new type debuts in small numbers, then ramps up over ~3 rounds
         const debut = Math.min(1, 0.35 + age * 0.22);
         return d.weight * debut * (d.threat >= 4 ? 1 + age * 0.08 : Math.max(0.35, 1 - round * 0.02));

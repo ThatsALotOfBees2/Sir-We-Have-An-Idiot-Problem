@@ -1,6 +1,7 @@
 // Bestiary: data-driven from ENEMIES (scales to any number of robots): search,
 // role / boss filters, list + detail, live 3D preview in the menu backdrop.
 import { ENEMIES } from '../../data/enemies.js';
+import { BALANCE } from '../../data/balance.js';
 import { ico } from '../icons.js';
 import { esc, fmt, threatPips, head } from './common.js';
 
@@ -8,7 +9,7 @@ const pct = (v) => `${Math.round((+v || 0) * 100)}%`;
 const TARGETS = { gate: 'Gates first', player: 'Hunts players', any: 'Whatever is closest', turret: 'Your sentries' };
 
 export function screenBestiary(menu, main) {
-  const all = Object.entries(ENEMIES).map(([id, d]) => (d.id ? d : { ...d, id, name: d.name || id })).sort((a, b) => (!!a.boss - !!b.boss) || (a.minRound || 0) - (b.minRound || 0) || (a.threat || 0) - (b.threat || 0));
+  const all = Object.entries(ENEMIES).map(([id, d]) => (d.id ? d : { ...d, id, name: d.name || id })).map((d) => (d.minRound ? { ...d, minRound: BALANCE.minRoundFor(d) } : d)).sort((a, b) => (!!a.boss - !!b.boss) || (a.minRound || 0) - (b.minRound || 0) || (a.threat || 0) - (b.threat || 0));
   const roles = [...new Set(all.filter((e) => !e.boss).map((e) => e.role).filter(Boolean))].sort();
   let lastSel = null;
 
