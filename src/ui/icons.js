@@ -16,26 +16,24 @@ export function mountIcons() {
 /** Inline icon markup. cls: extra classes (e.g. 'i--m'). */
 export const ico = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 /** Arrow-code tiles: code = ['U','D',...], lit = how many are entered, next = highlight the next one. */
-export const codeTiles = (code, lit = 0, cls = '') => `<span class="code ${cls}">${code.map((c, i) => `<span class="ar${i < lit ? ' on' : i === lit && lit > 0 ? ' next' : ''}">${ico('a' + c.toLowerCase())}</span>`).join('')}</span>`;
+export const codeTiles = (code, lit = 0, cls = '') => `<span class="code ${cls}">${(Array.isArray(code) ? code : []).map((c, i) => `<span class="ar${i < lit ? ' on' : i === lit && lit > 0 ? ' next' : ''}">${ico('a' + c.toLowerCase())}</span>`).join('')}</span>`;
 
 // Call-in icon from data: an explicit def.icon wins, then the id, then kind/turret, then the category.
 // Unknown towers / call-ins added later (data-driven) still get a sensible glyph.
-const STRAT_ICON_BY_ID = {
-  sentry_mg: 'sentry', resupply: 'resupply', orbital_lance: 'orbital', repair_drone: 'repair', mine_field: 'mine', hardwall: 'hardwall',
-  ems_pulse: 'ems', eagle_carpet: 'eagle', sentry_mortar: 'sentry', tesla_tower: 'tesla', shield_dome: 'shield', heavy_launcher: 'heavy',
-  napalm_strike: 'napalm', railcannon: 'railcannon',
-};
+// Sprite glyphs are named after the original call-in ids (i-sentry_mg, i-orbital_lance, ...).
 const STRAT_ICON_BY_KIND = {
-  turret: 'sentry', tower: 'sentry', supply: 'resupply', orbital: 'orbital', repair: 'repair', mines: 'mine', barricade: 'hardwall', ems: 'ems',
-  airstrike: 'eagle', shield: 'shield', weapon: 'heavy', napalm: 'napalm', railcannon: 'railcannon',
+  turret: 'sentry_mg', tower: 'sentry_mg', supply: 'resupply', orbital: 'orbital_lance', repair: 'repair_drone', mines: 'mine_field',
+  barricade: 'hardwall', ems: 'ems_pulse', airstrike: 'eagle_carpet', shield: 'shield_dome', weapon: 'heavy_launcher', napalm: 'napalm_strike',
+  railcannon: 'railcannon',
 };
-const SPRITE_IDS = new Set([...SPRITE.matchAll(/id="i-([a-z0-9-]+)"/g)].map((m) => m[1]));
+const STRAT_ICON_BY_TURRET = { mg: 'sentry_mg', mortar: 'sentry_mortar', tesla: 'tesla_tower' };
+const SPRITE_IDS = new Set([...SPRITE.matchAll(/id="i-([a-z0-9_-]+)"/g)].map((m) => m[1]));
 /** Icon name for a call-in definition (STRATAGEMS entry). */
 export function stratIcon(def) {
   if (!def) return 'target';
   if (def.icon && SPRITE_IDS.has(def.icon)) return def.icon;
-  if (STRAT_ICON_BY_ID[def.id]) return STRAT_ICON_BY_ID[def.id];
-  if (def.turret === 'tesla') return 'tesla';
+  if (SPRITE_IDS.has(def.id)) return def.id;
+  if (STRAT_ICON_BY_TURRET[def.turret]) return STRAT_ICON_BY_TURRET[def.turret];
   if (STRAT_ICON_BY_KIND[def.kind]) return STRAT_ICON_BY_KIND[def.kind];
   return def.category === 'offense' ? 'target' : def.category === 'supply' ? 'resupply' : 'shield';
 }
