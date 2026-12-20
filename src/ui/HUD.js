@@ -43,7 +43,9 @@ export class HUD {
         </div>
         <div class="boss" style="display:none">
           <div class="top"><span class="nm"></span><span class="label role"></span><span class="pc"></span></div>
-          <div class="bar"><i class="ghost"></i><i class="fill"></i><span class="ticks"></span></div>
+          <div class="bar"><i class="ghost"></i><i class="fill"></i><span class="ticks"></span><span class="pips"></span></div>
+          <div class="ph"></div>
+          <div class="boss2" style="display:none"><span class="nm2"></span><div class="bar"><i class="fill2"></i></div><span class="pc2"></span></div>
         </div>
         <div class="alert pulse" style="display:none">${ico('triangle-alert')}<span class="at"></span></div>
         <!-- announcements flow under the round panel / boss bar / alert, so they never overlap at any HUD scale -->
@@ -103,7 +105,7 @@ export class HUD {
     this.$ = {
       xh: q('.xh'), hm: q('.hm'), ddir: [...q('.ddir').children], scope: q('.scope'), vignette: q('.vignette'),
       rnum: q('.rnum'), rtot: q('.rtot'), s1: q('.s1'), s2: q('.s2'), gates: q('.gates'),
-      boss: q('.boss'), bossName: q('.boss .nm'), bossRole: q('.boss .role'), bossPc: q('.boss .pc'), bossFill: q('.boss .fill'), bossGhost: q('.boss .ghost'),
+      boss: q('.boss'), bossName: q('.boss .nm'), bossRole: q('.boss .role'), bossPc: q('.boss .pc'), bossFill: q('.boss .fill'), bossGhost: q('.boss .ghost'), bossPips: q('.boss .pips'), bossPh: q('.boss .ph'), boss2: q('.boss .boss2'), boss2Nm: q('.boss .nm2'), boss2Fill: q('.boss .fill2'), boss2Pc: q('.boss .pc2'),
       alert: q('.alert'), alertT: q('.alert .at'),
       cv: q('.cv'), xv: q('.xv'), cpop: q('.cpop'), xpop: q('.xpop'), feed: q('.feed'),
       vitals: q('.vitals'), hpn: q('.hpn'), hpm: q('.hpm'), reinf: q('.reinf .p'), hpFill: q('.hpbar .fill'), hpGhost: q('.hpbar .ghost'),
@@ -228,6 +230,22 @@ export class HUD {
       S($.bossName, 'text', boss.def.name); S($.bossRole, 'text', boss.def.role && !/boss/i.test(boss.def.role) ? `Boss · ${boss.def.role}` : `Boss · round ${wv.round}`);
       S($.bossPc, 'text', `${Math.ceil(k * 100)}%`);
       S($.bossFill, 'width', `${Math.round(k * 400) / 4}%`); S($.bossGhost, 'width', `${Math.round(this.ghostBoss * 400) / 4}%`);
+      // scripted bosses (data/bosses.js): phase pips at the thresholds, phase line, shield / exposed state
+      const kit = boss.def.kit;
+      if (this._pipFor !== boss) {
+        this._pipFor = boss;
+        $.bossPips.innerHTML = kit ? kit.phases.slice(1).map((p) => `<i style="left:${Math.round(p.at * 1000) / 10}%"></i>`).join('') : '';
+      }
+      if (kit && boss.bk) {
+        const ph = boss.bk.phase, n = kit.phases.length;
+        const st = boss.bk.shielded ? ' · SHIELDED — destroy the pylons' : boss.bk.weakOpen ? ' · WEAK POINT EXPOSED' : '';
+        S($.bossPh, 'text', `Phase ${ph + 1}/${n} · ${kit.phases[ph].title}${st}`);
+        S($.bossPh, 'class', `ph${boss.bk.shielded ? ' sh' : boss.bk.weakOpen ? ' open' : ''}`);
+        S($.bossPh, 'display', 'block');
+      } else S($.bossPh, 'display', 'none');
+      const b2 = ctx.enemies.bosses?.[1];
+      S($.boss2, 'display', b2 ? 'flex' : 'none');
+      if (b2) { const k2 = Math.max(0, b2.hp / b2.maxHp); S($.boss2Nm, 'text', b2.def.name); S($.boss2Fill, 'width', `${Math.round(k2 * 400) / 4}%`); S($.boss2Pc, 'text', `${Math.ceil(k2 * 100)}%${b2.bk ? ` · P${b2.bk.phase + 1}` : ''}`); }
     } else this.ghostBoss = 1;
     if (this.alertT > 0) this.alertT -= dt;
     const showAlert = this.alertT > 0 && st === 'combat' && this.alertGate >= 0 && !cps.list[this.alertGate]?.destroyed;

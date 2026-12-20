@@ -2,7 +2,7 @@
 // streams it to clients and applies their requests.
 //
 // Out (host -> clients):
-//   's'  enemies snapshot @15Hz   {tm, e:[[...EnemyManager.netSnapshot]], z?:[[acid pools]]}
+//   's'  enemies snapshot @15Hz   {tm, e:[[...EnemyManager.netSnapshot]], z?:[[acid pools]], tg?:[[boss telegraphs]]}
 //   'ps' player states @20Hz      {l:[[pid, state]]}
 //   'w'  world/round @5Hz         {st, r, tr, tm, ts, ac, g:[[hp,max,dead,shieldDownT]], ai, of, pu, rdy, ro}
 //                                 ro rows: [pid, name, hp, maxHp, alive, out, ping, lives, credits, xp]
@@ -261,8 +261,11 @@ export class NetHost extends NetGame {
     if (ctx.waves.state !== this.lastWaveState) { this.lastWaveState = ctx.waves.state; this.readySet.clear(); }
     const tm = q2(performance.now() / 1000);
     if (this.every('e', RATE.enemies, dt)) {
-      const z = ctx.enemies.netZones?.();
-      S.broadcast(msg('s', z?.length ? { tm, e: ctx.enemies.netSnapshot(), z } : { tm, e: ctx.enemies.netSnapshot() }));
+      const z = ctx.enemies.netZones?.(), tg = ctx.enemies.netTelegraphs?.();
+      const sm = { tm, e: ctx.enemies.netSnapshot() };
+      if (z?.length) sm.z = z;
+      if (tg?.length) sm.tg = tg;   // boss telegraphs (game/bossFx.js rows)
+      S.broadcast(msg('s', sm));
       // robot tractor beams on remote players: accumulated displacement, sent with the snapshot
       for (const r of this.remotes.values()) if (r.pullX || r.pullZ) { S.sendTo(r.pid, msg('push', { x: q2(r.pullX), z: q2(r.pullZ) })); r.pullX = r.pullZ = 0; }
     }

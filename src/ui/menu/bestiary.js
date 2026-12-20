@@ -50,6 +50,7 @@ export function screenBestiary(menu, main) {
         <span>Targets</span><span>${esc(TARGETS[e.targets] || e.targets || '—')}</span>
         <span>Movement</span><span>${e.flying ? 'Flying — ignores gates' : 'Ground'}</span>
       </div>
+      ${kitHtml(e)}
       <div class="divider"></div>
       <div class="statl"><span>Bounty</span><span><span class="cur cur--cr">${ico('cr')}${fmt(e.credits)}</span> &nbsp;<span class="cur cur--xp">${ico('xp')}${fmt(e.xp)}</span></span></div>
       <div class="note"><span>${ico('info')}</span><span>${esc(tip(e))}</span></div>`;
@@ -85,7 +86,26 @@ export function screenBestiary(menu, main) {
   };
 }
 
+// scripted bosses (data/bosses.js kit): phases, signature moves, weak point
+const MOVE_NAMES = { ring: 'Shockwave (jump it)', slam: 'Ground slam', barrage: 'Barrage on towers', beam: 'Sweeping beam', spin: 'Spinning beams (jump them)', charge: 'Charge down the lane', burrow: 'Burrows and erupts', summon: 'Summons adds', shieldgen: 'Shield generators', hack: 'Hacks towers', nova: 'EMP overload', strafe: 'Strafing runs', siege: 'Siege shot at gates', bays: 'Opens hangar bays', field: 'Live ground zones' };
+const PART_NAMES = { core: 'Core', rear: 'Rear', head: 'Head' };
+function kitHtml(e) {
+  const k = e.kit;
+  if (!k) return '';
+  const moves = [...new Set(k.moves.map((m) => MOVE_NAMES[m.type]).filter(Boolean))];
+  const ws = e.weakSpot ? `${PART_NAMES[e.weakSpot.part] || e.weakSpot.part} ×${e.weakSpot.mult}${e.weakGated ? ' (only while exposed)' : ''}` : '—';
+  return `<div class="divider"></div>
+      <div class="statl">
+        <span>Phases</span><span>${k.phases.map((p, i) => `${i + 1}. ${esc(p.title)}`).join('<br>')}</span>
+        <span>Moves</span><span>${moves.map(esc).join(' · ')}</span>
+        <span>Weak point</span><span>${esc(ws)}</span>
+      </div>`;
+}
+
 function tip(e) {
+  if (e.kit?.shieldResist) return 'Shielded while its pylons stand: kill the pylons first, then burn the reactor. Telegraphed attacks fill up before they land — move.';
+  if (e.kit && e.weakGated) return 'Its weak point only takes bonus damage while exposed. Save your heaviest call-ins for that window.';
+  if (e.kit) return 'Read the floor: red circles, lines and rings fill up before the hit lands. Jump the shockwaves, leave the circles.';
   if (e.boss) return 'Focus the weak spot and save your heaviest call-ins for it. Everyone else: try not to be the idiot.';
   if (e.flying) return 'Flies over gates. Sentries and hitscan rifles deal with it; standing still does not.';
   if (e.targets === 'player') return 'It is coming for you specifically. Take it personally.';

@@ -357,3 +357,16 @@
 .hz-tc .banner { margin-top: 18px; }
 /* in a run the HUD draws its own FPS readout (with frame time): hide the menu-level counter from main.js */
 body:has(#ui .hud) .fps-counter { display: none; }
+
+/* boss expansion: phase pips at the hp thresholds, phase line, second boss (double-boss rounds) */
+.boss .bar { position: relative; }
+.boss .pips { position: absolute; inset: -3px 0; pointer-events: none; }
+.boss .pips i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #ffd36a; box-shadow: 0 0 6px rgba(255,200,90,.8); }
+.boss .ph { margin-top: 5px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
+.boss .ph.sh { color: #7cc4ff; }
+.boss .ph.open { color: #ffd36a; animation: alertPulse 0.8s infinite; }
+.boss .boss2 { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.boss .boss2 .nm2 { font-weight: 800; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; min-width: 110px; }
+.boss .boss2 .bar { flex: 1; height: 5px; }
+.boss .boss2 .bar > i { display: block; height: 100%; }
+.boss .boss2 .pc2 { font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
