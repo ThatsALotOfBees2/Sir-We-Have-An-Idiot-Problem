@@ -284,7 +284,8 @@ await step('every robot type mirrors on the client (models, modes, attacks, dome
   await B.screenshot({ path: `${out}/client_roster.png` });
   await A.evaluate(() => { const g = window.__GAME__; for (let i = 0; i < 4; i++) g.killAll(); const c = g.ctx.chokepoints.list[0]; c.hp = c.maxHp; });
   await until(B, () => window.__GAME__.ctx.enemies.list.length === 0, null, 10000, 'client roster cleared');
-  await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.god = false; p.health = p.maxHealth; });
+  // the client stays god through the live round 1 (harder waves would maul it); dropped per step that needs it
+  await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.health = p.maxHealth; });
 });
 
 await step('round, gates, economy, modifiers sync', async () => {
@@ -327,11 +328,12 @@ await step('host-side kill pays the full reward into BOTH wallets; HUDs show own
   assert(dh.cr >= reward.cr && dh.xp >= reward.xp, `host wallet did not get the full reward: ${JSON.stringify(dh)}`);
   assert(dc.cr === dh.cr && dc.xp === dh.xp, `client wallet should get the same full reward as the host: ${JSON.stringify(dc)} vs ${JSON.stringify(dh)}`);
   const w = await walletsAgree();
-  const hudSynced = () => document.querySelector('.hud-tr .credits')?.textContent === String(window.__GAME__.ctx.economy.credits);
+  // HUD formats with thousands separators ("5,000"): compare digits only
+  const hudSynced = () => document.querySelector('.hz-tr .credits .cv')?.textContent.replace(/\D/g, '') === String(window.__GAME__.ctx.economy.credits);
   await until(B, hudSynced, null, 8000, 'client HUD credits refreshed');
   await until(A, hudSynced, null, 8000, 'host HUD credits refreshed');
-  const hudB = await B.evaluate(() => ({ c: document.querySelector('.hud-tr .credits').textContent, x: document.querySelector('.hud-tr .xp').textContent, e: window.__GAME__.ctx.economy.credits }));
-  const hudA = await A.evaluate(() => ({ c: document.querySelector('.hud-tr .credits').textContent, e: window.__GAME__.ctx.economy.credits }));
+  const hudB = await B.evaluate(() => ({ c: document.querySelector('.hz-tr .credits .cv').textContent.replace(/\D/g, ''), x: document.querySelector('.hz-tr .cur--xp .xv').textContent.replace(/\D/g, ''), e: window.__GAME__.ctx.economy.credits }));
+  const hudA = await A.evaluate(() => ({ c: document.querySelector('.hz-tr .credits .cv').textContent.replace(/\D/g, ''), e: window.__GAME__.ctx.economy.credits }));
   assert(hudB.c === String(hudB.e) && hudB.e === w.credits && hudB.x === String(w.xp), `client HUD should show its own wallet: ${JSON.stringify(hudB)} vs ${JSON.stringify(w)}`);
   assert(hudA.c === String(hudA.e) && hudA.c !== hudB.c, `host HUD should show the host's own wallet: ${JSON.stringify(hudA)}`);
   const sq = await A.evaluate((pid) => window.__GAME__.net.roster.find((r) => r.pid === pid)?.credits, PID_B);
@@ -340,9 +342,12 @@ await step('host-side kill pays the full reward into BOTH wallets; HUDs show own
 });
 
 await step('host damage to client proxy -> client player hurt', async () => {
-  const hp0 = await B.evaluate(() => window.__GAME__.ctx.player.health);
+  // round 1 is live: clear the field and drop the client's god mode just for this hit
+  await A.evaluate(() => window.__GAME__.killAll());
+  const hp0 = await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.god = false; p.health = p.maxHealth; return p.health; });
   await A.evaluate(() => { const t = window.__GAME__.ctx.targets.list.find((x) => x.remote); t.takeDamage(20, { type: 'energy', source: 'enemy', point: t.position.clone() }); });
-  await until(B, (h) => window.__GAME__.ctx.player.health < h, hp0, 5000, 'client took damage');
+  try { await until(B, (h) => window.__GAME__.ctx.player.health < h, hp0, 5000, 'client took damage'); }
+  finally { await B.evaluate(() => { const p = window.__GAME__.ctx.player; p.god = true; p.health = p.maxHealth; }); }
 });
 
 await step('client stratagem + shop requests (paid from the client wallet, mod team-wide)', async () => {
@@ -493,6 +498,7 @@ await step('intermission sync + client supply purchase + unanimous ready', async
 });
 
 await step('client death + respawn', async () => {
+  await B.evaluate(() => { window.__GAME__.ctx.player.god = false; });
   const pidB = await B.evaluate(() => window.__GAME__.net.selfPid);
   const lives0 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   await B.evaluate(() => window.__GAME__.ctx.player.takeDamage(1e6, null, { type: 'energy' }));
