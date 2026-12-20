@@ -339,13 +339,13 @@ await step('round, gates, economy, modifiers sync', async () => {
 
 await step('host-side kill pays the full reward into BOTH wallets; HUDs show own wallet', async () => {
   const w0 = await hostWallets();
-  const reward = await A.evaluate(() => {
+  const reward = await A.evaluate(([km, kx]) => {
     const g = window.__GAME__, ctx = g.ctx, s = ctx.mods.stats;
     const [e] = g.spawn('scrapper', 1, { pathDist: 40 });
     ctx.enemies.damage(e, 1e9, { type: 'energy', source: 'player', point: e.position.clone(), part: 'body' });
     const d = g.enemies.scrapper;
-    return { cr: Math.round(d.credits * s.creditGainMult), xp: Math.round(d.xp * s.xpGainMult) };
-  });
+    return { cr: Math.round(d.credits * km * s.creditGainMult), xp: Math.round(d.xp * kx * s.xpGainMult) };
+  }, [BALANCE.killCreditMult, BALANCE.killXpMult]);
   const w1 = await hostWallets();
   const dh = { cr: w1.host.credits - w0.host.credits, xp: w1.host.xp - w0.host.xp };
   const dc = { cr: w1.client.credits - w0.client.credits, xp: w1.client.xp - w0.client.xp };
@@ -354,11 +354,12 @@ await step('host-side kill pays the full reward into BOTH wallets; HUDs show own
   assert(dh.cr >= reward.cr && dh.xp >= reward.xp, `host wallet did not get the full reward: ${JSON.stringify(dh)}`);
   assert(dc.cr === dh.cr && dc.xp === dh.xp, `client wallet should get the same full reward as the host: ${JSON.stringify(dc)} vs ${JSON.stringify(dh)}`);
   const w = await walletsAgree();
-  const hudSynced = () => document.querySelector('.hud-tr .credits')?.textContent === String(window.__GAME__.ctx.economy.credits);
+  // HUD shows wallet as en-US grouped digits in .cv / .xv
+  const hudSynced = () => (document.querySelector('.cv')?.textContent || '').replace(/,/g, '') === String(window.__GAME__.ctx.economy.credits);
   await until(B, hudSynced, null, 8000, 'client HUD credits refreshed');
   await until(A, hudSynced, null, 8000, 'host HUD credits refreshed');
-  const hudB = await B.evaluate(() => ({ c: document.querySelector('.hud-tr .credits').textContent, x: document.querySelector('.hud-tr .xp').textContent, e: window.__GAME__.ctx.economy.credits }));
-  const hudA = await A.evaluate(() => ({ c: document.querySelector('.hud-tr .credits').textContent, e: window.__GAME__.ctx.economy.credits }));
+  const hudB = await B.evaluate(() => ({ c: document.querySelector('.cv').textContent.replace(/,/g, ''), x: document.querySelector('.xv').textContent.replace(/,/g, ''), e: window.__GAME__.ctx.economy.credits }));
+  const hudA = await A.evaluate(() => ({ c: document.querySelector('.cv').textContent.replace(/,/g, ''), e: window.__GAME__.ctx.economy.credits }));
   assert(hudB.c === String(hudB.e) && hudB.e === w.credits && hudB.x === String(w.xp), `client HUD should show its own wallet: ${JSON.stringify(hudB)} vs ${JSON.stringify(w)}`);
   assert(hudA.c === String(hudA.e) && hudA.c !== hudB.c, `host HUD should show the host's own wallet: ${JSON.stringify(hudA)}`);
   const sq = await A.evaluate((pid) => window.__GAME__.net.roster.find((r) => r.pid === pid)?.credits, PID_B);
