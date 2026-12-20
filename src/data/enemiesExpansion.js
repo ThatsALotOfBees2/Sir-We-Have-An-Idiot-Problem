@@ -292,7 +292,7 @@ export const ENEMIES_EXPANSION = {
   ram: {
     id: 'ram', name: 'Rammer', role: 'Siege Ram',
     desc: 'Charges gates behind a reinforced ram plate. Huge gate damage. Shoot it from the side or rear.',
-    hp: 600, armor: 0.5, speed: 2.4, radius: 1.0, height: 1.8,
+    hp: 600, armor: 0.5, speed: 2.4, radius: 1.3, height: 1.8,
     threat: 5, weight: 3, minRound: 8, xp: 18, credits: 22, maxAlive: 4,
     targets: 'gate', aggroRange: 6,
     attack: { type: 'melee', damage: 40, range: 2, cooldown: 1.8, windup: 0.5 },
@@ -307,7 +307,7 @@ export const ENEMIES_EXPANSION = {
     hp: 300, armor: 0.3, speed: 2.4, radius: 0.65, height: 2.1,
     threat: 3, weight: 3, minRound: 10, xp: 12, credits: 15, pack: 3,
     targets: 'gate', aggroRange: 8,
-    attack: { type: 'melee', damage: 26, range: 2.4, cooldown: 1.4, windup: 0.4 },
+    attack: { type: 'melee', damage: 26, range: 2.5, cooldown: 1.4, windup: 0.4 },
     shield: { hp: 500, arc: 1.5, regenDelay: 5, regenRate: 70 },
   },
   kiln: {
@@ -330,7 +330,7 @@ export const ENEMIES_EXPANSION = {
   breacher: {
     id: 'breacher', name: 'Breacher', role: 'Drill Ram',
     desc: 'Treaded drill rig built to bore through gates. 70% armour from the front; hit its engine.',
-    hp: 2600, armor: 0.7, speed: 1.7, radius: 1.6, height: 2.8,
+    hp: 2600, armor: 0.7, speed: 1.7, radius: 2.0, height: 2.8,
     threat: 14, weight: 1.5, minRound: 20, xp: 60, credits: 65, maxAlive: 2,
     targets: 'gate', aggroRange: 5,
     attack: { type: 'melee', damage: 30, range: 2.6, cooldown: 0.35, windup: 0.1 },
@@ -340,7 +340,7 @@ export const ENEMIES_EXPANSION = {
   ironclad: {
     id: 'ironclad', name: 'Ironclad', role: 'Elite Brute',
     desc: 'Veteran Crusher in riveted plate. Charges, then slams.',
-    hp: 2400, armor: 0.65, speed: 2.4, radius: 1.1, height: 3.2,
+    hp: 2400, armor: 0.65, speed: 2.4, radius: 1.5, height: 3.4,
     threat: 15, weight: 1.5, minRound: 22, xp: 70, credits: 75, maxAlive: 2,
     targets: 'gate', aggroRange: 12,
     attack: { type: 'melee', damage: 110, range: 3, cooldown: 2.2, windup: 0.8, splashRadius: 4.5 },
