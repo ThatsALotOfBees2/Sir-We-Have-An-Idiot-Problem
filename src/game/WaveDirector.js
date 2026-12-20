@@ -21,7 +21,7 @@ export class WaveDirector {
     ctx.events.emit('pregame:start', { duration: this.timer });
     setTimeout(() => ctx.events.emit('announce', { title: 'HOLD THE LINE', subtitle: `Robots inbound — ${Math.ceil(this.timer)}s to prepare. [B] Supply panel`, kind: 'info' }), 300);
   }
-  get toSpawn() { return this.remote ? this._remoteToSpawn || 0 : this.queue.length; }
+  get toSpawn() { return this.remote ? this._remoteToSpawn || 0 : this.queue.reduce((n, q) => n + (ENEMIES[q[0] === '*' ? q.slice(1) : q]?.pack || 1), 0); }
   get aliveCount() { return this.remote ? this._remoteAlive ?? this.ctx.enemies.count() : this.ctx.enemies.count(); }
 
   /** Player ready-up. In co-op this is a vote (round starts when the whole squad is ready). */
@@ -155,8 +155,10 @@ export class WaveDirector {
       const entry = this.queue[0];
       const mini = entry[0] === '*', id = mini ? entry.slice(1) : entry;
       const d = ENEMIES[id];
-      const alive = d.maxAlive ? ctx.enemies.list.filter((e) => e.typeId === id).length : 0;
-      if (!d.maxAlive || alive < d.maxAlive) {
+      const alive = d.maxAlive ? ctx.enemies.list.filter((e) => e.typeId === id && !e.holo).length : 0;
+      const n0 = d.pack || 1;
+      if (n0 > 1 && ctx.enemies.count() + n0 > cap + 2) { /* wait for room for the whole pack */ }
+      else if (!d.maxAlive || alive < d.maxAlive) {
         this.queue.shift();
         if (mini) {
           ctx.events.emit('announce', { title: d.name.toUpperCase(), subtitle: `WARNING: ${d.role.toUpperCase()} INBOUND`, kind: 'boss' });
@@ -171,6 +173,11 @@ export class WaveDirector {
       } else this.queue.push(this.queue.shift());
       const k = clamp((this.round - 1) / 25, 0, 1);
       this.spawnT = lerp(BALANCE.spawnInterval[0], BALANCE.spawnInterval[1], k) * (0.6 + Math.random() * 0.8);
+    }
+    // the wave is spent: leftover mines / sentry nests / gnats / decoys don't hold the round open
+    if (!this.queue.length && ctx.enemies.count() > 0 && (this._lingerT = (this._lingerT || 0) - dt) <= 0) {
+      this._lingerT = 0.5;
+      if (ctx.enemies.list.every((e) => e.holo || (e.def.summonOnly && e.def.lifetime))) for (const e of [...ctx.enemies.list]) ctx.enemies.damage(e, 1e9, { source: 'self', quiet: true, type: 'energy' });
     }
     if (!this.queue.length && ctx.enemies.count() === 0) this._endRound();
   }

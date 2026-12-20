@@ -60,6 +60,8 @@ export class EnemyManager {
     if (this.puppet && opts.netId == null) return null; // co-op client: only the host spawns robots
     const round = ctx.waves?.round || 1;
     const hpScale = BALANCE.enemyHpScale(round, ctx.difficulty) * (def.boss ? 1 + Math.max(0, round - 10) / 30 : 1); // bosses: extra toughness only after the first boss round (r10 x1, r20 x1.33, r30 x1.67)
+    // a mini-boss on its guaranteed debut round (before it joins the regular pool) is a lighter version
+    const early = opts.isBoss && def.miniBossRound && round < def.minRound ? 0.6 : 1;
     const rig = createRobot(typeId);
     const world = ctx.world;
     const pathDist = opts.pathDist ?? rand(0, 4);
@@ -68,9 +70,9 @@ export class EnemyManager {
     const holo = opts.holo || null;
     const e = {
       id: opts.netId ?? NEXT_ID++, typeId, def, rig, position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: opts.yaw ?? 0,
-      hp: def.hp * hpScale, maxHp: def.hp * hpScale, alive: true, pathDist, lateral, state: 'walk',
+      hp: def.hp * hpScale * early, maxHp: def.hp * hpScale * early, alive: true, pathDist, lateral, state: 'walk',
       target: null, stunTimer: 0, flying: !!def.flying, radius: def.radius, height: def.height,
-      shieldHp: def.shield ? def.shield.hp * hpScale : 0, shieldMax: def.shield ? def.shield.hp * hpScale : 0, shieldRegenT: 0,
+      shieldHp: def.shield ? def.shield.hp * hpScale * early : 0, shieldMax: def.shield ? def.shield.hp * hpScale * early : 0, shieldRegenT: 0,
       isBoss: !!def.boss || !!opts.isBoss, cloak: def.cloak ? 1 : 0, cloakLook: def.cloak ? 1 : 0, revealT: 0,
       cooldown: rand(0.5, 1.5), windup: 0, burstLeft: 0, burstT: 0, attackKind: null, secondaryCd: def.secondary ? rand(3, 5) : 4, summonCd: def.summon ? def.summon.cooldown * rand(0.4, 0.8) : 0,
       dmgScale: BALANCE.enemyDamageScale(round, ctx.difficulty), hitFlash: 0,
@@ -86,7 +88,7 @@ export class EnemyManager {
       lifeT: holo ? holo.def.holo.life : def.lifetime || 0, holo: !!holo, ownerId: opts.owner?.id || 0, sinceHit: 99,
       upX: 0, upZ: 0, climbY: 0, climbSide: 0, animAcc: 0, lodShadow: true, lodDecal: true,
     };
-    if (holo) { e.hp = e.maxHp = holo.def.holo.hp * Math.sqrt(hpScale); this.fx.makeHolo(rig); }
+    if (holo) { e.hp = e.maxHp = holo.def.holo.hp * Math.sqrt(hpScale); e.shieldHp = e.shieldMax = 0; e.bubbleHp = e.bubbleMax = 0; rig.setShield?.(0); this.fx.makeHolo(rig); }
     if (def.climb) e.climbSide = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
     world.lane.pointAt(pathDist, lateral, e.position);
     if (e.flying) e.position.y = def.hoverHeight;
@@ -181,7 +183,7 @@ export class EnemyManager {
       if (g && g.alive && g.bubbleHp > 0 && (info.part === 'bubble' || !this._shooterInside(g, info))) { this._domeAbsorb(g, amount, info); return -1; }
     }
     let dmg = amount;
-    const armor = Math.min(0.85, def.armor + (e.buffArmor || 0));
+    const armor = Math.max(def.armor, Math.min(0.75, def.armor + (e.buffArmor || 0)));
     if (info.type === 'ballistic') dmg *= 1 - Math.max(0, armor - (info.armorPierce || 0));
     const res = def.resist?.[info.type];
     if (res != null) dmg *= res;
@@ -353,7 +355,7 @@ export class EnemyManager {
    */
   _avoid(e, lane, speed, dt, wantForward) {
     const C = this.ctx.world.colliders;
-    if (!C?.resolve || e.flying || e.isBoss || e.def.climb || e.def.static) return;
+    if (!C?.resolve || e.flying || e.def.boss || e.def.climb || e.def.static) return;
     // progress watchdog: a robot that wants to advance but hasn't for a while tries the
     // other side, and after that ghosts through for a moment (never stuck for good)
     e.stuckT = (e.stuckT || 0) + dt;
@@ -478,7 +480,7 @@ export class EnemyManager {
     // shield / dome regen, self repair
     if (def.shield && e.shieldHp < e.shieldMax) { e.shieldRegenT -= dt; if (e.shieldRegenT <= 0) { e.shieldHp = Math.min(e.shieldMax, e.shieldHp + def.shield.regenRate * dt); e.rig.setShield?.(e.shieldHp / e.shieldMax); } }
     if (def.bubble && e.bubbleHp < e.bubbleMax) { e.bubbleRegenT -= dt; if (e.bubbleRegenT <= 0) e.bubbleHp = Math.min(e.bubbleMax, e.bubbleHp + def.bubble.regenRate * dt); }
-    if (def.regen && e.sinceHit > def.regen.delay && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen.rate * dt);
+    if (def.regen && e.sinceHit > def.regen.delay && e.hp < e.maxHp && !e.holo) e.hp = Math.min(e.maxHp, e.hp + def.regen.rate * (e.maxHp / def.hp) * dt);
     // cloak (look) + concealment (what sentries see: e.cloak > 0.7 = not a valid turret target)
     if (def.cloak) {
       e.revealT -= dt;
@@ -505,8 +507,12 @@ export class EnemyManager {
 
     // blockers: flyers (except bombers), wall climbers and phasing infiltrators ignore gates
     const phasing = def.phase && e.cloakLook > 0.5;
-    const ignoreGates = (e.flying && !def.bombsGates) || def.climb || phasing;
-    const blocker = ignoreGates ? null : ctx.targets.nextBlocker(e.pathDist, e.lateral, def.phase ? 0 : 1.5);
+    let ignoreGates = (e.flying && !def.bombsGates) || def.climb || phasing;
+    let blocker = ignoreGates && !def.climb && !def.phase ? null : ctx.targets.nextBlocker(e.pathDist, e.lateral, def.phase ? 0 : 1.5);
+    if (ignoreGates && blocker) {
+      // climbers and phasers pass gates, but the core has to be fought
+      if (this._isCore(blocker)) ignoreGates = false; else blocker = null;
+    }
     const target = this._pickTarget(e, blocker);
     e.target = target;
     let distToTarget = Infinity;
@@ -648,6 +654,12 @@ export class EnemyManager {
   _supportAbilities(e, dt, target, distToTarget) {
     const ctx = this.ctx, def = e.def;
     if (e.holo) return;
+    if (e.salvoLeft > 0 && (e.salvoT -= dt) <= 0) {
+      const sec = def.secondary, t = e.salvoTarget;
+      e.salvoLeft--; e.salvoT = 0.14;
+      if (t?.alive) this._lob(e, t, { damage: sec.damage, splashRadius: sec.splashRadius, projectileSpeed: 30, visual: 'rocket', color: 0xff8030 }, 3);
+      else e.salvoLeft = 0;
+    }
     if (def.summon) {
       e.summonCd -= dt;
       const sm = def.summon;
@@ -708,7 +720,7 @@ export class EnemyManager {
         e.secondaryCd = sec.cooldown * rand(0.9, 1.1);
         if (sec.type === 'salvo') {
           if (target.kind === 'player' && !this._los(e, target, false)) { e.secondaryCd = 1; return; }
-          for (let i = 0; i < sec.count; i++) setTimeout(() => { if (e.alive && target.alive) this._lob(e, target, { damage: sec.damage, splashRadius: sec.splashRadius, projectileSpeed: 30, visual: 'rocket', color: 0xff8030 }, 3); }, i * 140);
+          e.salvoLeft = sec.count; e.salvoT = 0; e.salvoTarget = target;
           ctx.audio?.play('robot_cannon', { position: e.position, pitch: 1.4 });
           e.rig.summon?.();
         } else {
@@ -838,10 +850,17 @@ export class EnemyManager {
     }
   }
 
+  /** World muzzle position (one matrix update per robot per frame; returns a copy callers may keep). */
   _muzzle(e) {
     const m = e.rig.muzzles?.[0];
-    if (m) { e.rig.root.updateMatrixWorld(true); return m.getWorldPosition(new THREE.Vector3()); }
-    return e.position.clone().setY(e.position.y + e.height * 0.7);
+    if (!m) return e.position.clone().setY(e.position.y + e.height * 0.7);
+    // burst weapons re-attach muzzles[0] per shot, so the cache is keyed on the node too
+    if (e.mzFrame !== this.frame || e.mzNode !== m || !e.mzPos) {
+      e.rig.root.updateMatrixWorld(true);
+      e.mzPos = m.getWorldPosition(e.mzPos || new THREE.Vector3());
+      e.mzFrame = this.frame; e.mzNode = m;
+    }
+    return e.mzPos.clone();
   }
 
   _shoot(e, target) {
@@ -862,7 +881,7 @@ export class EnemyManager {
       ctx.projectiles.spawn({
         team: 'enemy', position: from, velocity: dir.clone().multiplyScalar(atk.projectileSpeed), damage: dmg,
         splashRadius: atk.splashRadius || 0, splashDamage: dmg, type: atk.splashRadius ? 'explosive' : 'energy',
-        visual: atk.visual || 'bolt', color: atk.color, life: 3, radius: 0.12, cosmetic: !!e.holo,
+        visual: atk.visual || 'bolt', color: atk.color, life: 3, radius: 0.12, // decoys fire real (zero-damage, replicated) bolts
       });
     }
     ctx.effects.muzzleFlash(from, _aim, { scale: atk.visual === 'shell' ? 3 : n > 1 ? 1.6 : 0.8, color: atk.color });
@@ -898,7 +917,7 @@ export class EnemyManager {
     // LOD: far / off-screen rigs animate at a lower rate; shadows + decals only up close
     e.animAcc += dt;
     const lod = this._lodOf(e);
-    if (lod <= 1 || ((this.frame + e.id) % lod) === 0 || a.state === 'windup' || e.mode) { e.rig.update(e.animAcc, a); e.animAcc = 0; }
+    if (lod <= 1 || ((this.frame + e.id) % lod) === 0 || a.state === 'windup' || (e.mode && e.mode !== 'deployed' && e.mode !== 'burrowed')) { e.rig.update(e.animAcc, a); e.animAcc = 0; }
     // hit spheres are resolved lazily (hitCentersOf) — only robots a ray/shot actually
     // reaches pay for a matrix update; the renderer updates the rest once per frame anyway
     e.hitDirty = true;
@@ -1025,7 +1044,7 @@ export class EnemyManager {
         n.mode = mode === 'climb' ? '' : mode; n.modeT = nz(r[22]);
         const xf = r[23] | 0;
         n.buffed = xf & 1 ? (xf & 2 ? 0x60ff40 : 0xffa020) : 0;
-        if (xf & 4 && !e.holo) { e.holo = true; this.fx.makeHolo(e.rig); }
+        if (xf & 4 && !e.holo) { e.holo = true; this.fx.makeHolo(e.rig); this._stopLoop(e, 0.05); }
         n.upX = nz(r[24]); n.upZ = nz(r[25]);
       }
       if (e.isBoss) this.bossAlive = e;
@@ -1091,9 +1110,10 @@ export class EnemyManager {
     if (e.untargetable) return 0;
     ctx.net.queueDamage?.(e, amount, info);
     const own = info.source === 'player' || info.source === 'player_safe';
-    if ((info.part === 'shield' && e.shieldHp > 0) || (info.part === 'bubble' && e.bubbleHp > 0)) {
+    const dome = e.protector?.alive && e.protector.bubbleHp > 0 && !this._shooterInside(e.protector, info);
+    if ((info.part === 'shield' && e.shieldHp > 0) || (info.part === 'bubble' && e.bubbleHp > 0) || dome) {
       ctx.effects.sparks(info.point || e.position, 4, 0x9ad0ff);
-      if (info.part === 'bubble') { e.domeHit = 1; ctx.audio?.play('dome_hit', { position: info.point || e.position, volume: 0.5 }); }
+      if (info.part === 'bubble' || dome) { (dome && info.part !== 'bubble' ? e.protector : e).domeHit = 1; ctx.audio?.play('dome_hit', { position: info.point || e.position, volume: 0.5 }); }
       else ctx.audio?.play('hit_armor', { position: e.position });
       if (own) ctx.events.emit('hit:marker', { headshot: false, kill: false, crit: false, armor: true });
       return -1;

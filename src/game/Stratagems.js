@@ -341,7 +341,7 @@ export class Stratagems {
           const nid = NEXT_NID++;
           this.deployables.push({ net: () => this._netRow(nid, 'mine', rig.root, { t }), update: (dt) => {
             t += dt; rig.update?.(dt, { armed: t > 1, time: t });
-            if (t > 1 && alive && ctx.enemies.list.some((e) => !e.flying && e.position.distanceTo(mp) < 1.8)) {
+            if (t > 1 && alive && ctx.enemies.list.some((e) => !e.flying && !e.holo && !e.untargetable && e.position.distanceTo(mp) < 1.8)) {
               alive = false; ctx.projectiles.explode(mp.clone().setY(0.4), P.splashRadius, P.damage, { team: 'player', source: 'stratagem' });
             }
             return alive && t < 300;

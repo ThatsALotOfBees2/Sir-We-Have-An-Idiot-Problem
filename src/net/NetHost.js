@@ -40,8 +40,9 @@ export class NetHost extends NetGame {
     this.fx.installHostHooks();
     for (const name of FWD_EVENTS) this.offs.push(ev.on(name, (p) => this._fwd(name, p)));
     this.offs.push(ev.on('notify', (p) => { if (p?.team) this._fwd('notify', p); }));
-    this.offs.push(ev.on('enemy:killed', ({ enemy, headshot, pid }) => {
-      this.session.broadcast(msg('k', { id: enemy.id, by: pid || 0, hs: headshot ? 1 : 0 }));
+    this.offs.push(ev.on('enemy:killed', ({ enemy, headshot, pid, source }) => {
+      // decoys / self-destructs credit nobody (no healOnKill on clients)
+      this.session.broadcast(msg('k', { id: enemy.id, by: source === 'self' ? 0 : pid || 0, hs: headshot ? 1 : 0 }));
     }));
     this.offs.push(ev.on('mod:purchased', ({ id }) => this.session.broadcast(msg('mod', { id }))));
     for (const p of this.session.players.values()) if (p.pid !== this.selfPid) this._remote(p.pid);

@@ -64,7 +64,7 @@ export const AbilityMethods = {
     this.jammers.length = 0; this.domes.length = 0;
     let auras = 0;
     for (const e of L) {
-      e.buffSpd = 0; e.buffDmg = 0; e.buffArmor = 0; e.buffColor = 0; e.protector = null;
+      e.buffSpd = 0; e.buffDmg = 0; e.buffArmor = 0; e.buffColor = 0; e.buffHeal = 0; e.protector = null;
       if (e.holo) continue;
       if (e.def.jam) this.jammers.push(e);
       if (e.def.bubble && e.bubbleHp > 0 && e.mode !== 'burrowed') this.domes.push(e);
@@ -81,11 +81,12 @@ export const AbilityMethods = {
           if (au.speed) o.buffSpd = Math.max(o.buffSpd, au.speed);
           if (au.damage) o.buffDmg = Math.max(o.buffDmg, au.damage);
           if (au.armor) o.buffArmor = Math.max(o.buffArmor, au.armor);
-          if (au.heal && !this.puppet && o.hp < o.maxHp) o.hp = Math.min(o.maxHp, o.hp + au.heal * dt);
+          if (au.heal) o.buffHeal = Math.max(o.buffHeal, au.heal);
           o.buffColor = au.color || 0xffa020;
         }
       }
     }
+    if (auras && !this.puppet) for (const o of L) if (o.buffHeal > 0 && o.hp < o.maxHp) o.hp = Math.min(o.maxHp, o.hp + o.buffHeal * (o.maxHp / o.def.hp) * dt);
     for (const g of this.domes) {
       const R = g.def.bubble.radius, r2 = R * R;
       for (const o of L) {
@@ -265,7 +266,7 @@ export const AbilityMethods = {
   _tryLeap(e, target, blocker, dist, lane) {
     const cfg = e.def.leap;
     if (!cfg || e.leapCd > 0 || e.windup > 0 || e.burstLeft > 0 || e.channelT > 0) return false;
-    if (cfg.overGates && blocker && isWall(blocker)) {
+    if (cfg.overGates && blocker && isWall(blocker) && !this._isCore(blocker)) {
       const gap = blocker.pathDist - e.pathDist;
       if (gap >= cfg.minRange && gap <= cfg.range * 0.75) {
         this._leapStart(e, blocker.pathDist + 3 + rand(0, 2.5), e.lateral * 0.5 + rand(-1.5, 1.5), lane);
@@ -314,9 +315,12 @@ export const AbilityMethods = {
     e.pathDist -= 1.0; // recoil
   },
 
+  _isCore(t) { const L = this.ctx.chokepoints?.list; return !!L && L.length > 0 && L[L.length - 1].target === t; },
+
   _tryBurrow(e, blocker) {
     const cfg = e.def.burrow;
     if (!cfg || e.burrowCd > 0 || !blocker || blocker.kind !== 'gate' || e.windup > 0 || e.burstLeft > 0) return false;
+    if (this._isCore(blocker)) return false;   // the core has to be fought, not tunnelled past
     const gap = blocker.pathDist - e.pathDist;
     if (gap <= 0 || gap > cfg.trigger) return false;
     e.mode = 'burrow'; e.md.t = 0; e.md.dur = cfg.digTime; e.md.gate = blocker; e.md.dust = 0;
@@ -394,9 +398,11 @@ export const AbilityMethods = {
       this.ctx.audio?.play('robot_laser', { position: e.position, pitch: 0.6 });
     }
   },
-  _endChannel(e) {
+  /** End a channel; `completed` = it ran its full duration (only then does a hack land). */
+  _endChannel(e, completed = false) {
     const ctx = this.ctx, atk = e.def.attack, t = e.chTarget;
-    if (e.channelT > -1 && atk.type === 'hack' && t?.alive && e.channelOk && !e.holo) {
+    e.cooldown = Math.max(e.cooldown, atk.cooldown || 1);
+    if (completed && atk.type === 'hack' && t?.alive && e.channelOk && !e.holo) {
       if (t.kind === 'turret') {
         t.disabledT = Math.max(t.disabledT || 0, atk.disable);
         ctx.events.emit('notify', { text: 'Sentry hacked offline!', kind: 'warn', duration: 1.5, team: true });
@@ -437,7 +443,7 @@ export const AbilityMethods = {
             if (d - (o.radius || 0) > atk.range || o.position.y - e.position.y > 3) continue;
             const dot = (dx * fx + dz * fz) / (d || 1);
             if (d > 1.2 && Math.acos(clamp(dot, -1, 1)) > half) continue;
-            if (o.kind === 'player' && ctx.chokepoints?.shieldBlock(from, ctx.targets.aimPoint(o, _b))) continue;
+            if (ctx.chokepoints?.shieldBlock(from, ctx.targets.aimPoint(o, _b))) continue;
             this._dealTo(e, o, atk.damage * this._dm(e), 'fire', from);
           }
         }
@@ -508,11 +514,11 @@ export const AbilityMethods = {
             if (tick) this._dealTo(e, t, atk.damage * this._dm(e), 'energy', from);
           }
         }
-        if (e.channelT <= 0) this._endChannel(e);
+        if (e.channelT <= 0) this._endChannel(e, true);
         return;
       }
     }
-    if (e.channelT <= 0) this._endChannel(e);
+    if (e.channelT <= 0) this._endChannel(e, true);
   },
 
   /** Instant non-standard attacks: emp, arc, bomb. Returns true if handled. */
