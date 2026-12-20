@@ -142,7 +142,9 @@ export class HUD {
     S($.prompt, 'html', prompt); S($.prompt, 'display', prompt ? 'block' : 'none');
     // death
     S($.death, 'display', p.alive || ctx.game.over ? 'none' : 'flex');
-    if (!p.alive) S($.deathS, 'text', p.lives > 0 ? `Reinforcing in ${Math.max(0, Math.ceil(p.respawnTimer))}s — ${p.lives} left` : 'No reinforcements left');
+    if (!!p.spectating !== $.death.classList.contains('spec')) $.death.classList.toggle('spec', !!p.spectating);
+    if (!p.alive) S($.deathS, 'text', p.lives > 0 ? `Reinforcing in ${Math.max(0, Math.ceil(p.respawnTimer))}s — ${p.lives} left`
+      : p.spectating ? `Spectating ${p.spectating.name}${p.spectating.count > 1 ? ` (${p.spectating.index + 1}/${p.spectating.count}) — [Click] next ally` : ''}` : 'No reinforcements left');
     S($.click, 'display', !ctx.input.locked && !ctx.uiOpen && !ctx.game.over ? 'flex' : 'none');
   }
   dispose() { this.offs.forEach((f) => f()); this.el.remove(); }

@@ -79,6 +79,9 @@
 .dmgdir i { position: absolute; left: -40px; top: -170px; width: 80px; height: 24px; background: radial-gradient(ellipse at center, rgba(255,40,30,.9), transparent 70%); transform-origin: 40px 170px; transition: opacity .6s; }
 .death { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(60, 0, 0, .35); }
 .death .t { font-size: 46px; font-weight: 900; color: var(--bad); letter-spacing: .14em; }
+/* co-op spectate: keep the view clear, caption at the bottom */
+.death.spec { background: none; justify-content: flex-end; padding-bottom: 13vh; }
+.death.spec .t { font-size: 16px; letter-spacing: .3em; opacity: .85; }
 .clicktoplay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.35); font-size: 22px; letter-spacing: .1em; }
 .scope { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0 32vh, #000 32.3vh); }
 .scope::before, .scope::after { content: ''; position: absolute; background: rgba(0,0,0,.85); }
