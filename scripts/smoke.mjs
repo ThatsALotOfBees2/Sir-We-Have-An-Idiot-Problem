@@ -82,7 +82,8 @@ await step('settings: change, rebind, conflict, persist', async () => {
   // reset tabs back to defaults for the rest of the run
   await page.click('[data-nav="settings"]');
   await page.waitForSelector('.set .set-list');
-  for (const t of ['controls', 'gameplay', 'hud']) { await page.click(`.set [data-tab="${t}"]`); await page.click('.set .reset-tab'); await page.click('.set .reset-tab'); }
+  // both clicks in one tick: the confirm window is 3 s of real time, longer than a frame-starved page needs between Playwright clicks
+  for (const t of ['controls', 'gameplay', 'hud']) { await page.click(`.set [data-tab="${t}"]`); await page.evaluate(() => { const r = document.querySelector('.set .reset-tab'); r.click(); r.click(); }); }
   const back = await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('swhaip.profile.v1')).settings; return { fov: st.fov, b: Object.keys(st.bindings).length, hs: st.hudScale }; });
   if (back.fov !== 80 || back.b !== 0 || back.hs !== 1) throw new Error('reset tab failed ' + JSON.stringify(back));
   await page.keyboard.press('Escape');
