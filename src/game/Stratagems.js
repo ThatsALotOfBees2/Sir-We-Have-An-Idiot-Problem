@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { STRATAGEMS } from '../data/stratagems.js';
 import { PROP_FACTORIES } from '../models/props.js';
 import { rand } from '../core/utils.js';
+import { walletFor } from '../net/wallets.js';
 
 const DIR_KEYS = [['stratUp', 'U'], ['stratDown', 'D'], ['stratLeft', 'L'], ['stratRight', 'R']];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -94,7 +95,7 @@ export class Stratagems {
   _throw(id) {
     const ctx = this.ctx, def = STRATAGEMS[id];
     if (ctx.net?.isClient) {
-      // co-op client: the host pays (team credits) when the beacon lands
+      // co-op client: the host charges this player's own wallet when the beacon lands
       if (ctx.economy.credits < this.cost(id)) { ctx.events.emit('notify', { text: 'Not enough Credits', kind: 'error' }); this.ready = null; return; }
     } else if (!ctx.economy.spendCredits(this.cost(id), 'stratagem')) { this.ready = null; return; }
     this.ready = null;
@@ -159,7 +160,7 @@ export class Stratagems {
 
   /**
    * Co-op host: a client's beacon landed. Validates that player's cooldown and
-   * the team credits, pays, and resolves after the call-in delay.
+   * that player's own Credits (net/wallets.js), pays from them, and resolves after the call-in delay.
    * @returns {{ok:boolean, reason?:string, name?:string}}
    */
   remoteCall(pid, id, pos, throwDir) {
@@ -170,8 +171,9 @@ export class Stratagems {
     const cds = this.remoteCooldowns[pid] || (this.remoteCooldowns[pid] = {});
     if ((cds[id] || 0) > 1.0) return { ok: false, reason: `${def.name} is on cooldown` };
     const cost = this.cost(id);
-    if (ctx.economy.credits < cost) return { ok: false, reason: `Need ${cost} Credits for ${def.name}` };
-    ctx.economy.spendCredits(cost, 'stratagem');
+    const wallet = walletFor(ctx, pid);
+    if (!wallet) return { ok: false, reason: 'Unknown player' };
+    if (wallet.credits < cost || !wallet.spendCredits(cost, 'stratagem')) return { ok: false, reason: `Need ${cost} Credits for ${def.name}` };
     cds[id] = this.cooldownOf(id);
     let beacon = null;
     try { beacon = PROP_FACTORIES.beacon({ color: def.color }); beacon.root.position.copy(pos); this.group.add(beacon.root); } catch { beacon = null; }

@@ -20,7 +20,7 @@ import { NetClient } from './NetClient.js';
 import { MAPS } from '../data/maps.js';
 
 const LOBBY_TYPES = new Set(['hello', 'welcome', 'reject', 'lobby', 'setName', 'setReady', 'setLoadout', 'start', 'ping', 'pong', 'kick', 'bye']);
-const QUEUE_KEEP_LATEST = new Set(['s', 'ps', 'w', 'd']); // snapshots: only the newest matters while loading
+const QUEUE_KEEP_LATEST = new Set(['s', 'ps', 'w', 'd', 'wal']); // snapshots: only the newest matters while loading
 
 export class NetSession {
   static async host({ transport = 'peer', code = null, name, profile }) {
