@@ -313,13 +313,13 @@ await step('round, gates, economy, modifiers sync', async () => {
 
 await step('host-side kill pays the full reward into BOTH wallets; HUDs show own wallet', async () => {
   const w0 = await hostWallets();
-  const reward = await A.evaluate(() => {
+  const reward = await A.evaluate(({ km, xm }) => {
     const g = window.__GAME__, ctx = g.ctx, s = ctx.mods.stats;
     const [e] = g.spawn('scrapper', 1, { pathDist: 40 });
     ctx.enemies.damage(e, 1e9, { type: 'energy', source: 'player', point: e.position.clone(), part: 'body' });
     const d = g.enemies.scrapper;
-    return { cr: Math.round(d.credits * s.creditGainMult), xp: Math.round(d.xp * s.xpGainMult) };
-  });
+    return { cr: Math.round(d.credits * km * s.creditGainMult), xp: Math.round(d.xp * xm * s.xpGainMult) };
+  }, { km: BALANCE.killCreditMult ?? 1, xm: BALANCE.killXpMult ?? 1 });
   const w1 = await hostWallets();
   const dh = { cr: w1.host.credits - w0.host.credits, xp: w1.host.xp - w0.host.xp };
   const dc = { cr: w1.client.credits - w0.client.credits, xp: w1.client.xp - w0.client.xp };
