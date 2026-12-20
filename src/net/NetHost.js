@@ -137,7 +137,8 @@ export class NetHost extends NetGame {
       }
       case 'fx': {
         if (!Array.isArray(m.l)) return;
-        const list = m.l.slice(0, 60);
+        // clients only send their own cosmetic visuals: never call-in beacons / flyovers / zones (smoke zones are gameplay)
+        const list = m.l.slice(0, 60).filter((e) => Array.isArray(e) && e[0] !== 'Z' && e[0] !== 'G' && e[0] !== 'B');
         this.fx.apply(list);
         for (const e of list) this.fx.record(e, pid);
         break;

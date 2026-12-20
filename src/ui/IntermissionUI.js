@@ -2,7 +2,8 @@
 // Purchases go through net/supply.js: local in solo / on the host, a request to the host in co-op.
 import { Modal, esc, fmt } from './Modal.js';
 import { BALANCE } from '../data/balance.js';
-import { buySupply } from '../net/supply.js';
+import { buySupply, supplyCost } from '../net/supply.js';
+import { INTERMISSION_SUPPLIES } from '../data/supplies.js';
 import { ico } from './icons.js';
 import { actionKey } from '../core/input.js';
 
@@ -61,6 +62,13 @@ export class IntermissionUI extends Modal {
     const gmax = w.maxGrenades();
     mk('grenade', 'Frag grenade', w.grenades >= gmax ? `Pouch full · ${w.grenades} / ${gmax}` : `+1 frag · carrying ${w.grenades} / ${gmax}`, BALANCE.grenadeCost, 'grenade', w.grenades >= gmax);
     mk('reinforce', 'Reinforcement', `+1 life · ${p.lives} left`, BALANCE.reinforcementCost, 'life', false);
+    // expansion supplies (data/supplies.js): personal unless marked Team
+    for (const sd of INTERMISSION_SUPPLIES) {
+      const c = supplyCost(ctx, sd.id);
+      const need = sd.need ? sd.need(ctx) : true;
+      const note = c < 0 ? ' · nothing to repair' : !need ? ' · already maxed' : sd.id === 'plates' && p.overshield > 0 ? ` · shield ${Math.ceil(p.overshield)}` : '';
+      mk(sd.icon, sd.name, esc(sd.desc) + note, sd.cost, sd.id, c < 0 || !need);
+    }
 
     const foot = this.el.querySelector('.modal-foot');
     const ri = ctx.net?.readyInfo?.();
@@ -88,7 +96,7 @@ export class IntermissionUI extends Modal {
     // co-op: own credits (host-side wallet) / gates / ready count change remotely -> re-render when they do
     if (ctx.net) {
       const ri = ctx.net.readyInfo?.() || {};
-      const sig = `${ctx.economy.credits}|${ctx.chokepoints.list.map((g) => Math.round(g.hp / g.maxHp * 100) + (g.destroyed ? 'x' : '')).join()}|${ctx.player.lives}|${ctx.weapons.grenades}|${ri.ready}/${ri.total}`;
+      const sig = `${ctx.economy.credits}|${ctx.chokepoints.list.map((g) => Math.round(g.hp / g.maxHp * 100) + (g.destroyed ? 'x' : '')).join()}|${ctx.player.lives}|${ctx.weapons.grenades}|${Math.ceil(ctx.player.overshield || 0)}|${Math.ceil(ctx.player.health)}|${ri.ready}/${ri.total}`;
       if (sig !== this._lastSig) { const first = !this._lastSig; this._lastSig = sig; if (!first) { this.render(); return; } }
     }
     const t = mmss(wv.timer);

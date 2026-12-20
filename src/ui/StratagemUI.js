@@ -55,7 +55,7 @@ export class StratagemUI {
       slotsEl.appendChild(cs);
       const it = document.createElement('div');
       it.className = `it ${cat}`;
-      it.innerHTML = `<div class="ic">${ico(stratIcon(d))}</div><div><div class="nm">${esc(d.name)}</div><div class="meta"><span class="cur cur--cr">${ico('cr')}<span class="cv"></span></span><span class="st"></span></div></div><span class="ccode"></span><div class="cdbar" style="display:none"><i></i></div>`;
+      it.innerHTML = `<div class="ic">${ico(stratIcon(d))}</div><div><div class="nm">${esc(d.name)}${d.who ? ` <span class="label">· ${d.who === 'personal' ? 'personal' : d.who === 'squad' ? 'squad' : 'team'}</span>` : ''}</div><div class="meta"><span class="cur cur--cr">${ico('cr')}<span class="cv"></span></span><span class="st"></span></div></div><span class="ccode"></span><div class="cdbar" style="display:none"><i></i></div>`;
       this.$.list.appendChild(it);
       return {
         id, d, cs, cd: cs.querySelector('.cd'), it, cost: it.querySelector('.cur'), cv: it.querySelector('.cv'), st: it.querySelector('.st'),

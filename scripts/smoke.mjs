@@ -319,6 +319,99 @@ await step('towers: each attack tower hurts robots on its own (Mk I)', async () 
   const idle = Object.entries(got.res).filter(([, v]) => !(v > 0)).map(([k]) => k);
   if (idle.length) throw new Error('no damage from ' + idle.join(', '));
 });
+await step('expansion call-ins: every new offense strike damages robots; every new supply works', async () => {
+  // deterministic fixed 60 Hz steps (no wall clock); robots are held in place with a long stun
+  const got = await page.evaluate(async () => {
+    const g = window.__GAME__, { ctx } = g, G = ctx.game, S = ctx.stratagems, lane = ctx.world.lane, P = ctx.player;
+    const { STRATAGEMS, EXPANSION_CALLINS, INTERMISSION_SUPPLIES, buySupply, supplyCost, stratIcon } = g.data;
+    const sim = (sec) => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) G.update(1 / 60); };
+    const V = P.position.constructor;
+    const ids = Object.keys(EXPANSION_CALLINS);
+    const off = ids.filter((id) => STRATAGEMS[id].category === 'offense'), sup = ids.filter((id) => STRATAGEMS[id].category === 'supply');
+    const cp = ctx.chokepoints.list[0].cp, cpd = lane.project(cp.position).dist;
+    const res = {}, bad = [];
+    // ---- offense: two clusters of robots (A at the beacon, B 10 m toward the spawn) incl. a flyer
+    for (const id of off) {
+      g.killAll(); sim(0.3);
+      g.teleport(4); sim(0.2); // player far behind (nukes are lethal to squad-mates)
+      const d = cpd - 35;
+      const foes = [...g.spawn('scrapper', 4, { pathDist: d }), ...g.spawn('brute', 1, { pathDist: d }), ...g.spawn('drone', 1, { pathDist: d }), ...g.spawn('scrapper', 3, { pathDist: d - 10 })].filter(Boolean);
+      sim(0.1);
+      for (const e of foes) { e.stunTimer = 60; }
+      const hp0 = foes.map((e) => e.hp);
+      const z0 = S.zones.length;
+      const at = lane.pointAt(id === 'logic_bomb' ? d + 3 : d, 0);
+      at.y = ctx.world.groundHeight(at.x, at.z);
+      S.debugCall(id, at);
+      sim(id === 'hunter_drones' ? 14 : id === 'sweep_laser' ? 9.5 : 8);
+      const dealt = Math.round(foes.reduce((a, e, i) => a + (hp0[i] - Math.max(0, e.alive ? e.hp : 0)), 0));
+      res[id] = dealt;
+      if (id === 'smoke_screen') {
+        const zs = S.zones.filter((z) => z.type === 'smoke');
+        const from = at.clone().add(new V(-20, 0, 0)).setY(at.y + 1.5), to = at.clone().add(new V(20, 0, 0)).setY(at.y + 1.5);
+        if (!zs.length || !S.smokeBlocks(from, to)) bad.push('smoke: no smoke zone / does not block line of sight');
+        res[id] = `zones ${zs.length}`;
+      } else if (!(dealt > 0)) bad.push(`${id} dealt no damage`);
+    }
+    g.killAll(); sim(0.5);
+    // ---- supply: every new supply call-in on the player
+    g.teleport(1); sim(0.3);
+    const here = () => { const p = P.position.clone(); p.y = ctx.world.groundHeight(p.x, p.z); return p; };
+    const W = ctx.weapons;
+    const check = {
+      ammo_crate: [() => { for (const s of W.slots) if (s) s.reserve = 0; }, () => W.slots[0].reserve > 0],
+      demo_pack: [() => { W.grenades = 0; }, () => W.grenades > 0],
+      med_station: [() => { P.health = 20; }, () => P.health > 40],
+      aegis_plates: [() => { P.overshield = 0; }, () => P.overshield >= 100],
+      stim_cloud: [() => { P.speedBoostT = 0; P.health = 20; }, () => P.speedBoostT > 0 && P.health > 20],
+      lmg_drop: [() => {}, () => W.slots[2]?.def.id === 'lmg_bulwark'],
+      thumper_drop: [() => {}, () => W.slots[2]?.def.id === 'gl_thumper'],
+      lance_drop: [() => {}, () => W.slots[2]?.def.id === 'rail_lance'],
+      gate_crew: [() => { const a = ctx.chokepoints.active(); a.hp = a.maxHp * 0.3; window.__GH = a.hp; }, () => ctx.chokepoints.active().hp > window.__GH + ctx.chokepoints.active().maxHp * 0.4],
+      reinforce_beacon: [() => { window.__LV = P.lives; }, () => P.lives === window.__LV + 1],
+      salvage_cache: [() => { window.__CR = [ctx.economy.credits, ctx.economy.xp]; }, () => ctx.economy.credits - window.__CR[0] === STRATAGEMS.salvage_cache.params.credits && ctx.economy.xp - window.__CR[1] === STRATAGEMS.salvage_cache.params.xp],
+      tower_pulse: [() => { const p = here().add(new V(3, 0, 0)); S.debugCall('sentry_mg', p); sim(0.5); const t = S.towers.list[S.towers.list.length - 1]; t.hp = t.maxHp * 0.2; window.__TW = t; }, () => window.__TW.hp > window.__TW.maxHp * 0.5 && window.__TW.pulseT > 0 && window.__TW.dmgMult > 1.2],
+    };
+    for (const id of sup) {
+      const c = check[id];
+      if (!c) { bad.push(`no smoke check for supply ${id}`); continue; }
+      g.killAll();
+      c[0]();
+      S.debugCall(id, here());
+      sim(id === 'salvage_cache' ? 27 : id === 'gate_crew' ? 13 : id === 'med_station' ? 3 : 1.2);
+      const ok = !!c[1]();
+      res[id] = ok;
+      if (!ok) bad.push(`supply ${id} had no effect`);
+    }
+    // ---- intermission supplies: each charges its price and applies
+    ctx.economy.addCredits(50000, 'debug');
+    for (const sd of INTERMISSION_SUPPLIES) {
+      if (sd.id === 'medkit') P.health = 10;
+      if (sd.id === 'demo') W.grenades = 0;
+      if (sd.id === 'plates') P.overshield = 0;
+      if (sd.id === 'towerkit') { for (const t of S.towers.list) t.hp = t.maxHp * 0.2; }
+      const cost = supplyCost(ctx, sd.id), c0 = ctx.economy.credits, x0 = ctx.economy.xp;
+      const ok = buySupply(ctx, sd.id);
+      const paid = c0 - ctx.economy.credits;
+      const eff = sd.id === 'medkit' ? P.health >= P.maxHealth - 1 : sd.id === 'demo' ? W.grenades > 0 : sd.id === 'plates' ? P.overshield >= 100
+        : sd.id === 'stim' ? P.speedBoostT > 0 && P.armorBuffT > 0 : sd.weapon ? W.slots[2]?.def.id === sd.weapon
+        : sd.id === 'towerkit' ? S.towers.list.some((t) => t.alive && t.hp > t.maxHp * 0.5) : sd.id === 'intel' ? ctx.economy.xp - x0 === sd.xp : true;
+      res['sup:' + sd.id] = `${ok ? 'ok' : 'FAIL'} ${paid}/${cost}`;
+      if (!ok || paid !== cost || cost !== sd.cost || !eff) bad.push(`intermission ${sd.id}: ok ${ok} paid ${paid}/${cost} effect ${eff}`);
+    }
+    // ---- armory / loadout + uplink data: icon, code, desc for every new call-in
+    for (const id of ids) { const d = STRATAGEMS[id]; if (!d.code?.length || !(d.creditCost > 0) || !(d.silverCost > 0) || stratIcon(d) !== id) bad.push(`${id}: data/icon incomplete`); }
+    g.killAll(); sim(1);
+    return { res, bad, zones: S.zones.length, err: window.__LAST_FRAME_ERROR__ || null };
+  });
+  console.log('     callins', Object.entries(got.res).map(([k, v]) => `${k}:${v}`).join(' '));
+  if (got.err) throw new Error(got.err);
+  if (got.bad.length) throw new Error(got.bad.join('; '));
+  await page.evaluate(() => { const { ctx } = window.__GAME__; ctx.game.openModal(ctx.ui.intermission); });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/intermission_supplies.png` });
+  await page.evaluate(() => window.__GAME__.ctx.game.closeModal());
+});
 await step('weapons + shop', async () => {
   await page.evaluate(() => {
     const { ctx } = window.__GAME__;

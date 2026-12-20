@@ -4,6 +4,8 @@
 // from the BUYER's own wallet (net/wallets.js).
 import { BALANCE } from '../data/balance.js';
 import { walletFor } from './wallets.js';
+import { SUPPLY_BY_ID } from '../data/supplies.js';
+import { applyBuff } from '../game/callins/buffs.js';
 
 /** Cost of a supply purchase, or -1 if not possible. */
 export function supplyCost(ctx, kind, gate = -1) {
@@ -16,6 +18,13 @@ export function supplyCost(ctx, kind, gate = -1) {
     case 'ammo': return BALANCE.ammoRefillCost;
     case 'grenade': return BALANCE.grenadeCost;
     case 'life': return BALANCE.reinforcementCost;
+  }
+  const sd = SUPPLY_BY_ID[kind];
+  if (sd) {
+    if (!sd.towers) return sd.cost;
+    const hurt = ctx.net?.isClient ? (ctx.net.deployables?.towers?.() || []).some((t) => t.hp01 < 0.99)
+      : ctx.stratagems?.towers?.list?.some((t) => t.alive && t.hp < t.maxHp - 1);
+    return hurt ? sd.cost : -1;
   }
   return -1;
 }
@@ -30,6 +39,8 @@ export function performSupply(ctx, kind, gate = -1, pid = 0) {
     case 'repair10': cps.repairGate(gate, 0.1); break;
     case 'repairFull': cps.repairGate(gate, 1); break;
     case 'rebuild': cps.rebuildGate(gate); break;
+    case 'towerkit': for (const t of ctx.stratagems.towers.list) if (t.alive) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * SUPPLY_BY_ID.towerkit.towers); break;
+    case 'intel': eco.addXp(SUPPLY_BY_ID.intel.xp, 'supply'); break;
     default: {
       const local = !pid || pid === ctx.net?.selfPid;
       if (local) applyGrant(ctx, { k: kind });
@@ -60,5 +71,12 @@ export function applyGrant(ctx, g) {
       break;
     case 'weapon': if (g.w) w.giveSupportWeapon(g.w); break;
     case 'heal': p.heal(+g.n || 0); break;
+    case 'buff': applyBuff(ctx, g); break;
+    default: {
+      // intermission supplies (data/supplies.js): personal buff or support weapon
+      const sd = SUPPLY_BY_ID[g?.k];
+      if (sd?.grant) applyBuff(ctx, { ...sd.grant, quiet: true });
+      else if (sd?.weapon) w.giveSupportWeapon(sd.weapon);
+    }
   }
 }

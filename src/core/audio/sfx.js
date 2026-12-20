@@ -1397,6 +1397,37 @@ const PLAYER = {
 
 // ================================================================== stratagems
 const STRATS = {
+  // ---- expansion call-ins (data/callins.js) — minimal placeholders
+  // TODO(@aduracak): audio pass
+  nuke_siren: {
+    dur: 3.2, cat: 'stinger', level: 0.7, ref: 40,
+    build(s, o) {
+      const b = bus(s, o, 0.6, 0.4, 2.2, 2.5);
+      for (let i = 0; i < 3; i++) tone(s, b, i * 1.0, { type: 'sawtooth', f: 420, f1: 880, pd: 0.85, a: 0.05, hold: 0.7, d: 0.2, v: 0.4 });
+      nz(s, b, 0, { kind: 'pink', type: 'bandpass', f: 900, q: 1.2, a: 0.2, hold: 2.6, d: 0.3, v: 0.08 });
+    },
+  },
+  // TODO(@aduracak): audio pass
+  nuke_blast: {
+    dur: 4.5, cat: 'boom', level: 1.0, ref: 60,
+    build(s, o) {
+      const b = bus(s, o, 2.6, 0.6, 3.2, 1.6, 0.4);
+      thump(s, b, 0, 70, 18, 2.2, 1.6, 0.6);
+      nz(s, b, 0, { kind: 'brown', type: 'lowpass', f: 1800, f1: 120, a: 0.004, hold: 0.6, d: 3.2, v: 1.4, sweep: 2.5 });
+      nz(s, b, 0.02, { type: 'highpass', f: 2400, a: 0.001, d: 0.5, v: 0.5 });
+      tone(s, b, 0.1, { type: 'sine', f: 42, a: 0.05, hold: 1.2, d: 2.4, v: 0.7 });
+    },
+  },
+  // TODO(@aduracak): audio pass
+  laser_sweep: {
+    dur: 2.6, cat: 'strat', level: 0.62, ref: 22,
+    build(s, o) {
+      const b = bus(s, o, 1.2, 0.35, 1.8, 2.2);
+      tone(s, b, 0, { type: 'sawtooth', f: 1400, f1: 160, pd: 0.5, a: 0.005, hold: 0.1, d: 0.5, v: 0.4 });
+      tone(s, b, 0.35, { type: 'square', f: 96, a: 0.08, hold: 1.6, d: 0.5, v: 0.32 });
+      nz(s, b, 0.35, { type: 'bandpass', f: 3200, q: 2.5, a: 0.08, hold: 1.6, d: 0.4, v: 0.22 });
+    },
+  },
   strat_open: {
     dur: 0.42, cat: 'ui', level: 0.4,
     build(s, o) {

@@ -7,10 +7,20 @@ import { rand } from '../core/utils.js';
 import { walletFor } from '../net/wallets.js';
 import { DEPLOY_KINDS } from '../net/protocol.js';
 import { TowerManager } from './towers/Towers.js';
+import { OFFENSE_HANDLERS } from './callins/offense.js';
+import { SUPPLY_HANDLERS } from './callins/supply.js';
+
+// expansion call-ins (data/callins.js): one handler per kind
+const CALLIN_HANDLERS = { ...OFFENSE_HANDLERS, ...SUPPLY_HANDLERS };
+const ORBITAL_KINDS = new Set(['orbital', 'railcannon']), JET_KINDS = new Set(['airstrike', 'napalm']);
+const ZONE_GEO = new THREE.RingGeometry(0.93, 1, 72).rotateX(-Math.PI / 2);
+const DISC_GEO = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
+ZONE_GEO.userData.shared = true; DISC_GEO.userData.shared = true;
 
 const DIR_KEYS = [['stratUp', 'U'], ['stratDown', 'D'], ['stratLeft', 'L'], ['stratRight', 'R']];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3();
 const q2 = (v) => Math.round(v * 100) / 100;
+export const ZONE_TYPES = ['strike', 'gas', 'smoke', 'fire', 'heal'];
 const BOMB_GAP = 0.11, FLY_SPEED = 42, FLY_HEIGHT = 28;
 let NEXT_NID = 1;
 
@@ -31,6 +41,7 @@ export class Stratagems {
     this.time = 0;
     this.remoteCooldowns = {}; // co-op host: {pid: {id: secondsLeft}}
     this.towers = new TowerManager(ctx, this); // upgradable towers (game/towers/)
+    this.zones = []; // ground telegraphs / area markers {pos, radius, t, life, color, type, mesh} (minimap draws them)
   }
   nextNid() { return NEXT_NID++; }
   /** This peer's player id for ownership (0 solo). */
@@ -109,6 +120,7 @@ export class Stratagems {
     }
     this._updateBeacons(dt);
     this._updatePending(dt);
+    this._updateZones(dt);
     for (let i = this.deployables.length - 1; i >= 0; i--) {
       const d = this.deployables[i];
       if (d.update(dt) === false) { d.remove(); this.deployables.splice(i, 1); }
@@ -159,9 +171,8 @@ export class Stratagems {
           if (ctx.net?.isClient) ctx.net.requestStratagem?.(b.id, p.clone(), b.throwDir);
           else ctx.net?.onBeacon?.(p, b.def.color ?? 0xffcc40, b.def.callInDelay);
           this.pending.push({ id: b.id, def: b.def, position: p.clone(), t: b.def.callInDelay, beacon: b, throwDir: b.throwDir, visualOnly: !!ctx.net?.isClient, paid: b.paid });
-          if (b.def.kind === 'orbital' || b.def.kind === 'railcannon') ctx.audio?.play('orbital_incoming', { position: p });
-          else if (b.def.kind === 'airstrike' || b.def.kind === 'napalm') ctx.audio?.play('jet_flyby');
-          else ctx.audio?.play('pod_incoming', { position: p });
+          this._incoming(b.def, p);
+          if (b.def.zone > 0 && !ctx.net?.isClient) this.addZone(p, b.def.zone, b.def.callInDelay, b.def.color, 'strike'); // clients get it from the host ('Z')
         }
       }
       b.rig.update(dt, { landed: b.landed, time: b.t });
@@ -180,7 +191,7 @@ export class Stratagems {
       }
       p.t -= dt;
       // the gunship comes in low over the beacon and is overhead when the strike resolves
-      if (!p.flyover && !p.visualOnly && (p.def.kind === 'airstrike' || p.def.kind === 'napalm') && p.t <= 1.6) { p.flyover = true; this._flyover(p.def, p.position, p.throwDir, Math.max(0, p.t)); }
+      if (!p.flyover && !p.visualOnly && (JET_KINDS.has(p.def.kind) || p.def.flyover) && p.t <= 1.6) { p.flyover = true; this._flyover(p.def, p.position, p.throwDir, Math.max(0, p.t)); }
       if (p.t <= 0) {
         this.pending.splice(i, 1);
         if (p.beacon) p.beacon.done = true;
@@ -217,10 +228,64 @@ export class Stratagems {
     ctx.net?.onBeacon?.(pos, def.color ?? 0xffcc40, def.callInDelay, pid);
     ctx.events.emit('stratagem:called', { id, position: pos.clone(), pid });
     this.pending.push({ id, def, position: pos.clone(), t: def.callInDelay, beacon: null, throwDir: throwDir.clone(), pid, paid: cost });
-    if (def.kind === 'orbital' || def.kind === 'railcannon') ctx.audio?.play('orbital_incoming', { position: pos });
-    else if (def.kind === 'airstrike' || def.kind === 'napalm') ctx.audio?.play('jet_flyby');
-    else ctx.audio?.play('pod_incoming', { position: pos });
+    this._incoming(def, pos);
+    if (def.zone > 0) this.addZone(pos, def.zone, def.callInDelay, def.color, 'strike');
     return { ok: true, name: def.name };
+  }
+
+  /** Arrival sound for a landed beacon (def.incoming, else by kind). */
+  _incoming(def, pos) {
+    const a = this.ctx.audio, inc = def.incoming || (ORBITAL_KINDS.has(def.kind) ? 'orbital' : JET_KINDS.has(def.kind) ? 'jet' : 'pod');
+    if (inc === 'orbital') a?.play('orbital_incoming', { position: pos });
+    else if (inc === 'jet') a?.play('jet_flyby');
+    else if (inc === 'artillery') { a?.play('orbital_incoming', { position: pos, pitch: 0.85 }); a?.play('mortar_whistle', { position: pos }); }
+    else if (inc === 'siren') { a?.play('nuke_siren', { position: pos }); a?.play('orbital_incoming', { position: pos, pitch: 0.6 }); }
+    else a?.play('pod_incoming', { position: pos });
+  }
+
+  /**
+   * Ground telegraph / area marker (ring + faint disc), also drawn on the minimap. Host/solo:
+   * replicated to co-op clients as NetFx 'Z' (except `exceptPid`, who already shows its own).
+   * type: 'strike' | 'gas' | 'smoke' | 'fire' | 'heal'  (smoke zones block robot line of sight)
+   */
+  addZone(pos, radius, life, color = 0xff5a3c, type = 'strike', replicate = true, exceptPid = 0) {
+    const ctx = this.ctx;
+    if (!(radius > 0) || !(life > 0)) return null;
+    if (replicate && ctx.net?.isHost) ctx.net.fx?.record?.(['Z', q2(pos.x), q2(pos.y), q2(pos.z), q2(radius), color, q2(life), ZONE_TYPES.indexOf(type)], exceptPid);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const dmat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Group();
+    const ring = new THREE.Mesh(ZONE_GEO, mat), disc = new THREE.Mesh(DISC_GEO, dmat);
+    ring.renderOrder = disc.renderOrder = 5;
+    mesh.add(ring, disc);
+    mesh.position.set(pos.x, (ctx.world.groundHeight?.(pos.x, pos.z) ?? pos.y) + 0.12, pos.z);
+    mesh.scale.setScalar(radius);
+    this.group.add(mesh);
+    const z = { pos: pos.clone(), radius, t: 0, life, color, type, mesh, mat, dmat };
+    this.zones.push(z);
+    return z;
+  }
+  _updateZones(dt) {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i];
+      z.t += dt;
+      const k = z.t / z.life;
+      const pulse = z.type === 'strike' ? 0.45 + 0.35 * Math.abs(Math.sin(z.t * (4 + k * 10))) : 0.35;
+      z.mat.opacity = pulse * Math.min(1, (1 - k) * 4);
+      z.dmat.opacity = (z.type === 'strike' ? 0.06 + k * 0.1 : 0.05) * Math.min(1, (1 - k) * 4);
+      if (z.t >= z.life) { this.group.remove(z.mesh); z.mat.dispose(); z.dmat.dispose(); this.zones.splice(i, 1); }
+    }
+  }
+  /** True if the segment a->b passes through an active smoke zone (EnemyManager line of sight). */
+  smokeBlocks(a, b) {
+    for (const z of this.zones) {
+      if (z.type !== 'smoke') continue;
+      const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((z.pos.x - a.x) * dx + (z.pos.z - a.z) * dz) / L2));
+      const px = a.x + dx * t - z.pos.x, pz = a.z + dz * t - z.pos.z;
+      if (px * px + pz * pz < z.radius * z.radius * 0.8 && Math.min(a.y, b.y) < z.pos.y + 7) return true;
+    }
+    return false;
   }
 
   /** Squad members within r of pos: [{pid, local}] (local player only in solo). */
@@ -382,7 +447,11 @@ export class Stratagems {
       case 'turret': this.towers.deploy(def, pos, pid || this.selfPid(), paid); break;
       case 'barricade': this._deployBarricade(def, pos); break;
       case 'shield': this._deployShield(def, pos); break;
-      default: console.warn('[stratagems] unhandled kind', def.kind);
+      default: {
+        const h = CALLIN_HANDLERS[def.kind];
+        if (h) h(this, def, pos.clone(), throwDir && throwDir.lengthSq() > 1e-6 ? throwDir.clone().setY(0).normalize() : new THREE.Vector3(0, 0, 1), pid, paid);
+        else console.warn('[stratagems] unhandled kind', def.kind);
+      }
     }
   }
 
@@ -391,7 +460,7 @@ export class Stratagems {
     const ctx = this.ctx;
     const dir = throwDir.lengthSq() > 0 ? throwDir.clone().setY(0).normalize() : new THREE.Vector3(0, 0, 1);
     // airstrike: overhead the first bomb when it drops; napalm: overhead the impact
-    const first = def.kind === 'airstrike' ? -((def.params.bombs - 1) / 2) * def.params.spacing : 0;
+    const first = def.kind === 'airstrike' ? -((def.params.bombs - 1) / 2) * def.params.spacing : def.kind === 'gunrun' ? -def.params.length / 2 : 0;
     const start = pos.clone().addScaledVector(dir, first - FLY_SPEED * eta).setY(FLY_HEIGHT);
     if (ctx.net?.isHost) ctx.net.fx?.record?.(['G', q2(start.x), q2(start.y), q2(start.z), q2(dir.x), q2(dir.z), q2(eta)]); // co-op: clients see the pass too
     this.spawnFlyover(start, dir, eta);
@@ -480,6 +549,8 @@ export class Stratagems {
     this.deployables = [];
     for (const b of this.beacons) { b.loop?.stop(0.1); b.rig.dispose?.(); }
     this.beacons = [];
+    for (const z of this.zones) { z.mat.dispose(); z.dmat.dispose(); }
+    this.zones = [];
     this.ctx.scene.remove(this.group);
   }
 }
