@@ -1,6 +1,7 @@
 node_modules/
 dist/
 shots/
+shots-coop/
 *.log
 .DS_Store
 projekat-byy-abi/
