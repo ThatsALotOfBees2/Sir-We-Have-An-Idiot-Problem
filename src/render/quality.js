@@ -106,12 +106,13 @@ export function gpuName(renderer = null) {
 
 /** Heuristic preset from the GPU name. */
 export function presetForGpu(name) {
-  const n = name.toLowerCase();
+  const n = name.toLowerCase().replace(/\((r|tm)\)/g, ''); // 'Intel(R) Iris(R) Xe', 'Arc(TM) A770'
   if (!n) return 'medium';
   if (/swiftshader|llvmpipe|software|softpipe|basic render|microsoft basic/.test(n)) return 'low';
   if (/mali|adreno|powervr|videocore|apple a\d|tegra/.test(n)) return 'low';
   if (/rtx\s*(40|50)\d\d|rx\s*(79|78|9[07])\d\d|radeon pro w7/.test(n)) return 'ultra';
   if (/rtx\s*30[789]0|rtx\s*20[78]0/.test(n)) return 'ultra';
+  if (/gtx\s*[5-9]\d\d\b|gt\s*\d{3,4}\b/.test(n)) return 'medium';   // old GeForce (GTX 750 Ti, GT 1030)
   if (/rtx|gtx\s*1[06-9]\d0|gtx\s*16\d0|rx\s*[5-7]\d\d\d|radeon pro|quadro|arc\s*a[57]/.test(n)) return 'high';
   if (/apple m\d (max|ultra|pro)/.test(n)) return 'high';
   if (/apple m\d|apple gpu/.test(n)) return 'medium';
