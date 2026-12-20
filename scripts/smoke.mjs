@@ -367,7 +367,7 @@ await step('expansion call-ins: every new offense strike damages robots; every n
       gate_crew: [() => { const a = ctx.chokepoints.active(); a.hp = a.maxHp * 0.3; window.__GH = a.hp; }, () => ctx.chokepoints.active().hp > window.__GH + ctx.chokepoints.active().maxHp * 0.4],
       reinforce_beacon: [() => { window.__LV = P.lives; }, () => P.lives === window.__LV + 1],
       salvage_cache: [() => { window.__CR = [ctx.economy.credits, ctx.economy.xp]; }, () => ctx.economy.credits - window.__CR[0] === STRATAGEMS.salvage_cache.params.credits && ctx.economy.xp - window.__CR[1] === STRATAGEMS.salvage_cache.params.xp],
-      tower_pulse: [() => { const p = here().add(new V(3, 0, 0)); S.debugCall('sentry_mg', p); sim(0.5); const t = S.towers.list[S.towers.list.length - 1]; t.hp = t.maxHp * 0.2; window.__TW = t; }, () => window.__TW.hp > window.__TW.maxHp * 0.5 && window.__TW.ampT > 0],
+      tower_pulse: [() => { const p = here().add(new V(3, 0, 0)); S.debugCall('sentry_mg', p); sim(0.5); const t = S.towers.list[S.towers.list.length - 1]; t.hp = t.maxHp * 0.2; window.__TW = t; }, () => window.__TW.hp > window.__TW.maxHp * 0.5 && window.__TW.pulseT > 0 && window.__TW.dmgMult > 1.2],
     };
     for (const id of sup) {
       const c = check[id];
