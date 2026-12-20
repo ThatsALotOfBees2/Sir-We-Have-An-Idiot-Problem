@@ -72,6 +72,9 @@ export const GFX_DEFAULTS = {
   gfxBloom: 'preset',     // 'preset'|'on'|'off'
   gfxDynRes: 'preset',    // 'preset'|'on'|'off'
   gfxBrightness: 0,       // exposure offset in stops (-1..1)
+  gfxParticles: 'preset', // 'preset'|'low'|'medium'|'high'  -> particleScale, maxLights
+  gfxFoliage: 'preset',   // 'preset'|'low'|'medium'|'high'  -> grassDensity, detailDensity
+  gfxTextures: 'preset',  // 'preset'|'low'|'high'           -> texRes, anisotropy (applies on the next deploy)
   fxVignette: true,
   fxGrain: true,
   fxChroma: true,
@@ -171,6 +174,10 @@ export function resolveQuality(name, renderer = null, settings = null) {
   if (s.gfxBloom === 'on') q.bloom = true; else if (s.gfxBloom === 'off') q.bloom = false;
   if (s.gfxDynRes === 'on') q.dynRes = true; else if (s.gfxDynRes === 'off') q.dynRes = false;
   q.brightness = Math.max(-1, Math.min(1, +s.gfxBrightness || 0));
+  const TIER = { low: 0, medium: 1, high: 2 };
+  if (s.gfxParticles in TIER) { const t = TIER[s.gfxParticles]; q.particleScale = [0.5, 0.75, 1][t]; q.maxLights = [2, 4, 6][t]; }
+  if (s.gfxFoliage in TIER) { const t = TIER[s.gfxFoliage]; q.grassDensity = [0.25, 0.55, 1][t]; q.detailDensity = [0.35, 0.6, 1][t]; }
+  if (s.gfxTextures === 'low') { q.texRes = '1k'; q.anisotropy = 2; } else if (s.gfxTextures === 'high') { q.texRes = '2k'; q.anisotropy = 16; }
   q.vignette = q.cameraFx && s.fxVignette !== false;
   q.filmGrain = q.cameraFx && s.fxGrain !== false;
   q.chromaticAberration = q.cameraFx && s.fxChroma !== false;

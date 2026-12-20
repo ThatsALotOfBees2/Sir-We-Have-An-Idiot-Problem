@@ -7,11 +7,23 @@ import { MAPS } from '../data/maps.js';
 const KEY = 'swhaip.profile.v1';
 
 export const DEFAULT_SETTINGS = {
-  sensitivity: 1.0,     // multiplier
+  // ---- gameplay
+  sensitivity: 1.0,     // mouse look multiplier
+  adsSensitivity: 1.0,  // extra multiplier while aiming down sights (on top of the zoom-matched scale)
   fov: 80,              // degrees (vertical-ish FOV of main camera)
+  invertY: false,
+  aimMode: 'hold',      // 'hold' | 'toggle'  (src/core/input.js toggle modes)
+  crouchMode: 'hold',   // 'hold' | 'toggle'
+  sprintMode: 'hold',   // 'hold' | 'toggle' (toggle = latched until you stop moving forward)
+  cameraShake: 1,       // 0..1
+  headBob: 1,           // 0..1
+  // ---- audio (0..1)
   masterVolume: 0.8,
   musicVolume: 0.5,
   sfxVolume: 0.9,
+  uiVolume: 0.8,
+  announcerVolume: 1,
+  // ---- graphics
   quality: 'auto',      // 'auto' | 'low' | 'medium' | 'high' | 'ultra'  (src/render/quality.js)
   // graphics overrides (Settings > Graphics; 'preset' = follow the quality preset)
   gfxScale: 1,          // resolution scale 0.5..1
@@ -20,11 +32,30 @@ export const DEFAULT_SETTINGS = {
   gfxAA: 'preset',      // 'preset'|'none'|'fxaa'|'smaa'
   gfxBloom: 'preset',   // 'preset'|'on'|'off'
   gfxDynRes: 'preset',  // 'preset'|'on'|'off'
+  gfxParticles: 'preset', // 'preset'|'low'|'medium'|'high'  (q.particleScale)
+  gfxFoliage: 'preset',   // 'preset'|'low'|'medium'|'high'  (q.grassDensity / detailDensity)
+  gfxTextures: 'preset',  // 'preset'|'low'|'high'           (q.texRes / anisotropy; next deploy)
   gfxBrightness: 0,     // exposure offset in stops, -1..1
   fxVignette: true, fxGrain: true, fxChroma: true, // camera effects
+  fpsLimit: 0,          // 0 = display refresh, else 30/60/120/144 (main loop)
+  showFps: false,
   gfxVersion: 2,
-  invertY: false,
+  // ---- HUD
+  hudScale: 1,          // 0.7..1.3
+  minimap: 'on',        // 'on' | 'off'
+  minimapSize: 'm',     // 's' | 'm' | 'l'
+  crosshairStyle: 'cross', // 'cross' | 'dot' | 'cross-dot' | 'circle' | 'off'
+  crosshairColor: '#ffffff',
+  crosshairSize: 9,     // px
+  hitMarkers: true,
   showDamageNumbers: true,
+  subtitles: true,      // captions for announcer cues
+  // ---- accessibility
+  cvd: 'off',           // 'off' | 'deutan' | 'protan' | 'tritan'  (:root[data-cvd])
+  reduceMotion: false,
+  textScale: 1,         // 1 | 1.15 | 1.3
+  // ---- controls: {action: [primary, alternate]} overrides of core/input.js BINDINGS
+  bindings: {},
 };
 
 function defaults() {
@@ -37,7 +68,7 @@ function defaults() {
     unlocked: { weapons: unlockedWeapons, stratagems: unlockedStrats, maps: unlockedMaps },
     loadout: { primary: 'ar_warden', secondary: 'p_sidekick', stratagems: unlockedStrats.slice(0, LOADOUT_SLOTS), map: 'rust_canyon' },
     stats: { runs: 0, wins: 0, kills: 0, bossesKilled: 0, silverEarned: 0, bestRound: {} },
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, bindings: {} },
   };
 }
 
@@ -80,6 +111,18 @@ export function resetProfile() {
   if (profile) { for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, d); } else profile = d;
   saveProfile();
   return profile;
+}
+
+/** Reset only the settings (keeps silver, unlocks, stats). keys: optional subset to reset. */
+export function resetSettings(keys = null) {
+  const p = loadProfile();
+  for (const k of keys || Object.keys(DEFAULT_SETTINGS)) {
+    if (!(k in DEFAULT_SETTINGS)) continue;
+    const d = DEFAULT_SETTINGS[k];
+    p.settings[k] = d && typeof d === 'object' ? JSON.parse(JSON.stringify(d)) : d;
+  }
+  saveProfile();
+  return p.settings;
 }
 
 export function isUnlocked(kind, id) { return loadProfile().unlocked[kind].includes(id); }
@@ -132,6 +175,7 @@ function migrateSettings(s, raw) {
     s.gfxVersion = 2;
   }
   if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(s.quality)) s.quality = 'auto';
+  s.bindings = s.bindings && typeof s.bindings === 'object' && !Array.isArray(s.bindings) ? { ...s.bindings } : {};
   return s;
 }
 
