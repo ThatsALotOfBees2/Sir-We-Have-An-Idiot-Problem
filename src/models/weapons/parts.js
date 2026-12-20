@@ -82,9 +82,12 @@ export function reflexSight(b, node, z, yBase, { glow = 'g_reticle', mat = 'blac
   // knobs
   b.add(node, mat, xf(cylX(0.006, 0.008, 12), [-ow - 0.003, yBase + 0.012, z]));
   b.add(node, mat, xf(cylY(0.005, 0.006), [0, yBase + 0.011 + h + 0.002, z - len * 0.2]));
-  b.add(node, glow, xf(box(0.004, 0.002, 0.002, 0.0006), [ow - 0.002, yBase + 0.013, z + len * 0.42]));
+  b.add(node, glow, xf(box(0.0008, 0.002, 0.004, 0.0003), [ow + 0.0004, yBase + 0.008, z + len * 0.2]));   // status LED on the outside of the body, not in the window
   const reticle = [0, yBase + 0.011 + h * 0.5, z + len * 0.25];
-  b.add(node, glow, xf(sphere(0.0011, 8, 6), reticle));
+  // holographic reticle: centre dot + thin ring, projected on the glass so it reads at a glance
+  b.add(node, glow, xf(sphere(0.0007, 8, 6), reticle));
+  b.add(node, glow, xf(torusZ(0.0042, 0.00022, 40, 4), reticle));
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) b.add(node, glow, xf(sbox(dx ? 0.0016 : 0.00045, dy ? 0.0016 : 0.00045, 0.0003), [reticle[0] + dx * 0.0052, reticle[1] + dy * 0.0052, reticle[2]]));
   return reticle;
 }
 const cylY = (r, len, seg = 12) => new THREE.CylinderGeometry(r, r, len, seg);
@@ -112,7 +115,13 @@ export function scope(b, node, z0, y, { len = 0.3, r = 0.016, obj = 0.026, mat =
 }
 
 /** Folding iron sight post (front) at z on a rail top y. */
-export function frontPost(b, node, z, y, mat = 'black', glow = 'g_tritium') {
+export function frontPost(b, node, z, y, mat = 'black', glow = 'g_tritium', folded = false) {
+  if (folded) {
+    // flip-up post folded flat under an optic: a low hinge block that stays out of the sight picture
+    b.add(node, mat, xf(box(0.018, 0.006, 0.03, 0.002), [0, y + 0.003, z]));
+    b.add(node, mat, xf(cylX(0.003, 0.02, 10), [0, y + 0.004, z + 0.014]));
+    return;
+  }
   b.add(node, mat, xf(profile(fillet([[-0.012, 0], [0.012, 0], [0.006, 0.026], [-0.004, 0.026]], 0.002), 0.016, 0.002, [[[-0.004, 0.006], [0.004, 0.006], [0.002, 0.02], [-0.002, 0.02]].reverse()]), [0, y, z]));
   b.add(node, mat, xf(box(0.002, 0.012, 0.002, 0.0005), [0, y + 0.018, z]));
   if (glow) b.add(node, glow, xf(sphere(0.0011, 6, 4), [0, y + 0.024, z]));

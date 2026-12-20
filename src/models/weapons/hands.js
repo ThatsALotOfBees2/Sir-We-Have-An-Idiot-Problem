@@ -64,7 +64,7 @@ export function handGeometry(opts) {
   armor.push(xf(box(0.007, ph * 0.72, 0.04, 0.003, 2), [kx + 0.003, pyc, -0.006], [0, -14, 0]));
   armor.push(xf(box(0.008, ph * 0.8, 0.013, 0.0035, 2), [kx + 0.007, pyc + 0.002, B * 0.42], [0, -38, 0]));
   for (let i = 0; i < 2; i++) armor.push(xf(hexX(0.0016, 0.003), [kx - 0.001, pyc - ph * 0.2 + i * ph * 0.4, -0.018]));
-  glow.push(xf(box(0.002, 0.003, 0.012, 0.001), [kx - 0.001, pyc + ph * 0.28, 0.002]));
+  // (no glow strip on the glove: on the support hand it bloomed straight into the sight picture)
   // ---- thumb
   const ty = yTop + 0.004;
   let tp;

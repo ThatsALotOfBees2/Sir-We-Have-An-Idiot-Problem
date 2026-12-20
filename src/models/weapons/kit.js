@@ -169,7 +169,7 @@ export function M(key) {
     case 'sleeveDark': return mk(key, { color: 0x262d24, metalness: 0, roughness: 0.92 });
     // glows (bloom-ready, > 1)
     case 'g_green': return glow(key, 0x5dff8a, 3.2);
-    case 'g_reticle': return glow(key, 0x4dff7a, 4.0);
+    case 'g_reticle': return glow(key, 0x4dff7a, 2.0);   // bright enough to read, low enough not to bloom a halo over the target
     case 'g_cyan': return glow(key, 0x40e8ff, 3.0);
     case 'g_blue': return glow(key, 0x4d8cff, 3.0);
     case 'g_arc': return glow(key, 0x9fd8ff, 2.2);

@@ -39,7 +39,7 @@ export function buildThumper() {
   b.add('body', 'dark', xf(cylZ(0.021, 0.021, 0.004, 20), [0, Y, 0.462]));
   for (let i = 0; i < 5; i++) b.add('body', 'black', xf(torusZ(0.0295, 0.0025, 24, 5), [0, Y, 0.27 + i * 0.035]));
   b.add('body', 'black', xf(box(0.03, 0.008, 0.15, 0.003), [0, Y + 0.033, 0.34]));
-  frontPost(b, 'body', 0.44, Y + 0.03, 'black', 'g_tritium');
+  frontPost(b, 'body', 0.44, Y + 0.03, 'black', null, true);
   b.marker('muzzle', [0, Y, 0.47]);
   // ladder sight (folded) + reflex on top strap
   b.add('body', 'black', xf(box(0.02, 0.006, 0.04, 0.002), [0, Y + 0.04, 0.27]));
