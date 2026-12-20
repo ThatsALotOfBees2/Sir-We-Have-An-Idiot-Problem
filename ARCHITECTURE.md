@@ -621,7 +621,7 @@ strafe roll, slide eye height ≈ 0.87 m with a lean. Sounds: `slide` (scrape), 
 ### D. Viewmodel + gun handling (owner: GUN-ANIM) — `models/weapons/{rig,hands,anim,reloads}.js`, `game/WeaponSystem.js`
 Articulated gloved hands fitted to each gun by a contact solver (`rig.nodes.gripR/gripL`), 2-bone arm IK.
 Skinned realistic arms (`models/player/fpArms.js`, Rocketbox gloves + sleeves from `public/models/player/arms.glb`)
-replace the procedural hand/arm meshes once loaded (`?models=proc` keeps the procedural ones): the hand skeleton is
+replace the procedural robot hand/arm meshes once loaded, opt-in with `?models=real` (default keeps the procedural ones): the hand skeleton is
 measured from the bind pose and passed to `fitGrip(opts, side, skel)`, the rig's Hand objects become mesh-less joint
 frames, and `FPArms.update(hands, arms)` copies wrist / finger / elbow / shoulder frames onto the bones each frame.
 `rig.skinned` tells which is active. Sleeves are tapered and re-weighted at load so the cuffs never cover the hands.

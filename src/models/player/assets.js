@@ -5,8 +5,7 @@
 //   loadSoldier(variant 'a'|'b') -> Promise<{scene, variant}|null>  (template: clone with SkeletonUtils.clone)
 //   loadArms() -> Promise<{scene}|null>                              first-person arms (skinned, arms-only)
 //   loadAnims() -> Promise<THREE.AnimationClip[]|null>               clips baked onto the Rocketbox rig
-//   playerModelsEnabled() -> bool                                    ?models=proc (or localStorage) turns them off
-//   soldierModelsEnabled() -> bool                                   realistic squad-mates, opt-in with ?models=real
+//   playerModelsEnabled() -> bool                                    opt-in with ?models=real (default: robot look)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -19,24 +18,15 @@ const BASE = (() => {
 export const modelUrl = (p) => `${BASE}models/player/${p}`;
 
 let flag = null;
-/** Realistic player models on unless `?models=proc` (or localStorage swhaip.models = 'proc'). */
+/** Realistic player models (squad-mates + first-person arms) are opt-in: `?models=real` (or localStorage
+ *  swhaip.models = 'real'). Default is the procedural robot trooper and robot hands. */
 export function playerModelsEnabled() {
   if (flag !== null) return flag;
   let v = null;
   try { v = new URLSearchParams(location.search).get('models'); } catch { /* no location */ }
   try { v = v || localStorage.getItem('swhaip.models'); } catch { /* no storage */ }
-  flag = v !== 'proc';
+  flag = v === 'real';
   return flag;
-}
-
-/** Realistic third-person soldiers: off by default (squad-mates use the procedural robot trooper).
- *  Opt in with `?models=real` (or localStorage swhaip.models = 'real'). */
-export function soldierModelsEnabled() {
-  if (!playerModelsEnabled()) return false;
-  let v = null;
-  try { v = new URLSearchParams(location.search).get('models'); } catch { /* no location */ }
-  try { v = v || localStorage.getItem('swhaip.models'); } catch { /* no storage */ }
-  return v === 'real';
 }
 
 let loader = null;

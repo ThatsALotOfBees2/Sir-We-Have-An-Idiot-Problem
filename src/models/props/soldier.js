@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { haloSprite } from './kit.js';
 import { procSoldier } from './soldierProc.js';
-import { loadSoldier, loadAnims, soldierModelsEnabled } from '../player/assets.js';
+import { loadSoldier, loadAnims, playerModelsEnabled } from '../player/assets.js';
 import { createSoldierRig } from '../player/soldierRig.js';
 
 let counter = 0;
@@ -34,7 +34,7 @@ export function soldier(opts = {}) {
     });
   }
 
-  const ready = !soldierModelsEnabled() ? Promise.resolve(false) : Promise.all([loadSoldier(variant), loadAnims()]).then(([tpl, clips]) => {
+  const ready = !playerModelsEnabled() ? Promise.resolve(false) : Promise.all([loadSoldier(variant), loadAnims()]).then(([tpl, clips]) => {
     if (disposed || !tpl?.scene || !clips?.length) return false;
     try {
       real = createSoldierRig(tpl.scene, clips, { flash: haloSprite('trooperFlash', 0xffc070, 2.2, 0.35) });
