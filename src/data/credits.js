@@ -8,7 +8,7 @@ export const ABOUT = {
   facts: [
     ['Engine', 'three.js r187 + Vite, plain ES modules'],
     ['Models & animation', 'Procedural, generated in code'],
-    ['Audio & music', 'Procedural Web Audio, synthesised at runtime'],
+    ['Audio & music', 'Recorded weapon & foley samples plus procedural Web Audio (see Sound below)'],
     ['Co-op', 'Host-authoritative, peer-to-peer over WebRTC (PeerJS)'],
     ['Saves', 'Local to this browser (localStorage)'],
   ],
@@ -35,6 +35,9 @@ export const THIRD_PARTY = [
   { group: 'Models & animation', items: [
     { name: 'Soldier models + first-person arms (optional realistic look, ?models=real)', by: 'Microsoft Rocketbox, (c) 2020 Microsoft', license: 'MIT License', href: 'models/LICENSE-ROCKETBOX.md' },
     { name: 'Rifle animations', by: 'Mesh2Motion', license: 'CC0 1.0 (public domain)' },
+  ] },
+  { group: 'Sound', items: [
+    { name: 'Firearm recordings and mechanical foley', by: 'Free Firearm Sound Library', license: 'CC0 1.0 (public domain)', href: 'assets/audio/CREDITS.md' },
   ] },
   { group: 'Libraries', items: [
     { name: 'three.js', by: 'three.js authors', license: 'MIT License', href: 'https://github.com/mrdoob/three.js/blob/dev/LICENSE' },
