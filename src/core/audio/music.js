@@ -22,18 +22,47 @@ const metalHat = (s, dest, t, d, v) => {
   noise(s, dest, t, 'white', 'highpass', 9000, 0.7, 0.0008, d * 0.8, v * 0.6);
 };
 export const DRUM_RECIPES = {
-  mus_kick: D(0.5, 0.95, (s, o) => { const sh = s.shaper(1.5); sh.connect(o); tone(s, sh, 0, 'sine', 160, 45, 0.07, 0.001, 0.35, 1); noise(s, o, 0, 'white', 'highpass', 3000, 0.7, 0.0005, 0.006, 0.4); }),
-  mus_kick_heavy: D(0.8, 1.0, (s, o) => { const sh = s.shaper(3.5); sh.connect(o); tone(s, sh, 0, 'sine', 140, 38, 0.09, 0.001, 0.55, 1.2); tone(s, sh, 0, 'triangle', 280, 60, 0.04, 0.001, 0.06, 0.4); noise(s, o, 0, 'white', 'bandpass', 2500, 1, 0.0005, 0.01, 0.5); }),
-  mus_snare: D(0.5, 0.75, (s, o) => { tone(s, o, 0, 'triangle', 220, 160, 0.05, 0.001, 0.1, 0.7); noise(s, o, 0, 'white', 'bandpass', 3500, 0.7, 0.001, 0.2, 1); noise(s, o, 0, 'white', 'highpass', 7000, 0.7, 0.001, 0.12, 0.4); }),
+  mus_kick: D(0.5, 0.95, (s, o) => {
+    const sh = s.softSat(1.9, 0.14); sh.connect(o);
+    tone(s, sh, 0, 'sine', 165, 44, 0.068, 0.0008, 0.34, 1.05);
+    tone(s, sh, 0, 'triangle', 260, 72, 0.025, 0.0005, 0.045, 0.32);
+    noise(s, o, 0, 'blast', 'bandpass', 3200, 0.9, 0.0004, 0.008, 0.44);
+  }),
+  mus_kick_heavy: D(0.8, 1.0, (s, o) => {
+    const sh = s.softSat(3.4, 0.18); sh.connect(o);
+    s.nwave(sh, 0, { dur: 0.006, peak: 0.85, negRatio: 0.35, drive: 1.6, gain: 0.38 });
+    tone(s, sh, 0, 'sine', 142, 36, 0.088, 0.0008, 0.54, 1.25);
+    tone(s, sh, 0, 'triangle', 280, 58, 0.04, 0.001, 0.06, 0.42);
+    noise(s, o, 0, 'blast', 'bandpass', 2400, 1.0, 0.0005, 0.012, 0.52);
+  }),
+  mus_snare: D(0.5, 0.78, (s, o) => {
+    const sh = s.softSat(1.5, 0.1); sh.connect(o);
+    tone(s, sh, 0, 'triangle', 215, 148, 0.045, 0.0008, 0.095, 0.78);
+    s.modal(sh, 0, { freqs: [360, 680, 1180], decays: [0.06, 0.04, 0.025], gains: [0.22, 0.15, 0.1], excDur: 0.003, q: 16 });
+    noise(s, sh, 0, 'blast', 'bandpass', 3300, 0.75, 0.0008, 0.19, 1.05);
+    noise(s, o, 0, 'white', 'highpass', 7200, 0.7, 0.0008, 0.11, 0.42);
+  }),
   mus_clap: D(0.5, 0.65, (s, o) => { for (const t of [0, 0.011, 0.022]) noise(s, o, t, 'white', 'bandpass', 1500, 1.4, 0.001, 0.012, 1); noise(s, o, 0.03, 'white', 'bandpass', 1400, 1.2, 0.001, 0.2, 1); }),
   mus_hat: D(0.12, 0.35, (s, o) => metalHat(s, o, 0, 0.045, 1)),
   mus_ohat: D(0.5, 0.32, (s, o) => metalHat(s, o, 0, 0.32, 1)),
   mus_shaker: D(0.15, 0.22, (s, o) => noise(s, o, 0.005, 'white', 'bandpass', 7500, 1.2, 0.012, 0.05, 1)),
-  mus_tom: D(0.8, 0.8, (s, o) => { const sh = s.shaper(1.8); sh.connect(o); tone(s, sh, 0, 'sine', 120, 70, 0.15, 0.001, 0.45, 1); noise(s, o, 0, 'pink', 'lowpass', 1200, 0.7, 0.001, 0.05, 0.3); }),
+  mus_tom: D(0.8, 0.82, (s, o) => {
+    const sh = s.softSat(1.9, 0.12); sh.connect(o);
+    tone(s, sh, 0, 'sine', 124, 66, 0.14, 0.001, 0.45, 1.05);
+    tone(s, sh, 0, 'triangle', 220, 118, 0.04, 0.0008, 0.08, 0.34);
+    noise(s, o, 0, 'pink', 'lowpass', 1300, 0.75, 0.001, 0.055, 0.36);
+  }),
   mus_rim: D(0.15, 0.4, (s, o) => { tone(s, o, 0, 'triangle', 1700, 0, 0, 0.0005, 0.06, 1); noise(s, o, 0, 'white', 'bandpass', 3000, 3, 0.0005, 0.03, 0.6); }),
   mus_perc: D(0.4, 0.4, (s, o) => { [1, 2.76, 5.4].forEach((r, i) => tone(s, o, 0, 'sine', 820 * r, 0, 0, 0.0008, 0.18 / (1 + i), 1 / (1 + i))); }),
   mus_crash: D(2.2, 0.38, (s, o) => { metalHat(s, o, 0, 1.6, 0.6); noise(s, o, 0, 'white', 'bandpass', 5000, 0.5, 0.002, 1.8, 1); }),
-  mus_impact: D(3.0, 0.9, (s, o) => { const sh = s.shaper(2); sh.connect(o); s.verb(sh, o, 0.6, 2.5, 1.5, 0.4); tone(s, sh, 0, 'sine', 90, 28, 0.3, 0.002, 1.4, 1.3); noise(s, sh, 0, 'brown', 'lowpass', 400, 0.7, 0.005, 1.2, 1); noise(s, sh, 0, 'white', 'lowpass', 3000, 0.7, 0.001, 0.25, 0.4); }),
+  mus_impact: D(3.0, 0.92, (s, o) => {
+    const sh = s.softSat(2.3, 0.2); sh.connect(o);
+    s.verb(sh, o, 0.6, 2.5, 1.5, 0.42);
+    s.nwave(sh, 0, { dur: 0.015, peak: 1.0, negRatio: 0.45, drive: 2.2, gain: 0.65 });
+    tone(s, sh, 0, 'sine', 92, 26, 0.32, 0.0015, 1.4, 1.35);
+    noise(s, sh, 0, 'brown', 'lowpass', 420, 0.7, 0.005, 1.25, 1.05);
+    noise(s, sh, 0, 'blast', 'lowpass', 2800, 0.7, 0.001, 0.26, 0.48);
+  }),
 };
 const LANES = { k: 'mus_kick', K: 'mus_kick_heavy', s: 'mus_snare', c: 'mus_clap', h: 'mus_hat', H: 'mus_ohat', z: 'mus_shaker', t: 'mus_tom', r: 'mus_rim', p: 'mus_perc', C: 'mus_crash', I: 'mus_impact' };
 const VEL = { x: 1, X: 1.25, o: 0.7, g: 0.35, '.': 0, '-': 0 };

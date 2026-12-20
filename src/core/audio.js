@@ -20,7 +20,7 @@
 import { SOUNDS, RENDER_ORDER } from './audio/sfx.js';
 import { DRUM_RECIPES, createMusic, TRACK_NAMES } from './audio/music.js';
 import { createLibrary, postMode } from './audio/render.js';
-import { reverbIR } from './audio/dsp.js';
+import { envReverbIR, ENV_REVERB_PRESETS } from './audio/dsp.js';
 
 const ALL = { ...SOUNDS, ...DRUM_RECIPES };
 const PUBLIC_NAMES = Object.keys(SOUNDS);
@@ -50,6 +50,18 @@ export function createAudio() {
   const voices = [];
   const loops = new Set();
   let ac = null, N = null, music = null, wantMusic = null, intensity = 1;
+  let currentEnv = 'rust_canyon';
+
+  function applyEnvironment(mapId) {
+    const id = ENV_REVERB_PRESETS[mapId] ? mapId : 'rust_canyon';
+    currentEnv = id;
+    if (!ac || !N?.cv) return;
+    const p = ENV_REVERB_PRESETS[id];
+    N.cv.buffer = envReverbIR(ac, id);
+    N.verbHp.frequency.value = p.hp;
+    N.verbLp.frequency.value = p.lp;
+    N.verbGain.gain.setTargetAtTime(p.gain, ac.currentTime, 0.08);
+  }
 
   function warnOnce(kind, name) {
     const k = kind + name;
@@ -68,20 +80,23 @@ export function createAudio() {
     N.master = g(vols.master); N.master.connect(ac.destination);
     N.clip = ac.createWaveShaper(); N.clip.curve = softClipCurve(); N.clip.connect(N.master);
     N.limiter = ac.createDynamicsCompressor();
-    N.limiter.threshold.value = -3; N.limiter.knee.value = 0; N.limiter.ratio.value = 20; N.limiter.attack.value = 0.002; N.limiter.release.value = 0.12;
+    N.limiter.threshold.value = -2.0; N.limiter.knee.value = 0; N.limiter.ratio.value = 20; N.limiter.attack.value = 0.003; N.limiter.release.value = 0.10;
     N.limiter.connect(N.clip);
     N.comp = ac.createDynamicsCompressor();
-    N.comp.threshold.value = -14; N.comp.knee.value = 12; N.comp.ratio.value = 3; N.comp.attack.value = 0.004; N.comp.release.value = 0.22;
+    N.comp.threshold.value = -15; N.comp.knee.value = 10; N.comp.ratio.value = 2.8; N.comp.attack.value = 0.014; N.comp.release.value = 0.18;
     N.comp.connect(N.limiter);
     N.mix = g(0.9); N.mix.connect(N.comp);
     N.sfx = g(vols.sfx); N.sfx.connect(N.mix);
     N.duck = g(1); N.duck.connect(N.mix);
     N.music = g(vols.music); N.music.connect(N.duck);
-    // shared world reverb for sfx (outdoor canyon-ish: short-medium, darkish)
+    // shared per-map world reverb for sfx
     N.verbIn = g(1);
-    const cv = ac.createConvolver(); cv.normalize = false; cv.buffer = reverbIR(ac, 2.4, 2.0, 0.45, 3);
-    const vlp = ac.createBiquadFilter(); vlp.type = 'highpass'; vlp.frequency.value = 180;
-    N.verbIn.connect(vlp); vlp.connect(cv); cv.connect(N.sfx);
+    N.verbHp = ac.createBiquadFilter(); N.verbHp.type = 'highpass'; N.verbHp.frequency.value = 165;
+    N.verbLp = ac.createBiquadFilter(); N.verbLp.type = 'lowpass'; N.verbLp.frequency.value = 6500;
+    N.cv = ac.createConvolver(); N.cv.normalize = false;
+    N.verbGain = g(0.92);
+    N.verbIn.connect(N.verbHp); N.verbHp.connect(N.verbLp); N.verbLp.connect(N.cv); N.cv.connect(N.verbGain); N.verbGain.connect(N.sfx);
+    applyEnvironment(currentEnv);
     ac.onstatechange = () => { if (ac.state === 'running') resumeWanted(); };
     return true;
   }
@@ -157,23 +172,33 @@ export function createAudio() {
     lastPlay.set(name, now);
     const jitter = def.jitter ? 1 + (Math.random() * 2 - 1) * def.jitter : 1;
     const rate = Math.max(0.1, Math.min(4, fin(opts.pitch, 1) * jitter));
+    const gainVar = (def.cat === 'weapon' || def.cat === 'step' || def.cat === 'impact') ? (0.94 + Math.random() * 0.12) : 1;
     const src = ac.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
-    const g = ac.createGain(); g.gain.value = vol;
+    const g = ac.createGain(); g.gain.value = vol * gainVar;
     src.connect(g);
-    let tail = g, lp = null, pan = null;
+    let tail = g, shelf = null, lp = null, pan = null;
+    if (def.cat === 'weapon') {
+      shelf = ac.createBiquadFilter();
+      shelf.type = 'highshelf';
+      shelf.frequency.value = 2800;
+      shelf.gain.value = (Math.random() * 2 - 1) * 1.6;
+      tail.connect(shelf);
+      tail = shelf;
+    }
     if (positional) {
-      if (dist > 16) { lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(1400, 20000 * Math.exp(-(dist - 16) / 55)); tail.connect(lp); tail = lp; }
+      if (dist > 10) { lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(950, 20000 * Math.exp(-(dist - 10) / 48)); tail.connect(lp); tail = lp; }
       pan = makePanner(def, pos.x, pos.y, pos.z);
       tail.connect(pan); pan.connect(N.sfx);
     } else tail.connect(N.sfx);
     let send = null;
-    const wet = (def.verb || 0) * (positional ? Math.min(1, 0.15 + a * 1.4) * (1 + Math.min(1, dist / 40)) * 0.75 : 0.45);
+    const distBoost = (positional && dist > 22 && (def.cat === 'boom' || def.cat === 'weapon')) ? (1 + Math.min(0.65, (dist - 22) / 60)) : 1;
+    const wet = (def.verb || 0) * (positional ? Math.min(1, 0.15 + a * 1.4) * (1 + Math.min(1, dist / 40)) * 0.75 * distBoost : 0.45);
     if (wet > 0.01) { send = ac.createGain(); send.gain.value = wet; g.connect(send); send.connect(N.verbIn); }
     const v = { name, src, g, t0: now, pri };
     voices.push(v); nameCount.set(name, (nameCount.get(name) || 0) + 1);
     src.onended = () => {
       releaseVoice(v);
-      src.disconnect(); g.disconnect(); lp?.disconnect(); pan?.disconnect(); send?.disconnect();
+      src.disconnect(); g.disconnect(); shelf?.disconnect(); lp?.disconnect(); pan?.disconnect(); send?.disconnect();
     };
     src.start(now);
     if (def.duck && vol * a > 0.25) {
@@ -277,6 +302,7 @@ export function createAudio() {
     },
     stopMusic(fade = 1.5) { wantMusic = null; music?.stop(fin(fade, 1.5)); },
     setMusicIntensity(x) { intensity = Math.max(0, Math.min(1, fin(x, 1))); music?.setIntensity(intensity); },
+    setEnvironment(mapId) { applyEnvironment(mapId); },
     updateListener(camera) {
       if (!camera?.matrixWorld) return;
       const e = camera.matrixWorld.elements;
@@ -298,7 +324,7 @@ export function createAudio() {
       if (loops.size) for (const h of loops) serviceLoop(h);
     },
     stats() {
-      return { voices: voices.length, loops: loops.size, realLoops, rendered: library.buffers.size, total: ORDER.length, progress: library.progress(), post: postMode(), state: ac?.state || 'none', track: music?.track || null };
+      return { voices: voices.length, loops: loops.size, realLoops, rendered: library.buffers.size, total: ORDER.length, progress: library.progress(), post: postMode(), state: ac?.state || 'none', track: music?.track || null, env: currentEnv };
     },
   };
 }

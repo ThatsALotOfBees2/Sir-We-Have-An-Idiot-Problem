@@ -171,6 +171,7 @@ export class Game {
     if (dbg.god) ctx.player.god = true;
 
     this._installDebugApi();
+    audio?.setEnvironment?.(this.mapDef.id);
     audio?.playMusic?.('combat', { map: this.mapDef.id });
     events.emit('game:start', { map: this.mapDef });
     return this;
