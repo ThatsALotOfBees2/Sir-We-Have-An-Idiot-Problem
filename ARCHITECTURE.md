@@ -510,7 +510,7 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | H→C | `ps` | all player states @20 Hz `{l:[[pid,{x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out}]]}` |
 | C→H | `p` | own player state @20 Hz `{s}` (host keeps a `ctx.targets` proxy per client) |
 | H→C | `w` | round/economy @5 Hz `{st,r,tr,tm,ts,ac,boss,g:[[hp,max,dead]],ai,cr,xp,of,pu,rdy,ro}` |
-| H→C | `d` | deployables @10 Hz `{l:[[nid,kind,x,y,z,yaw,aimYaw,aimPitch,hp01,t,firing,fireSeq,param]]}` |
+| H→C | `d` | deployables @10 Hz `{l:[[nid,kind,x,y,z,yaw,aimYaw,aimPitch,hp01,t,firing,fireSeq,param(,tier,owner,spent,charge,active,dead)]]}` — towers and their units add the 6 tower fields (protocol v2) |
 | both | `fx` | cosmetic batch @20 Hz (see NetFx.js header: explosion, beam/laser, tracer, muzzle, fire, smoke, positional sound, projectile, beacon); host relays client fx to the other clients |
 | H→C | `ev` | forwarded event `{n, p}`: announce, notify (team), round/intermission/pregame events |
 | H→C | `mod` | team modifier bought `{id}` — every peer runs `mods.apply(id)` (per-player side effects) |
@@ -519,6 +519,7 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | C→H | `dmg` | damage requests (every frame with hits) `{l:[[enemyId, amount, type, part, flags(1 head,2 crit,4 splash), armorPierce, px,py,pz]]}` |
 | C→H | `strat` | beacon landed `{id,x,y,z,dx,dz}` → `sack {ok, reason}` (host checks that player's cooldown + team credits) |
 | C→H | `buyMod` `reroll` `supply` `ready` | requests → `rq {ok, text}` |
+| C→H | `tup` `tsell` | tower upgrade `{nid, tier}` (tier = the one the player saw) / scrap `{nid}` → `rq {ok, text}`; the host validates, pays, applies; the tier reaches everyone through `d` |
 | H→C | `over` | `{won, reason, s: summary}` — results on every peer |
 
 **Flow.** Run end is decided by the host only (core lost, all squad members out of
@@ -655,3 +656,29 @@ the fallback trooper has rough versions.
 (inspect + cancel, fire breaks a sprint with a sprint-out delay and the buffered tap fires, ADS while sliding) and
 one load per preset (`auto` must resolve to `low` on SwiftShader, low/medium/high/ultra render without errors).
 `scripts/coop-smoke.mjs` checks slide / tac-sprint replication (`host_sees_client_{slide,tacsprint}.png`).
+
+## Towers (owner: TOWERS) — `src/data/towers.js`, `src/game/towers/`, `src/models/props/towers/`, `src/ui/TowerUpgradeUI.js`
+30 call-in towers (the 3 original sentries + 27 new), every one upgradable in the field Mk I → Mk V.
+* **Data** `data/towers.js`: `TOWERS[id] = {name, role, model, behavior, code, creditCost, cooldown, silverCost, blurb,
+  base, tiers[4] (cumulative overrides), perks[5], show[]}`; `towerParams(def, tier)` (cached), `upgradeCost(def, tier,
+  creditCost)` = creditCost × `UPGRADE_MULT[tier-1]` (0.7 / 1.1 / 1.6 / 2.4, × `stratagemCostMult`), `SELL_REFUND` 0.5.
+  `data/stratagems.js` generates the call-in entries (kind `turret`, category `tower`) so armory / loadout pick them up.
+* **Runtime** `Stratagems.towers` = `TowerManager`: `deploy(sdef, pos, pid, paid)`, `upgrade(nid, pid, expectTier)`,
+  `sell(nid, pid)` (owner only, 50 % of everything paid), `netRows(out)`, `infoList()`. Towers are permanent until
+  destroyed or scrapped. Each `Tower` drives a behaviour from `game/towers/behaviors.js` (gun, lob, chain, beam, cryo,
+  flame, missile, field, emp, gravity, fence, grinder, aegis, repair, amp, radar, decoy, extractor, minelayer, hive, wall,
+  uplink = orbiting gunship, depot = lane rover, orbital). Targeting uses `enemies.queryInto` on timers and skips dead /
+  cloaked (>0.7) robots; robots attack towers through `ctx.targets`. Status effects: `enemies.applyStatus(e, 'slow' |
+  'vuln' | 'shred', amount, dur)`. Gate shields hook `chokepoints.absorb`.
+* **Credits** only through `game/towers/economy.js` (`canAffordTower`, `spendTowerCredits`, `grantTowerCredits`) —
+  the single place to change for per-player credits.
+* **Models** `PROP_FACTORIES.tower_*` built on `towerKit.js` (`towerRig`, `attachTierKit`): `rig.setTier(t, animate)`,
+  `rig.tier`, `rig.muzzles` / `rig.activeMuzzles`, `update(dt, {aimYaw, aimPitch, firing, hp01, deployT, charge, active,
+  radius, spin, speed, tier})`. Shared tier kit: Mk II plating, Mk III coils, Mk IV radar mast, Mk V anti-grav hover +
+  holo rings; tier colours white / green / blue / violet / gold. The original `turret_*` rigs get the kit too.
+  Units: `tower_craft` (gunship), `tower_rover`, `tower_drone`. Viewer: `viewer.html?kind=towers&tier=5[&ids=a,b]`.
+* **UI** `TowerUpgradeUI`: look at a tower within 5 m → prompt; tap E = card (stats now → next, Upgrade [E], Scrap [X]
+  twice), hold E = upgrade. Co-op clients send `tup` / `tsell`.
+* **Tests** `scripts/smoke.mjs`: deploys all 30, upgrades each to Mk V (exact charges), sells (refund), checks every
+  attack tower damages robots alone at Mk I and that the gunship and rover deal damage. `scripts/coop-smoke.mjs`: client
+  upgrades Mk I → V, tier + model replicate, owner-only scrap, gunship and rover replicate.

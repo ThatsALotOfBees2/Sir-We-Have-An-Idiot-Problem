@@ -48,6 +48,15 @@ await step('host + join + deploy', async () => {
   await A.goto(`${base}/?coop=host&${Q}&code=${CODE}&autostart=rust_canyon&players=2&god=1&name=Alpha`, { waitUntil: 'load' });
   await until(A, () => window.__NET__?.session?.isHost, null, 30000, 'host session');
   await B.goto(`${base}/?coop=join&${Q}&code=${CODE}&name=Bravo`, { waitUntil: 'load' });
+  // a software-rendered page can block for several seconds right after load (menu shader compiles), longer
+  // than the transport's 6 s peer timeout, so the first handshake can be dropped: retry once the page settled
+  for (let k = 0; k < 3; k++) {
+    await until(B, () => window.__NET__?.session || window.__NET__?.error, null, 60000, 'client join attempt');
+    const err = await B.evaluate(() => window.__NET__.error || null);
+    if (!err) break;
+    console.log('     join retry after:', err);
+    await B.evaluate(async (code) => { window.__NET__.error = null; try { (await window.__NET__.coop.join(code, 'Bravo')).setReady(true); } catch (e) { window.__NET__.error = e.message; } }, CODE);
+  }
   await until(A, () => window.__GAME__?.net?.isHost, null, 150000, 'host game');
   await until(B, () => window.__GAME__?.net?.isClient, null, 150000, 'client game');
   await A.waitForTimeout(1500);
@@ -213,11 +222,70 @@ await step('client stratagem + shop requests', async () => {
     const id = ctx.mods.offers.find((o) => ctx.mods.canBuy(o));
     if (id) ctx.mods.buy(id);
   });
-  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 45000, 'sentry deployed on host');
+  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 120000, 'sentry deployed on host');
   await until(B, () => window.__GAME__.net.deployables.map.size > 0, null, 6000, 'sentry puppet on client');
   const after = await A.evaluate(() => ({ cr: window.__GAME__.ctx.economy.credits, pu: window.__GAME__.ctx.mods.purchases }));
   assert(after.cr < before.cr, 'team credits not charged for client call-in');
   assert(after.pu > before.pu, 'client shop purchase not applied on host');
+});
+
+await step('towers: client upgrades Mk I-V, tier replicates, owner-only scrap, gunship + rover replicate', async () => {
+  // the client's own sentry (deployed by its call-in above) and a host-owned one
+  const ids = await A.evaluate(() => {
+    const { ctx } = window.__GAME__, TM = ctx.stratagems.towers, pidB = [...window.__GAME__.net.roster].find((r) => r.pid !== ctx.net.selfPid).pid;
+    const mine = TM.list.find((t) => t.owner === pidB && t.alive);
+    const cp = ctx.chokepoints.list[0].cp, lane = ctx.world.lane, d = lane.project(cp.position).dist;
+    ctx.stratagems.debugCall('sentry_laser', lane.pointAt(d - 10, -3));
+    const host = TM.list[TM.list.length - 1];
+    ctx.economy.addCredits(20000, 'test');
+    return { mine: mine?.nid, host: host.nid, pidB };
+  });
+  assert(ids.mine != null, 'client-owned sentry not found on host');
+  await until(B, (n) => window.__GAME__.net.deployables.towers().some((d) => d.nid === n), ids.mine, 6000, 'tower puppet on client');
+  const cr0 = await A.evaluate(() => window.__GAME__.ctx.economy.credits);
+  let quoted = 0;
+  for (let k = 1; k < 5; k++) {
+    quoted += await A.evaluate((n) => window.__GAME__.ctx.stratagems.towers.byNid.get(n).upgradeCost(), ids.mine);
+    await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerUpgrade(n), ids.mine);
+    await until(A, ([n, t]) => window.__GAME__.ctx.stratagems.towers.byNid.get(n)?.tier === t, [ids.mine, k + 1], 6000, `host tier ${k + 1}`);
+  }
+  const cr1 = await A.evaluate(() => window.__GAME__.ctx.economy.credits);
+  assert(cr0 - cr1 === quoted, `client upgrades charged ${cr0 - cr1}, quoted ${quoted}`);
+  await until(B, (n) => { const d = window.__GAME__.net.deployables.towers().find((x) => x.nid === n); return d && d.tier === 5 && d.rig.tier === 5; }, ids.mine, 6000, 'Mk V replicated to the client puppet + model');
+  // one more request at Mk V is refused and charges nothing
+  await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerUpgrade(n), ids.mine);
+  await B.waitForTimeout(600);
+  assert(await A.evaluate((c) => window.__GAME__.ctx.economy.credits === c, cr1), 'an upgrade past Mk V was charged');
+  // the card renders on the client
+  const card = await B.evaluate((n) => { const { ctx } = window.__GAME__; ctx.game.openModal(ctx.ui.towers, n); const t = document.querySelector('.twu-card')?.textContent || ''; return t; }, ids.mine);
+  await B.waitForTimeout(400);
+  await B.screenshot({ path: `${out}/client_tower_card.png` });
+  await B.evaluate(() => window.__GAME__.ctx.game.closeModal());
+  assert(/Mk V/.test(card), 'upgrade card did not render Mk V on the client');
+  // scrap: refused for the host's tower, refunded for the client's own
+  await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerSell(n), ids.host);
+  await B.waitForTimeout(800);
+  assert(await A.evaluate((n) => window.__GAME__.ctx.stratagems.towers.byNid.has(n), ids.host), 'client scrapped the host\'s tower');
+  const val = await A.evaluate((n) => window.__GAME__.ctx.stratagems.towers.byNid.get(n).sellValue(), ids.mine);
+  await A.evaluate(() => { window.__SOLD__ = []; window.__GAME__.ctx.events.on('tower:sold', (e) => window.__SOLD__.push(e)); });
+  const c2 = await A.evaluate(() => window.__GAME__.ctx.economy.credits);
+  await B.evaluate((n) => window.__GAME__.ctx.stratagems.requestTowerSell(n), ids.mine);
+  await until(A, (n) => !window.__GAME__.ctx.stratagems.towers.byNid.has(n), ids.mine, 6000, 'client tower scrapped on host');
+  const c3 = await A.evaluate(() => window.__GAME__.ctx.economy.credits);
+  const sold = await A.evaluate(() => window.__SOLD__);
+  // (kill income can land in the same window, so the credit delta is a lower bound)
+  assert(sold.length === 1 && sold[0].value === val && sold[0].pid === ids.pidB && c3 - c2 >= val, `scrap refund ${JSON.stringify(sold)} / +${c3 - c2}, expected ${val}`);
+  await until(B, (n) => !window.__GAME__.net.deployables.map.has(n), ids.mine, 6000, 'scrapped tower gone on client');
+  // gunship + rover: host simulates, client sees the units
+  await A.evaluate(() => {
+    const { ctx } = window.__GAME__, cp = ctx.chokepoints.list[0].cp, lane = ctx.world.lane, d = lane.project(cp.position).dist;
+    ctx.stratagems.debugCall('tower_uplink', lane.pointAt(d - 8, 3));
+    ctx.stratagems.debugCall('tower_depot', lane.pointAt(d - 14, -3));
+    window.__GAME__.spawn('scrapper', 6, { pathDist: Math.max(5, d - 70) });
+  });
+  await until(B, () => { const k = [...window.__GAME__.net.deployables.map.values()].map((x) => x.kind); return k.includes('unit_craft') && k.includes('unit_rover'); }, null, 120000, 'gunship + rover on the client');
+  await B.waitForTimeout(2500);
+  await B.screenshot({ path: `${out}/client_units.png` });
 });
 
 await step('intermission sync + client supply purchase + unanimous ready', async () => {

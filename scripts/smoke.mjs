@@ -100,6 +100,103 @@ await step('stratagems', async () => {
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}/stratagems.png` });
 });
+await step('towers: deploy all, upgrade Mk I-V, damage, sell', async () => {
+  // deterministic: fixed 60 Hz Game.update steps (no wall-clock), robots marched through a tower gauntlet
+  const got = await page.evaluate(async () => {
+    const g = window.__GAME__, { ctx } = g, G = ctx.game, TM = ctx.stratagems.towers, lane = ctx.world.lane;
+    const ids = Object.keys(TM.defs), MAX_TIER = TM.maxTier;
+    const sim = (sec) => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) G.update(1 / 60); };
+    g.killAll(); g.teleport(0); sim(0.5);
+    for (const t of [...TM.list]) t.remove?.();
+    TM.list.length = 0; TM.byNid.clear();
+    const cp = ctx.chokepoints.list[0].cp, cpd = lane.project(cp.position).dist;
+    ctx.economy.addCredits(2e6, 'debug');
+    const placed = {};
+    ids.forEach((id, i) => {
+      const side = i % 2 ? 1 : -1, k = i >> 1, d = cpd - 12 - k * 4.6, w = lane.widthAt(d);
+      let lat = side * (w / 2 - 1.2);
+      if (id === 'tower_wall') lat = 0;
+      const pos = lane.pointAt(id === 'tower_wall' ? cpd - 6 : d, lat);
+      ctx.stratagems.debugCall(id, pos);
+      placed[id] = TM.list[TM.list.length - 1]?.nid;
+    });
+    sim(1.5);
+    const deployed = TM.list.filter((t) => t.alive).length;
+    // upgrade everything to Mk V: every step must charge exactly the quoted cost
+    const bad = [];
+    let charged = 0;
+    for (const t of TM.list) {
+      for (let k = t.tier; k < (MAX_TIER || 5); k++) {
+        const c0 = ctx.economy.credits, cost = t.upgradeCost(), r = TM.upgrade(t.nid, 0);
+        if (!r.ok || c0 - ctx.economy.credits !== cost) bad.push(`${t.id}@${k}: ${r.text} paid ${c0 - ctx.economy.credits}/${cost}`);
+        charged += cost;
+      }
+      if (t.tier !== 5) bad.push(`${t.kind} tier ${t.tier}`);
+    }
+    const again = TM.upgrade(TM.list[0].nid, 0); // Mk V cannot upgrade further
+    if (again.ok) bad.push('upgraded past Mk V');
+    sim(1);
+    // damage attribution by tower
+    const dealt = {};
+    const E = ctx.enemies, dmg0 = E.damage.bind(E);
+    E.damage = (e, amt, info) => { const t = TM.cur; if (t && e?.alive) { const id = t.id; dealt[id] = (dealt[id] || 0) + Math.min(amt, e.hp); } return dmg0(e, amt, info); };
+    const types = Object.keys(g.enemies).filter((k) => !/titan|overseer|boss/.test(k));
+    let spawned = 0;
+    for (let wave = 0; wave < 6; wave++) {
+      for (let i = 0; i < 10; i++) { g.spawn(types[(wave * 10 + i) % types.length], 1, { pathDist: Math.max(5, cpd - 110 - i * 3) }); spawned++; }
+      sim(6);
+    }
+    sim(8);
+    E.damage = dmg0;
+    const alive = TM.list.filter((t) => t.alive).length;
+    // sell: owner-only, 50 % of everything spent
+    const t0 = TM.list.find((t) => t.alive);
+    const c0 = ctx.economy.credits, val = t0.sellValue(), sold = TM.sell(t0.nid, 0);
+    const refund = ctx.economy.credits - c0;
+    const notOwner = TM.list.find((t) => t.alive && t !== t0) ? TM.sell(TM.list.find((t) => t.alive && t !== t0).nid, 7) : { ok: false };
+    sim(0.5);
+    return { ids: ids.length, deployed, bad, charged, spawned, kills: ctx.runStats.kills, alive, dealt, sold: sold.ok, refund, val, notOwnerSold: notOwner.ok, left: TM.list.length, err: window.__LAST_FRAME_ERROR__ || null };
+  });
+  console.log('     towers', JSON.stringify({ ...got, dealt: undefined }));
+  console.log('     dealt', Object.entries(got.dealt).map(([k, v]) => `${k}:${Math.round(v)}`).join(' '));
+  if (got.err) throw new Error(got.err);
+  if (got.deployed !== got.ids) throw new Error(`deployed ${got.deployed}/${got.ids}`);
+  if (got.bad.length) throw new Error('upgrade: ' + got.bad.join('; '));
+  if (!got.sold || got.refund !== got.val || got.refund <= 0) throw new Error(`sell refund ${got.refund} vs ${got.val}`);
+  if (got.notOwnerSold) throw new Error('a non-owner could scrap a tower');
+  for (const id of ['tower_uplink', 'tower_depot']) if (!(got.dealt[id] > 0)) throw new Error(`${id} dealt no damage`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/towers_mk5.png` });
+});
+await step('towers: each attack tower hurts robots on its own (Mk I)', async () => {
+  const got = await page.evaluate(async () => {
+    const g = window.__GAME__, { ctx } = g, G = ctx.game, TM = ctx.stratagems.towers, lane = ctx.world.lane;
+    const TOWER_IDS = Object.keys(TM.defs);
+    const sim = (sec) => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) G.update(1 / 60); };
+    const clear = () => { for (const t of [...TM.list]) t.remove(); TM.list.length = 0; TM.byNid.clear(); g.killAll(); };
+    const cp = ctx.chokepoints.list[0].cp, cpd = lane.project(cp.position).dist;
+    // support / control towers that deal no direct damage by design
+    const passive = new Set(['tower_aegis', 'tower_repair', 'tower_amp', 'tower_radar', 'tower_decoy', 'tower_extractor', 'tower_wall', 'tower_stasis', 'tower_gravity']);
+    const res = {};
+    for (const id of TOWER_IDS) {
+      if (passive.has(id)) continue;
+      clear();
+      const d = cpd - 30, w = lane.widthAt(d);
+      ctx.stratagems.debugCall(id, lane.pointAt(d, w / 2 - 1.2));
+      sim(1);
+      const foes = [...g.spawn('scrapper', 3, { pathDist: d - 40 }), ...g.spawn('brute', 1, { pathDist: d - 45 }), ...g.spawn('drone', 1, { pathDist: d - 40 })].filter(Boolean);
+      const hp0 = foes.map((e) => e.hp);
+      sim(20);
+      res[id] = Math.round(foes.reduce((a, e, i) => a + (hp0[i] - Math.max(0, e.alive ? e.hp : 0)), 0));
+    }
+    clear();
+    return { res, err: window.__LAST_FRAME_ERROR__ || null };
+  });
+  console.log('     solo dmg', Object.entries(got.res).map(([k, v]) => `${k}:${v}`).join(' '));
+  if (got.err) throw new Error(got.err);
+  const idle = Object.entries(got.res).filter(([, v]) => !(v > 0)).map(([k]) => k);
+  if (idle.length) throw new Error('no damage from ' + idle.join(', '));
+});
 await step('weapons + shop', async () => {
   await page.evaluate(() => {
     const { ctx } = window.__GAME__;
