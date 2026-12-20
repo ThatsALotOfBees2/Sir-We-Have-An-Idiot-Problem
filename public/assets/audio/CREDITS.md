@@ -20,6 +20,9 @@ CC0 requires no attribution; provenance is kept below.
 | `machine_pistol` | `Prepared SFX/PPSh/P_30P.wav` | PPSh (7.62x25mm) — MP-7 Stinger | CC0 1.0 |
 | `sawedoff` | `Prepared SFX/Model 12/K_22P.wav` | Winchester Model 12 (12ga) — SO-2 Hacksaw | CC0 1.0 |
 | `turret_fire_mg` | `Prepared SFX/SKS/U_14P.wav` | Norinco SKS (7.62x39mm) — Sentry MG | CC0 1.0 |
+| `turret_fire_minigun` | `Prepared SFX/PPSh/P_30P.wav` | PPSh (7.62x25mm, pitched 1.14x) — Buzzsaw Minigun tower | CC0 1.0 |
+| `turret_fire_cannon` | `Prepared SFX/Marlin 336/I_22P.wav` | Marlin 336 (.30-30, pitched 0.80x + low-shelf) — Breacher Cannon tower | CC0 1.0 |
+| `gunship_cannon` | `Prepared SFX/Arisaka/E_25P.wav` | Arisaka (.30-06, pitched 0.68x + low-shelf) — Vulture Gunship Autocannon | CC0 1.0 |
 | `robot_minigun` | `Prepared SFX/Bersa/F_47P.wav` | Bersa (.380) — Robot Minigun | CC0 1.0 |
 | `robot_cannon` | `Prepared SFX/Mosin Nagant/M_21P.wav` | Mosin Nagant (7.62x54R, pitched 0.74x + low-shelf) — Robot Cannon | CC0 1.0 |
 | `dry_fire` | `Master Tracks/AR-15/D_16.wav` | AR-15 dry fire | CC0 1.0 |

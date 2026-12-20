@@ -47,6 +47,18 @@
     "turret_fire_mg_0.mp3",
     "turret_fire_mg_1.mp3"
   ],
+  "turret_fire_minigun": [
+    "turret_fire_minigun_0.mp3",
+    "turret_fire_minigun_1.mp3"
+  ],
+  "turret_fire_cannon": [
+    "turret_fire_cannon_0.mp3",
+    "turret_fire_cannon_1.mp3"
+  ],
+  "gunship_cannon": [
+    "gunship_cannon_0.mp3",
+    "gunship_cannon_1.mp3"
+  ],
   "robot_minigun": [
     "robot_minigun_0.mp3",
     "robot_minigun_1.mp3"

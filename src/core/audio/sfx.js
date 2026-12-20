@@ -1,7 +1,22 @@
-// SFX recipe library: physics-based procedural synthesis for every sound in ARCHITECTURE.md.
-// Every recipe is rendered offline (render.js) into multiple AudioBuffer variants which the
-// engine (core/audio.js) plays back with pitch/gain/tilt variation, 3D panning, air absorption,
-// per-map convolution reverb and voice limiting.
+// SFX recipe library: procedural WebAudio synthesis + fallback for core/audio.js.
+//
+// Hybrid audio pipeline (owner: @aduracak):
+//   1. Real CC0 1.0 studio recordings in public/assets/audio/*.mp3 (built by
+//      src/core/audio/tools/build_audio_assets.py, listed in manifest.json) are
+//      eagerly loaded by src/core/audio/samples.js and ALWAYS take priority over
+//      recipes here when present.
+//   2. Recipes in this file cover everything else (sci-fi weapons, explosions,
+//      robots, UI, seamless loops) plus fast offline fallbacks if a sample fails.
+//
+// Note for Claude / contributors:
+//   Audio design, music, and CC0 sample curation are owned by @aduracak.
+//   When adding a new gameplay feature that needs new sound IDs:
+//     - Add a minimal working placeholder recipe here using firearm(), blast(),
+//       bus(), nz(), thump(), metal(), tone(), servo(), or hiss().
+//     - Keep all frequencies strictly < sampleRate * 0.42 (avoid Nyquist warnings).
+//     - Tag placeholder recipes with `// TODO(@aduracak): audio pass` and mention
+//       them in your commit message.
+//     - Run src/core/audio/selftest.js to verify zero NaN/clipping/DC/warnings.
 //
 // Recipe fields:
 //   build(s, out, T)  synthesis graph in a Synth `s` (dsp.js) starting at t=0; T = render length
@@ -224,6 +239,8 @@ function firearm(s, out, P) {
   }
   return core;
 }
+// backward-compatible alias so older/merged recipes never throw ReferenceError
+const gun = firearm;
 
 // ================================================================== weapons (14)
 const WEAPONS = {
@@ -1333,6 +1350,21 @@ const PLAYER = {
       thump(s, lp, 0.2, 62, 32, 0.18, 0.72, 0.08);
     },
   },
+  // tactical knee-drop + gritty gravel/concrete slide + cloth/gear rush
+  slide: {
+    dur: 0.72, cat: 'step', level: 0.48,
+    build(s, o) {
+      const b = bus(s, o, 1.1, 0.06, 0.4, 7);
+      // initial knee/boot drop impact
+      thump(s, b, 0, 128, 48, 0.11, 1.05, 0.045);
+      // sustained gravel/concrete friction sweep
+      nz(s, b, 0.01, { kind: 'debris', type: 'bandpass', f: 2100, f1: 980, q: 0.75, a: 0.025, hold: 0.28, d: 0.24, v: 1.5, sweep: 0.56 });
+      nz(s, b, 0.015, { kind: 'grit', type: 'bandpass', f: 2800, f1: 1200, q: 0.9, a: 0.03, hold: 0.26, d: 0.22, v: 0.9, sweep: 0.54 });
+      // cloth/rig wind rush
+      nz(s, b, 0.0, { kind: 'pink', type: 'bandpass', f: 780, f1: 420, q: 0.8, a: 0.04, hold: 0.3, d: 0.22, v: 0.55, sweep: 0.55 });
+      metal(s, b, 0.02, 2100, 0.032, 0.18, [1, 1.72], 0.04, 22);
+    },
+  },
 };
 
 // ================================================================== stratagems
@@ -1957,16 +1989,36 @@ const LOOPS = {
 
 // ================================================================== towers (field-upgradeable deployables)
 const TOWER_SFX = {
-  turret_fire_minigun: { dur: 0.3, cat: 'weapon', level: 0.6, gap: 0.03, build(s, o) { const w = gun(s, o, { bodyF: 1500, bodyD: 0.035, crackF: 3600, crackD: 0.007, thumpF0: 210, thumpF1: 100, thumpD: 0.04, thump: 0.45, tailD: 0.14, tail: 0.18, drive: 3.2, verb: 0.12 }); tone(s, w, 0, { type: 'square', f: 140, d: 0.03, v: 0.15 }); } },
-  turret_fire_cannon: { dur: 1.4, cat: 'weapon', level: 0.95, build: (s, o) => gun(s, o, { bodyF: 650, bodyD: 0.16, crackF: 2200, thumpF0: 110, thumpF1: 32, thumpD: 0.3, thump: 1.5, tailD: 0.9, tail: 0.6, tailF: 1200, drive: 2.6, mech: 0.25, mechF: 1500, mechT: 0.12, verb: 0.4, verbT: 1.8 }) },
+  turret_fire_minigun: {
+    dur: 0.32, cat: 'weapon', level: 0.62, gap: 0.03,
+    build(s, o) {
+      const w = firearm(s, o, {
+        nwDur: 0.004, nw: 0.88, bodyF: 1480, bodyD: 0.036, crackF: 3500, crackD: 0.007,
+        thumpF0: 210, thumpF1: 96, thumpD: 0.042, thump: 0.48,
+        tailD: 0.14, tail: 0.18, drive: 3.1, verb: 0.12, taps: false,
+      });
+      tone(s, w, 0, { type: 'square', f: 138, d: 0.03, v: 0.14 });
+    },
+  },
+  turret_fire_cannon: {
+    dur: 1.45, cat: 'weapon', level: 0.95,
+    build: (s, o) => firearm(s, o, {
+      nwDur: 0.011, nw: 1.2, bodyF: 640, bodyD: 0.16, crackF: 2200,
+      thumpF0: 112, thumpF1: 32, thumpD: 0.32, thump: 1.5, sub: 0.65,
+      tailD: 0.92, tail: 0.6, tailF: 1200, drive: 2.7,
+      mech: 0.24, mechF: 1500, boltBackT: 0.03, verb: 0.4, verbT: 1.8,
+    }),
+  },
   turret_fire_howitzer: {
-    dur: 2.4, cat: 'boom', level: 0.9, build(s, o) {
-      const b = bus(s, o, 2.4, 0.5, 2.2, 2);
+    dur: 2.4, cat: 'boom', level: 0.92,
+    build(s, o) {
+      const b = bus(s, o, 2.5, 0.5, 2.2, 2, 0.42, 0.22);
       const w = s.gain(1); wide(s, w, b, 15, 1);
-      thump(s, w, 0, 85, 24, 0.6, 1.8, 0.2);
-      nz(s, w, 0, { type: 'lowpass', f: 2600, f1: 220, a: 0.001, d: 0.35, v: 1.1 });
-      nz(s, w, 0.01, { kind: 'brown', type: 'lowpass', f: 300, a: 0.03, hold: 0.2, d: 1.2, v: 1.1 });
-      ring(s, w, 0.08, 420, 0.4, 0.12, [1, 2.1, 3.3]);
+      s.nwave(w, 0, { dur: 0.018, peak: 1.28, negRatio: 0.5, drive: 2.8, gain: 1.1 });
+      thump(s, w, 0, 86, 24, 0.62, 1.8, 0.2);
+      nz(s, w, 0, { kind: 'blast', type: 'lowpass', f: 2600, f1: 220, a: 0.001, d: 0.36, v: 1.15 });
+      nz(s, w, 0.01, { kind: 'brown', type: 'lowpass', f: 300, a: 0.03, hold: 0.2, d: 1.25, v: 1.1 });
+      metal(s, w, 0.05, 420, 0.28, 0.26, [1, 1.86, 3.05], 0.03, 28);
     },
   },
   turret_fire_acid: {
@@ -2036,8 +2088,24 @@ const TOWER_SFX = {
   coin_tick: { dur: 0.35, cat: 'ui', level: 0.22, gap: 0.05, build(s, o) { const b = bus(s, o, 0, 0.15, 0.4, 6); ring(s, b, 0, 2637, 0.12, 0.5, [1, 2.0, 2.99], 0.001); ring(s, b, 0.05, 3951, 0.15, 0.4, [1, 2.0, 2.99], 0.001); } },
   mine_launch: { dur: 0.5, cat: 'strat', level: 0.45, build(s, o) { const b = bus(s, o, 1.2, 0.15, 0.5, 5); thump(s, b, 0, 240, 100, 0.06, 0.8); nz(s, b, 0, { type: 'bandpass', f: 1200, f1: 400, q: 1.5, a: 0.002, d: 0.08, v: 0.6 }); nz(s, b, 0.02, { type: 'bandpass', f: 2000, f1: 900, q: 3, a: 0.02, d: 0.2, v: 0.2, sweep: 0.25 }); } },
   drone_zap: { dur: 0.35, cat: 'weapon', level: 0.35, gap: 0.04, build(s, o) { const b = bus(s, o, 1.8, 0.1, 0.4, 5); const x = s.sweep('sawtooth', 2600, 700, 0, 0.07, 0.1); s.chain(ringmod(s, x, 890, 0, 0.1, 'square'), s.perc(0, 0.001, 0.7, 0.07), b); nz(s, b, 0, { type: 'highpass', f: 5000, a: 0.0005, d: 0.02, v: 0.4 }); } },
-  gunship_cannon: { dur: 1.8, cat: 'boom', level: 0.8, build: (s, o) => gun(s, o, { bodyF: 500, bodyD: 0.18, crackF: 1800, thumpF0: 90, thumpF1: 28, thumpD: 0.35, thump: 1.6, tailD: 1.2, tail: 0.7, tailF: 900, drive: 2.8, verb: 0.55, verbT: 2.2, verbD: 2 }) },
-  vehicle_ram: { dur: 0.8, cat: 'impact', level: 0.7, build(s, o) { const b = bus(s, o, 2.2, 0.2, 0.7, 4); thump(s, b, 0, 140, 45, 0.18, 1.3); ring(s, b, 0, s.r(300, 420), 0.35, 0.6, [1, 1.9, 2.8, 4.3]); nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: 1600, a: 0.001, d: 0.18, v: 1.4 }); } },
+  gunship_cannon: {
+    dur: 1.85, cat: 'boom', level: 0.86,
+    build: (s, o) => firearm(s, o, {
+      nwDur: 0.014, nw: 1.26, bodyF: 490, bodyD: 0.18, crackF: 1800,
+      thumpF0: 92, thumpF1: 26, thumpD: 0.36, thump: 1.6, sub: 0.78,
+      tailD: 1.2, tail: 0.7, tailF: 900, drive: 2.9, asym: 0.24, verb: 0.55, verbT: 2.2, verbD: 2,
+    }),
+  },
+  vehicle_ram: {
+    dur: 0.8, cat: 'impact', level: 0.72,
+    build(s, o) {
+      const b = bus(s, o, 2.3, 0.2, 0.72, 4);
+      s.nwave(b, 0, { dur: 0.012, peak: 1.0, negRatio: 0.42, drive: 2.2, gain: 0.65 });
+      thump(s, b, 0, 140, 42, 0.2, 1.35);
+      metal(s, b, 0, s.r(280, 420), 0.28, 0.72, [1, 1.84, 2.8, 4.3], 0.035, 24);
+      nz(s, b, 0, { kind: 'debris', type: 'bandpass', f: 1600, a: 0.001, d: 0.2, v: 1.45 });
+    },
+  },
   vehicle_engine: {
     dur: 1.2, cat: 'strat', level: 0.45, gap: 0.3, build(s, o) {
       const b = bus(s, o, 3, 0.1, 0.6, 4);

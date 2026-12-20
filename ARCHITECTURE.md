@@ -145,11 +145,16 @@ When `ctx.uiOpen` is true (any modal) gameplay should ignore mouse look/fire/key
 
 ## Module contracts
 
-### core/audio.js — `createAudio()` → AudioEngine (owner: AUDIO)
-Procedural WebAudio (oscillators, noise buffers, filters, convolver reverb). No files.
+### core/audio.js — `createAudio()` → AudioEngine (owner: @aduracak)
+Hybrid WebAudio engine: real **CC0 1.0** firearm & mechanical foley recordings in
+`public/assets/audio/` (`manifest.json` + `CREDITS.md`, built by
+`src/core/audio/tools/build_audio_assets.py`, eagerly decoded by `src/core/audio/samples.js`)
+take priority on playback; procedural recipes in `src/core/audio/sfx.js` + `dsp.js` cover
+sci-fi weapons, explosions, robots, UI, seamless loops, and offline fallback.
 ```js
 unlock()                                  // resume AudioContext on first gesture (safe to call repeatedly)
 setVolumes({master, music, sfx})          // 0..1
+setEnvironment(mapId)                     // switch live per-map convolution reverb IR
 play(name, {volume=1, pitch=1, position=null, ...}) -> void   // position = Vector3 → 3D panned (PannerNode)
 loop(name, {volume, pitch, position}) -> {stop(fadeSec), setVolume(v), setPitch(p), setPosition(v3)}
 playMusic(track)   // 'menu' | 'combat' | 'intermission' | 'boss' | 'victory' | 'defeat'  — procedural music, crossfade
@@ -157,12 +162,21 @@ stopMusic()
 updateListener(camera)                    // per frame
 ```
 Sound names (all must exist; unknown names are a silent no-op + one console.warn):
-weapons `rifle, smg, shotgun, dmr, lmg, plasma, arc, grenade_launcher, railgun, railgun_charge, pistol, revolver, machine_pistol, sawedoff, rocket, dry_fire, reload_start, reload_end, shell_insert, pump, equip, heat_vent`;
+weapons `rifle, smg, shotgun, dmr, lmg, plasma, arc, grenade_launcher, railgun, railgun_charge, pistol, revolver, machine_pistol, sawedoff, rocket, dry_fire, reload_start, reload_end, shell_insert, pump, equip, heat_vent, shell_brass, shell_shotgun, low_ammo_click`;
 impacts `hit_metal, hit_head, hit_armor, hit_ground, kill_confirm, explosion_small, explosion, explosion_big, grenade_bounce`;
 robots `robot_step, robot_step_heavy, robot_laser, robot_cannon, robot_minigun, robot_melee, robot_death, robot_death_big, sniper_charge, robot_alert, drone_buzz (loop), tank_engine (loop), boss_roar, mortar_whistle, heal_beam, cloak, robot_flame, robot_emp_charge, robot_emp, robot_hack, robot_magnet, robot_burrow, robot_emerge, robot_leap, robot_blink, robot_smoke, robot_railgun, robot_arc, robot_charge, robot_drill, robot_split, robot_holo, dome_up, dome_hit, dome_break, jam_static`;
 player `player_hurt, player_death, footstep, jump, land, slide, low_health (loop), heartbeat`;
 stratagems `strat_open, strat_key, strat_error, strat_ready, beacon_throw, beacon_land, beacon_loop (loop), pod_incoming, pod_land, orbital_incoming, jet_flyby, turret_deploy, turret_fire_mg, turret_fire_mortar, turret_fire_tesla, mine_arm, mine_beep, shield_up, shield_hit, ems_blast, napalm, railcannon_charge, drone_weld (loop)`;
+towers `turret_fire_minigun, turret_fire_cannon, turret_fire_howitzer, turret_fire_acid, acid_sizzle, laser_hum, cryo_freeze, cryo_hiss, flame_roar, missile_launch, stasis_hum, gravity_hum, grinder_whirr, repair_zap, radar_ping, decoy_taunt, coin_tick, mine_launch, drone_zap, gunship_cannon, vehicle_ram, vehicle_engine, tower_upgrade, tower_sell`;
 game `gate_hit, gate_alarm, gate_destroyed, gate_rebuilt, round_start, round_end, intermission, boss_warning, purchase, ui_click, ui_hover, ui_back, ui_error, terminal_open, credits, xp_gain, victory, defeat, countdown_tick`.
+
+> **Audio ownership & guidelines (note for Claude / contributors):**
+> Audio design, weapon realism, lobby/combat music, and CC0 sample curation are owned by **`@aduracak`**.
+> When adding a new gameplay feature (tower, robot, weapon, ability) that needs new sound IDs:
+> 1. Register a minimal, working placeholder recipe in `src/core/audio/sfx.js` using `firearm()`, `blast()`, `bus()`, `nz()`, `thump()`, `metal()`, `tone()`, `servo()`, or `hiss()` (keep all frequencies `< sampleRate * 0.42`; never leave missing IDs or call removed helpers).
+> 2. Tag new placeholder recipes with `// TODO(@aduracak): audio pass` and mention them in your commit message so `@aduracak` can give them a dedicated audio/sample pass.
+> 3. Keep `public/assets/audio/`, `src/core/audio/samples.js`, `src/core/audio/music.js` (menu theme), and `src/core/audio.js` sample-priority playback intact unless coordinated with `@aduracak`.
+> 4. Verify `src/core/audio/selftest.js` passes cleanly after any audio change.
 
 ### models/robots.js — `createRobot(typeId)` → RobotRig (owner: ROBOTS)
 One distinct, detailed model + procedural animation per `ENEMIES` id (15 types).

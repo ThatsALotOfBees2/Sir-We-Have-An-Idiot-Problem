@@ -45,6 +45,9 @@ SPECS = [
     {"name": "machine_pistol", "file": "Prepared SFX/PPSh/P_30P.wav",                  "takes": 3, "max_dur": 0.48, "stereo": True,  "mode": "shot",  "credit": "PPSh (7.62x25mm) — MP-7 Stinger"},
     {"name": "sawedoff",       "file": "Prepared SFX/Model 12/K_22P.wav",              "takes": 2, "max_dur": 1.30, "stereo": True,  "mode": "shot",  "credit": "Winchester Model 12 (12ga) — SO-2 Hacksaw"},
     {"name": "turret_fire_mg", "file": "Prepared SFX/SKS/U_14P.wav",                   "takes": 2, "max_dur": 0.60, "stereo": True,  "mode": "shot",  "credit": "Norinco SKS (7.62x39mm) — Sentry MG"},
+    {"name": "turret_fire_minigun", "file": "Prepared SFX/PPSh/P_30P.wav",             "takes": 2, "max_dur": 0.30, "stereo": True,  "mode": "shot",  "pitch": 1.14, "credit": "PPSh (7.62x25mm, pitched 1.14x) — Buzzsaw Minigun tower"},
+    {"name": "turret_fire_cannon",  "file": "Prepared SFX/Marlin 336/I_22P.wav",       "takes": 2, "max_dur": 1.20, "stereo": True,  "mode": "shot",  "pitch": 0.80, "af": "bass=g=4:f=110:w=0.8", "credit": "Marlin 336 (.30-30, pitched 0.80x + low-shelf) — Breacher Cannon tower"},
+    {"name": "gunship_cannon",      "file": "Prepared SFX/Arisaka/E_25P.wav",          "takes": 2, "max_dur": 1.45, "stereo": True,  "mode": "shot",  "pitch": 0.68, "af": "bass=g=6:f=85:w=0.8", "credit": "Arisaka (.30-06, pitched 0.68x + low-shelf) — Vulture Gunship Autocannon"},
     {"name": "robot_minigun",  "file": "Prepared SFX/Bersa/F_47P.wav",                 "takes": 2, "max_dur": 0.38, "stereo": True,  "mode": "shot",  "credit": "Bersa (.380) — Robot Minigun"},
     {"name": "robot_cannon",   "file": "Prepared SFX/Mosin Nagant/M_21P.wav",          "takes": 2, "max_dur": 1.50, "stereo": True,  "mode": "shot",  "pitch": 0.74, "af": "bass=g=5:f=95:w=0.8", "credit": "Mosin Nagant (7.62x54R, pitched 0.74x + low-shelf) — Robot Cannon"},
     # --- Mechanical firearm foley (mono, 112 kbps)
