@@ -1,0 +1,68 @@
+{
+ "hdri": {
+  "canyon": "kloofendal_48d_partly_cloudy_puresky",
+  "ice": "kloofendal_overcast_puresky",
+  "city": "overcast_soil_puresky",
+  "industrial": "wasteland_clouds_puresky",
+  "concrete": "kloofendal_28d_misty_puresky"
+ },
+ "tex": {
+  "cliff_side": [
+   "1k",
+   "2k"
+  ],
+  "sandy_gravel_02": [
+   "1k"
+  ],
+  "rocky_trail_02": [
+   "1k",
+   "2k"
+  ],
+  "snow_02": [
+   "1k",
+   "2k"
+  ],
+  "snow_03": [
+   "1k"
+  ],
+  "rock_boulder_dry": [
+   "1k"
+  ],
+  "rock_face": [
+   "1k"
+  ],
+  "asphalt_02": [
+   "1k",
+   "2k"
+  ],
+  "concrete_pavement": [
+   "1k"
+  ],
+  "metal_plate": [
+   "1k",
+   "2k"
+  ],
+  "metal_grate_rusty": [
+   "1k"
+  ],
+  "corrugated_iron_02": [
+   "1k"
+  ],
+  "rust_coarse_01": [
+   "1k"
+  ],
+  "concrete_wall_008": [
+   "1k"
+  ],
+  "forest_ground_04": [
+   "1k",
+   "2k"
+  ],
+  "leafy_grass": [
+   "1k"
+  ],
+  "mossy_rock": [
+   "1k"
+  ]
+ }
+}

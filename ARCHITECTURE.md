@@ -1,8 +1,11 @@
 # Architecture & module contracts
 
 First-person roguelike tower defense in **Three.js** (r187), bundled by **Vite**.
-Plain modern JavaScript (ES modules, no TypeScript). Everything is procedural:
-models, textures, animation and audio are generated in code — no asset files.
+Plain modern JavaScript (ES modules, no TypeScript). Models, animation and audio are
+generated in code. The only asset files are CC0 photographic textures and HDR skies in
+`public/assets/` (downloaded and converted at **build** time, served same-origin; see
+"Realism, movement & gun-handling pass" at the end) — every loader falls back to the
+procedural look if a file is missing.
 
 ```
 index.html / src/main.js     App: renderer, input, audio; menu <-> game switch
@@ -11,7 +14,9 @@ src/core/                    events, input, save (profile), audio, utils
 src/data/                    ALL tuning data: weapons, stratagems, enemies, maps, modifiers, balance
 src/models/                  Procedural 3D models + their animation rigs
 src/world/                   MapBuilder: terrain, lane walls, props, sky, weather, collision
+src/render/                  quality presets (quality.js), post pipeline (pipeline.js), Settings > Graphics UI
 src/game/                    Game (orchestrator) + gameplay systems
+public/assets/               CC0 textures / HDRIs (+ CREDITS.md, manifest.json), loaded via src/core/assets.js
 src/ui/                      DOM UI (menus, HUD, modals) + ui.css
 scripts/                     shot.mjs (screenshots), smoke.mjs (automated playtest)
 ```
@@ -77,7 +82,8 @@ ctx = {
   profile, settings,    // save profile + profile.settings
   loadout,              // {primary, secondary, stratagems:[ids], map}
   mapDef, difficulty,   // data/maps.js entry, mapDef.difficulty
-  quality,              // {pixelRatio, shadows, shadowSize, bloom}
+  quality,              // resolved preset (src/render/quality.js, contract A below); === ctx.render.q
+  render,               // RenderPipeline (src/render/pipeline.js, contract A below)
   targets,              // game/Targets.js registry of things robots can attack
   time: {now, dt, scale},
   uiOpen,               // true while a modal is open (don't read mouse/keys for gameplay)
@@ -121,7 +127,12 @@ When `ctx.uiOpen` is true (any modal) gameplay should ignore mouse look/fire/key
 | `credits:changed` / `xp:changed` | `{credits\|xp, delta, reason}` |
 | `weapon:fired` | `{weaponId}` |
 | `weapon:switched` | `{slot, weaponId}` |
-| `weapon:reload` | `{weaponId, duration}` |
+| `weapon:reload` | `{weaponId, duration, kind: 'tactical'\|'empty'}` |
+| `player:jump` | `{slideCancel}` |
+| `player:land` | `{fallSpeed}` (only landings faster than ~2 m/s) |
+| `player:slide` | `{phase: 'start'\|'end', speed}` |
+| `player:tacsprint` | `{on}` |
+| `quality:changed` | `{q}` — emitted by `ctx.render.setQuality()` (Settings, auto step-down) |
 | `hit:marker` | `{headshot, kill, crit}` — HUD hitmarker |
 | `stratagem:menu` | `{open}` |
 | `stratagem:input` | `{seq, matches:[ids]}` |
@@ -149,7 +160,7 @@ Sound names (all must exist; unknown names are a silent no-op + one console.warn
 weapons `rifle, smg, shotgun, dmr, lmg, plasma, arc, grenade_launcher, railgun, railgun_charge, pistol, revolver, machine_pistol, sawedoff, rocket, dry_fire, reload_start, reload_end, shell_insert, pump, equip, heat_vent`;
 impacts `hit_metal, hit_head, hit_armor, hit_ground, kill_confirm, explosion_small, explosion, explosion_big, grenade_bounce`;
 robots `robot_step, robot_step_heavy, robot_laser, robot_cannon, robot_minigun, robot_melee, robot_death, robot_death_big, sniper_charge, robot_alert, drone_buzz (loop), tank_engine (loop), boss_roar, mortar_whistle, heal_beam, cloak`;
-player `player_hurt, player_death, footstep, jump, land, low_health (loop), heartbeat`;
+player `player_hurt, player_death, footstep, jump, land, slide, low_health (loop), heartbeat`;
 stratagems `strat_open, strat_key, strat_error, strat_ready, beacon_throw, beacon_land, beacon_loop (loop), pod_incoming, pod_land, orbital_incoming, jet_flyby, turret_deploy, turret_fire_mg, turret_fire_mortar, turret_fire_tesla, mine_arm, mine_beep, shield_up, shield_hit, ems_blast, napalm, railcannon_charge, drone_weld (loop)`;
 game `gate_hit, gate_alarm, gate_destroyed, gate_rebuilt, round_start, round_end, intermission, boss_warning, purchase, ui_click, ui_hover, ui_back, ui_error, terminal_open, credits, xp_gain, victory, defeat, countdown_tick`.
 
@@ -530,3 +541,117 @@ requests, sync, requests, results, host leaving). `window.__NET__ = {session, co
 - **Transport:** PeerJS data goes over a raw channel with our own JSON + chunking (no 16 KB limit). `transport.grace(ms)` gives a loading peer extra time before it is treated as gone. `?peerserver=host[:port][/path]&peersecure=0|1` points at a self-hosted PeerServer.
 - **Tests:** `scripts/coop-smoke.mjs <url> <outDir> [--peer=host:port/path]` runs two players over the local transport, or real WebRTC against a local PeerServer. `node src/core/audio/selftest-run.mjs <url>` checks every synthesized sound.
 - Dev-only pages (not in the build): `src/models/qa/robots.html`, `src/models/props/qa.html`, `src/models/weapons/debug.html`.
+
+## Realism, movement & gun-handling pass
+
+### A. Quality + render pipeline — `src/render/` (owner: RENDER)
+`quality.js`: `QUALITY` (low/medium/high/ultra), `PRESET_NAMES`, `QUALITY_CHOICES` (+'auto'),
+`resolveQuality(name, renderer, settings?)` → fresh `q`, `isDirect(q)`, `presetForGpu(name)`, `gpuName()`,
+`GFX_DEFAULTS` (per-feature overrides in profile.settings: `gfxScale, gfxShadows, gfxAO, gfxAA, gfxBloom,
+gfxDynRes, gfxBrightness, fxVignette, fxGrain, fxChroma`). `q` fields (read them with defaults):
+`name, requested, pixelRatio, shadows, shadowSize, shadowDistance, shadowCascades, shadowSoft, bloom, ao, aoFull,
+aa ('none'|'fxaa'|'smaa'; 'taa' → smaa), grade, cameraFx, vignette, filmGrain, chromaticAberration, texRes,
+anisotropy, envRes, grassDensity, detailDensity, particleScale, maxLights, dynRes, renderScale, brightness,
+volumetrics, dof`. **'auto'** (default for new profiles; old 'high' profiles migrate to it) picks from the GPU
+name (SwiftShader / llvmpipe / mobile → low, integrated → low/medium, discrete → high/ultra), stores it in
+`settings.autoQuality`, and the pipeline steps down a preset when frames average > 24 ms with dynamic
+resolution already at its 0.6 floor. URL test overrides: `&quality= &dynres &ao &aa &rscale &shadows &bloom &grade &camfx`.
+
+`pipeline.js` `RenderPipeline` = `ctx.render`: `q, renderer, composer (= this), passes [names], depthTexture
+(DepthTexture of the main scene, copied after opaques — null on 'low'), near, far, softUniforms {tDepth,
+cameraNear, cameraFar, resolution, depthTexel}, setQuality(name?), applySettings(), stats() {preset, passes,
+calls, triangles, programs, internal, dynScale, frameMs, shadowMap, prewarmMs...}, prewarm(extraObjects),
+attachWorld(world), render(), setSize(), debugView ('ao'), dispose()`.
+Frame: scene → HDR target (+ mid-frame depth copy + GTAO half/full res) → viewmodel (depth clear, never AO'd)
+→ bloom (max-channel, sky-masked) → composite (white balance, exposure, AgX/ACES/Neutral, lift/gamma/gain,
+contrast, toe, saturation, vignette, CA, grain, dither) → SMAA/FXAA. **'low' draws straight to the canvas**
+(no post passes; tone mapping in the material shaders; canvas MSAA). Per-map look from `scene.userData`:
+`exposure, toneMapping ('agx'|'aces'|'neutral'), grade{...}` (replace the object to change it — it is merged once).
+The viewmodel scene shares the main scene's environment map and follows the sun's colour / direction
+(`vmScene.userData.lights = {hemi, key, rim}`). `setQuality` re-applies live, calls `world.setQuality(q)` and emits
+`quality:changed`. `settingsUI.js` `mountGraphicsSettings(el, {settings, render?})` — main-menu Settings and the
+in-game pause menu (live there).
+**Shader warm-up:** `Game._prewarm` builds one robot of each type in view behind the loading screen and
+`pipeline.prewarm` compiles scene + viewmodel against the real output target (HDR target / canvas), forces hidden
+parts visible, and draws two frames (lazy first-render material patches + shadow-depth variants). The warm-up rigs
+are kept (off-scene) until the run ends so their programs are not released.
+
+### B. Assets — `src/core/assets.js` (owner: WORLD)
+`assetUrl(path)` (BASE_URL-relative → works under a GitHub Pages subpath), `loadTexture(path, {srgb, repeat,
+anisotropy, mipmaps})`, `loadHDR(path, {float})`, `loadJSON`, `loadManifest`, `hasPBRSet(id, res)`,
+`loadPBRSet(id, {res, anisotropy})` → `{map, normalMap, roughnessMap, metalnessMap, aoMap, arm}` (ARM packed, '2k'
+falls back to 1k), `preload(list, onProgress)`, `retain/release` (ref-counted GPU memory). All cached, all shared
+(`userData.shared`), **never reject** (null → procedural fallback). Files: `public/assets/{hdri,tex,mat}/`,
+`manifest.json`, `CREDITS.md` (every file with source URL + CC0 licence). Build scripts:
+`src/world/tools/build_assets.py`, `src/models/tools/build_material_assets.py` (note: the world script
+rewrites CREDITS.md; `mat/CREDITS.md` keeps the materials section).
+
+### World additions (owner: WORLD)
+HDRI sky + image-based lighting per theme (sun extracted from the HDRI), photographic PBR floors/cliffs/props,
+baked sky visibility, texel-snapped shadow box sized from `q.shadowDistance`, instanced grass/detail scaled by
+`q.grassDensity/detailDensity`, weather scaled by `q.particleScale`. `world.setQuality(q)`,
+`world.skyVisibility(x, z, y)`, `world.look`; `preloadMapAssets(mapDef, q)` (MapBuilder export; main.js starts it
+as soon as a deploy begins). `world.hemi` is now low intensity (the HDRI provides ambient light).
+
+### Model materials (owner: MATERIALS) — `src/models/materials.js`
+`surfaceLayer(mat, opts)` patches Standard/Physical materials with photographic detail, curvature edge wear,
+rust, dust and mud (triplanar or UV); `copySurface`, `envFallback`, `setSurfaceQuality(q)` ('low' = off without a
+recompile, and its textures are not downloaded — Game calls it at run start and on `quality:changed`),
+`syncSurfaceQuality`, `surfaceReady()` (Game waits for it, max 8 s, before the shader warm-up), `setSurfaceDirt(color)`.
+
+### C. Player movement — `game/Player.js` (owner: MOVEMENT)
+Shift (hold) sprint · second Shift press while sprinting = **tactical sprint** (faster, drains `tacStamina`,
+regenerates after 2 s) · C while sprinting on the ground = **slide** (speed boost then ramping friction, ~0.9 s on
+flat ground, longer downhill, limited steering; Space = slide-cancel jump keeping 88 % speed; 0.6 s cooldown; a C
+press just before landing slides on touchdown; refused into a wall) · C otherwise = crouch. Movement is locked
+while the call-in menu or a modal is open. A sprint is not (re)started while aiming or holding an automatic's
+trigger. All tuning in the exported `MOVE` object.
+```js
+player.moveState      // 'idle'|'walk'|'sprint'|'tacsprint'|'slide'|'crouch'|'air'|'dead'
+player.sprinting      // sprint OR tac sprint (back-compat)   player.tacSprinting, sliding, grounded, crouching
+player.slideK, crouchK // 0..1 smoothed poses               player.tacStamina 0..1
+player.velocity       // world m/s                          player.slideDir (unit XZ)
+player.breakSprint()  // -> 'sprint'|'tacsprint'|null; sprint stays off until Shift is pressed again
+player.lastSprintState, sinceSprint, stepPhase (bobT alias), jumping, landImpulse (0..1, decays), landSeq,
+lastFallSpeed, lookDelta {x, y} (this frame's mouse look)
+```
+Camera: stride-locked head bob, spring landing dip scaled by fall speed, FOV +6 sprint / +10 tac / +7 slide,
+strafe roll, slide eye height ≈ 0.87 m with a lean. Sounds: `slide` (scrape), `jump`, `land`, `footstep`.
+
+### D. Viewmodel + gun handling (owner: GUN-ANIM) — `models/weapons/{rig,hands,anim,reloads}.js`, `game/WeaponSystem.js`
+Articulated gloved hands fitted to each gun by a contact solver (`rig.nodes.gripR/gripL`), 2-bone arm IK.
+`rig.update(dt, s)` state (WeaponSystem reuses one object): `ads, moveSpeed01, speed, strafe, fwd, sprint,
+tacSprint, slide (slideK), crouch, grounded, jumping, landImpulse, lookDX, lookDY, lookDelta, lookYawRate,
+lookPitchRate, wallDist, inspect, firing, reloading, reloadKind, reloadT, holster 0..1, equipT 0..1, bobPhase,
+time, charge, heat, ammo, magSize, sprintOut`. Rig: `startReload(dur, kind)`, `equip()`, `prof`, `weights`,
+`wallReach`, `lowerK`, `inspectDuration`. Per-class pose profiles (sprint = gun angled down; tac sprint = gun
+flipped up beside the head in the trigger hand, support hand pumping; slide; wall lower; crouch; draw; inspect)
+in `anim.js`; tactical vs empty reload variants in `reloads.js`.
+WeaponSystem: firing or ADS while sprinting calls `player.breakSprint()`; shots wait
+`handling.sprintOutTime` (`tacSprintOutTime` after a tac sprint); a trigger tap made during sprint-out is
+buffered and fires when the gun is up (one shot for automatics). Fire + ADS allowed while sliding. F = inspect
+(cancelled by any action). Near a wall the gun lowers and cannot fire when fully pulled back. Weapon switch =
+holster then draw. Exports `handlingOf(def)`; fields `sprintOutLeft, inspecting, pendingSlot, wallDist,
+reloadKind, fireSeq`. Data: `def.handling {sprintOutTime, tacSprintOutTime, drawTime, holsterTime, inspectTime}`,
+optional `def.reloadTimeTactical` (default 0.84 × reloadTime). World hits pass `{surface}` to `effects.impact`
+(object `userData.surface`, or 'metal' for metallic materials).
+
+### Effects additions (owner: FX) — `game/Effects.js`, `game/fx/`
+One instanced GPU particle system (sun/sky-lit smoke, soft particles via `ctx.render.depthTexture` with a fallback
+when it is null, blackbody fire, close-to-camera fade). `impact(point, normal, kind, {surface})` (surface
+'sand'|'dirt'|'rock'|'snow'|'ice'|'concrete'|'asphalt'|'metal'|'grass'; default guessed from the map),
+`trail(pos, kind, dt, owner)`, `setQuality(q)` (also on `quality:changed`: particle counts × `q.particleScale`,
+light pool = `q.maxLights`), `stats()` (+ `lights`, `soft`). ParticlePool: `MODE.DECAL`, `RAMP.EMBER`,
+`makeSharedUniforms`, options `shared`/`onRender`, `setLowQuality()`.
+
+### E. Co-op (owner: MOVEMENT)
+Player state messages (`ps` / `p`) carry optional `ms` = index into `MOVE_STATES` (protocol.js; older peers → 'idle',
+no protocol version bump). `Avatars` passes `{sprint, tacSprint, slide, air, moveState}` to
+`PROP_FACTORIES.soldier` `update(dt, s)` (sprint pose, tac sprint with rifle beside the helmet, slide, in-air);
+the fallback trooper has rough versions.
+
+### Tests
+`scripts/smoke.mjs <url> <outDir>` adds: movement (sprint → tac sprint → slide → slide-jump), gun handling
+(inspect + cancel, fire breaks a sprint with a sprint-out delay and the buffered tap fires, ADS while sliding) and
+one load per preset (`auto` must resolve to `low` on SwiftShader, low/medium/high/ultra render without errors).
+`scripts/coop-smoke.mjs` checks slide / tac-sprint replication (`host_sees_client_{slide,tacsprint}.png`).

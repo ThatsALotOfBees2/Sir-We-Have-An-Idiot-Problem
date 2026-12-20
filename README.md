@@ -27,8 +27,23 @@ turrets and orbital strikes, and upgrade your run.
 | Modifiers | 29 run upgrades |
 
 ## Controls
-WASD move · Mouse look · LMB fire · RMB aim · Shift sprint · Space jump · C crouch ·
+WASD move · Mouse look · LMB fire · RMB aim · Shift (hold) sprint · double-tap Shift while sprinting =
+tactical sprint (faster, rifle up, limited stamina that recharges) · C while sprinting = slide (Space during a
+slide = slide-jump that keeps momentum; firing and aiming work mid-slide) · Space jump · C crouch · F inspect ·
 R reload · 1/2/3 weapons · G grenade · hold Q + WASD call-in · E terminal · B supply panel · Esc pause
+
+Gun handling: the gun drops while sprinting and flips up beside the head in a tactical sprint; firing or
+aiming ends the sprint and the first shot waits a short, per-weapon sprint-out delay (longer after a tactical
+sprint). Reloads differ with rounds left (tactical) or an empty mag; the gun lowers when you push it into a wall.
+
+## Graphics
+Settings → **Graphics** (also in the in-game pause menu, applied live): presets **Auto · Low · Medium · High · Ultra**.
+*Auto* (the default) picks a preset from your GPU and steps down if the frame rate can't keep up. Low renders
+straight to the screen (no post-processing) for integrated graphics; Medium adds bloom, grading and FXAA;
+High adds ambient occlusion (GTAO), SMAA and longer shadows; Ultra adds full-res AO, 4K shadows and 2K ground/cliff textures.
+Resolution scale, dynamic resolution, shadows, AO, AA, bloom, brightness and camera effects can be overridden
+individually. Maps are lit by real HDR skies and photographic CC0 textures (Poly Haven —
+see `public/assets/CREDITS.md`).
 
 ## Co-op (up to 4 players)
 Menu → **Co-op** → **Host** gives you a room code (e.g. `K7QX2`); friends enter it under
@@ -45,11 +60,16 @@ npm install
 npm run dev          # http://localhost:5173
 npm run build        # static site in dist/
 ```
-- `/?play=rust_canyon&god=1&nosave=1` jumps straight into a run (see `src/main.js`).
+- `/?play=rust_canyon&god=1&nosave=1&quality=high` jumps straight into a run (see `src/main.js`).
 - `viewer.html?kind=robot&id=tank&state=walk` previews models (see `src/viewer.js`).
-- `node scripts/smoke.mjs` runs a headless playtest (needs a dev server).
+- `node scripts/smoke.mjs <url> <outDir>` runs a headless playtest (needs a dev server): menus, movement
+  (sprint / tactical sprint / slide / slide-jump), gun handling, every robot and call-in, and every graphics preset.
 - `node scripts/coop-smoke.mjs` runs a headless two-player co-op test; for manual local co-op open
   `/?coop=host&net=local&autostart=rust_canyon` and `/?coop=join&net=local` in two tabs (`net=local` = BroadcastChannel instead of PeerJS).
-- Architecture and module contracts: [ARCHITECTURE.md](ARCHITECTURE.md). All tuning lives in `src/data/`.
+- Architecture and module contracts: [ARCHITECTURE.md](ARCHITECTURE.md). All tuning lives in `src/data/`
+  (movement tuning: `MOVE` in `src/game/Player.js`).
+- Texture / HDRI assets live in `public/assets/` (downloaded and converted at build time by
+  `src/world/tools/build_assets.py` and `src/models/tools/build_material_assets.py`; nothing is fetched from
+  third-party hosts at runtime).
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.

@@ -142,3 +142,26 @@ select { background: #1e262e; color: var(--text); border: 1px solid #3a4a56; pad
 .hud-squad .sq .n { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; } .hud-squad .sq .pg { color: var(--dim); font: 11px var(--mono); }
 .hud-squad .sq .bar { grid-column: span 2; height: 4px; }
 .hud-squad .hdr { font-size: 10px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; }
+
+/* ---------- Graphics settings (owner: RENDER, src/render/settingsUI.js) */
+.gfx-heading { margin: 18px 0 10px; }
+.gfx-settings { display: flex; flex-direction: column; gap: 10px; }
+.gfx-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.gfx-preset { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px 7px; background: #161d23; color: var(--text); border: 1px solid #33424d; border-radius: 4px; transition: background .12s, border-color .12s, color .12s; }
+.gfx-preset b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.gfx-preset small { font-size: 10px; color: var(--dim); min-height: 12px; letter-spacing: .04em; }
+.gfx-preset:hover { border-color: var(--accent); background: #1f2830; }
+.gfx-preset.on { background: rgba(255, 176, 32, .14); border-color: var(--accent); color: var(--accent); }
+.gfx-preset.on small { color: #e8c27a; }
+.gfx-summary { font: 11px var(--mono); color: var(--dim); padding: 6px 8px; background: rgba(0, 0, 0, .25); border-left: 2px solid var(--accent); border-radius: 2px; }
+.gfx-grid { display: flex; flex-direction: column; gap: 8px; }
+.gfx-row { display: grid; grid-template-columns: 180px 1fr 70px; gap: 12px; align-items: center; }
+.gfx-row .gfx-ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+.gfx-row select, .gfx-row .gfx-ctl select { width: 100%; background: #161d23; color: var(--text); border: 1px solid #33424d; border-radius: 3px; padding: 5px 6px; font: 13px var(--font); }
+.gfx-row select:focus { outline: none; border-color: var(--accent); }
+.gfx-val { font: 12px var(--mono); color: var(--dim); text-align: right; }
+.gfx-sub { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); margin-top: 4px; }
+.gfx-toggles { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.gfx-toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.gfx-toggles input:disabled + * , .gfx-toggles label:has(input:disabled) { opacity: .5; cursor: default; }
+.gfx-note { font-size: 11px; color: var(--dim); font-style: italic; }

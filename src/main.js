@@ -5,7 +5,9 @@
 //   ?play=<mapId>      skip the menu and start a run on that map
 //   &round=<n>         start at round n        &god=1   invulnerable player
 //   &credits=<n>       bonus starting credits  &xp=<n>  bonus starting XP
-//   &quality=low|medium|high                   &nosave=1 don't record the run
+//   &quality=auto|low|medium|high|ultra        &nosave=1 don't record the run
+//   render test overrides (not saved): &dynres=0|1 &ao=0|1 &aa=none|fxaa|smaa &rscale=0.5..1
+//     &shadows=off|low|medium|high|ultra &bloom=0|1 &grade=0|1 &camfx=0|1   (src/render/quality.js)
 //
 // Co-op (src/net/, see ARCHITECTURE.md "Co-op multiplayer"):
 //   ?net=local          use a BroadcastChannel transport (two tabs of one browser) instead of PeerJS
@@ -20,24 +22,35 @@ import { loadProfile, saveProfile, sanitizeLoadout } from './core/save.js';
 import { MainMenu } from './ui/Menu.js';
 import { MAPS } from './data/maps.js';
 import { Game } from './game/Game.js';
+import { preloadMapAssets } from './world/MapBuilder.js';
 import { NetSession } from './net/NetSession.js';
+import { resolveQuality, isDirect } from './render/quality.js';
 import { LOCAL_TEST_CODE } from './net/protocol.js';
 
 const params = new URLSearchParams(location.search);
 const canvasHost = document.getElementById('app');
 const uiRoot = document.getElementById('ui');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('shot') });
+const profile = loadProfile();
+if (params.get('quality')) profile.settings.quality = params.get('quality');
+
+// Renderer (owner: RENDER). Canvas MSAA only helps the direct (no-post) path used by
+// 'low'; with the post stack the scene renders into HDR targets and SMAA/FXAA do the AA,
+// so a multisampled canvas would only cost bandwidth.
+const bootQ = resolveQuality(profile.settings.quality, null, profile.settings);
+const renderer = new THREE.WebGLRenderer({
+  antialias: isDirect(bootQ), powerPreference: 'high-performance', preserveDrawingBuffer: params.has('shot'), stencil: false,
+});
+THREE.ColorManagement.enabled = true;
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.type = THREE.PCFShadowMap; // r187 removed PCFSoftShadowMap (PCF now filters with a Vogel disk)
 canvasHost.appendChild(renderer.domElement);
 
 const input = new Input(renderer.domElement);
 const audio = createAudio();
-const profile = loadProfile();
-if (params.get('quality')) profile.settings.quality = params.get('quality');
 audio.setVolumes?.({ master: profile.settings.masterVolume, music: profile.settings.musicVolume, sfx: profile.settings.sfxVolume });
 
 const unlockAudio = () => { audio.unlock?.(); };
@@ -64,6 +77,8 @@ function showLoading(text) {
   el.innerHTML = `<div class="loading-inner"><div class="loading-spinner"></div><div class="loading-text">${text}</div></div>`;
   el.style.display = 'flex';
 }
+/** Update the loading screen's text without rebuilding it (Game.init stages). */
+function setLoadingText(text) { const t = document.querySelector('#loading .loading-text'); if (t) t.textContent = text; }
 function hideLoading() { const el = document.getElementById('loading'); if (el) el.style.display = 'none'; }
 
 function clearUI() { uiRoot.innerHTML = ''; }
@@ -74,6 +89,8 @@ function goMenu(lastSummary = null, notice = null) {
   clearUI();
   input.exitLock();
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setRenderTarget(null);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1; // menu backdrop look
   if (session && !session.closed) session.backToLobby();
   current = new MainMenu({ renderer, audio, input, profile, uiRoot, lastSummary, onPlay: startGame, coop, notice, startScreen: session && !session.closed ? 'coop' : null });
   hideLoading();
@@ -88,10 +105,12 @@ async function startGame(loadout, debug = {}, net = null) {
   current = null;
   clearUI();
   showLoading('Deploying to the front line…');
+  // start the map's texture/HDRI downloads right away (buildWorld awaits the same cached promises)
+  try { const md = MAPS[loadout.map] || MAPS.rust_canyon; preloadMapAssets(md, resolveQuality(profile.settings.quality, renderer, profile.settings)); } catch { /* optional */ }
   // let the loading screen paint
   await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 120); }); // (rAF is paused in hidden tabs)
   try {
-    const game = new Game({ renderer, input, audio, profile, loadout: { ...loadout }, uiRoot, debug, net, onExit: (summary) => goMenu(summary) });
+    const game = new Game({ renderer, input, audio, profile, loadout: { ...loadout }, uiRoot, debug, net, onExit: (summary) => goMenu(summary), onStage: setLoadingText });
     await game.init();
     current = game;
     if (net && net.closed) { loading = false; goMenu(null, 'The co-op session ended while loading.'); return; }

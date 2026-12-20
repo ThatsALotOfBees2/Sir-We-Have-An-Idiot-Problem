@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTexture, hazardTexture, sharedGlow } from '../materials.js';
+import { canvasTexture, hazardTexture, sharedGlow, surfaceLayer, envFallback } from '../materials.js';
 
 // ------------------------------------------------------------------ math
 export const TAU = Math.PI * 2;
@@ -202,28 +202,35 @@ export function envTexture() {
 // ------------------------------------------------------------------ materials
 const MATS = new Map();
 const SLOT_DEFS = {
-  gate: { color: 0x7a8794, metalness: 0.55, roughness: 0.55, panel: true },
-  gateDark: { color: 0x3f474f, metalness: 0.6, roughness: 0.5, panel: true },
-  olive: { color: 0x5a6446, metalness: 0.35, roughness: 0.6, panel: true },
-  tan: { color: 0x9a8a66, metalness: 0.3, roughness: 0.65, panel: true },
-  white: { color: 0xc9cbc6, metalness: 0.3, roughness: 0.5, panel: true },
-  steel: { color: 0x9da3a8, metalness: 0.9, roughness: 0.32, panel: true },
-  gunmetal: { color: 0x3a3f45, metalness: 0.85, roughness: 0.38, panel: true },
-  dark: { color: 0x22262a, metalness: 0.45, roughness: 0.6, panel: true },
-  rubber: { color: 0x141516, metalness: 0.0, roughness: 0.9 },
-  hazard: { color: 0xffffff, metalness: 0.3, roughness: 0.6, hazard: true },
+  gate: { color: 0x7a8794, metalness: 0.55, roughness: 0.55, panel: true, surf: { k: 'paint', wear: 0.55, rust: 0.12 } },
+  gateDark: { color: 0x3f474f, metalness: 0.6, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.12 } },
+  olive: { color: 0x5a6446, metalness: 0.35, roughness: 0.6, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.06 } },
+  tan: { color: 0x9a8a66, metalness: 0.3, roughness: 0.65, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.06 } },
+  white: { color: 0xc9cbc6, metalness: 0.3, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.4, rust: 0.04 } },
+  steel: { color: 0x9da3a8, metalness: 0.9, roughness: 0.32, panel: true, surf: { k: 'metal', rust: 0.08 } },
+  gunmetal: { color: 0x3a3f45, metalness: 0.85, roughness: 0.38, panel: true, surf: { k: 'metal', rust: 0.06 } },
+  dark: { color: 0x22262a, metalness: 0.45, roughness: 0.6, panel: true, surf: { k: 'paint', wear: 0.35, rust: 0.05 } },
+  rubber: { color: 0x141516, metalness: 0.0, roughness: 0.9, surf: { k: 'poly', wear: 0.5 } },
+  hazard: { color: 0xffffff, metalness: 0.3, roughness: 0.6, hazard: true, surf: { k: 'paint', wear: 0.8, rust: 0.1 } },
   concrete: { color: 0x7d7a74, metalness: 0.0, roughness: 0.95, panel: true },
-  copper: { color: 0xc87a45, metalness: 0.95, roughness: 0.3 },
-  ceramic: { color: 0xd8d3c8, metalness: 0.0, roughness: 0.35 },
+  copper: { color: 0xc87a45, metalness: 0.95, roughness: 0.3, surf: { k: 'metal', rust: 0, detail: 0.6 } },
+  ceramic: { color: 0xd8d3c8, metalness: 0.0, roughness: 0.35, surf: { k: 'poly', wear: 0.3, detail: 0.4, normal: 0.3 } },
   glass: { color: 0x0b1418, metalness: 0.9, roughness: 0.08 },
-  enemy: { color: 0x2b2627, metalness: 0.7, roughness: 0.45, panel: true },
-  rust: { color: 0x6b3a26, metalness: 0.5, roughness: 0.75, panel: true },
-  enemyRed: { color: 0x7a1d18, metalness: 0.5, roughness: 0.5, panel: true },
-  fabric: { color: 0x474c3f, metalness: 0.0, roughness: 0.95, fabric: true },
-  fabricDark: { color: 0x26292a, metalness: 0.0, roughness: 0.92, fabric: true },
-  armorTrooper: { color: 0x8a8a6a, metalness: 0.35, roughness: 0.55, panel: true },
-  rubble: { color: 0x4d5257, metalness: 0.3, roughness: 0.85, panel: true },
-  soot: { color: 0x171513, metalness: 0.2, roughness: 0.95, panel: true },
+  enemy: { color: 0x2b2627, metalness: 0.7, roughness: 0.45, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2 } },
+  rust: { color: 0x6b3a26, metalness: 0.5, roughness: 0.75, panel: true, surf: { k: 'metal', rust: 0.7 } },
+  enemyRed: { color: 0x7a1d18, metalness: 0.5, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2 } },
+  fabric: { color: 0x474c3f, metalness: 0.0, roughness: 0.95, fabric: true, surf: { k: 'fabric', wear: 0.4 } },
+  fabricDark: { color: 0x26292a, metalness: 0.0, roughness: 0.92, fabric: true, surf: { k: 'fabric', wear: 0.4 } },
+  armorTrooper: { color: 0x8a8a6a, metalness: 0.35, roughness: 0.55, panel: true, surf: { k: 'paint', wear: 0.45, rust: 0.03 } },
+  rubble: { color: 0x4d5257, metalness: 0.3, roughness: 0.85, panel: true, surf: { k: 'paint', wear: 0.9, rust: 0.3, grime: 0.9 } },
+  soot: { color: 0x171513, metalness: 0.2, roughness: 0.95, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2, grime: 1 } },
+};
+// surface-layer defaults per kind: scale = texture repeats per metre (triplanar)
+const SURF_KINDS = {
+  paint: { kind: 'paint', scale: 1.1, grime: 0.55, detail: 0.85, normal: 0.6 },
+  metal: { kind: 'metal', scale: 1.1, grime: 0.55, detail: 0.9, normal: 0.6, wear: 0.4 },
+  poly: { kind: 'poly', scale: 4, grime: 0.5, detail: 0.6, normal: 0.6 },
+  fabric: { kind: 'fabric', scale: 16, grime: 0.6, detail: 0.4, normal: 0.45, edgeRadius: 0.05 },
 };
 /** Shared PBR material for a surface slot (see SLOT_DEFS). */
 export function mat(slot) {
@@ -232,11 +239,17 @@ export function mat(slot) {
   if (!d) throw new Error('props: unknown material slot ' + slot);
   const o = { color: d.color, metalness: d.metalness, roughness: d.roughness };
   if (d.panel) { const P = panelMaps(); o.map = P.map; o.normalMap = P.normalMap; o.roughnessMap = P.roughnessMap; o.normalScale = new THREE.Vector2(0.9, 0.9); }
-  if (d.fabric) { const F = fabricMaps(); o.map = F.map; o.normalMap = F.normalMap; o.normalScale = new THREE.Vector2(0.3, 0.3); }
+  // woven detail comes from the surface layer's photographic fabric pack; the procedural weave stays as a faint albedo base
+  if (d.fabric) { const F = fabricMaps(); o.map = F.map; }
   if (d.hazard) o.map = hazardTexture();
   o.envMap = envTexture(); o.envMapIntensity = d.env ?? 0.75;
   const m = new THREE.MeshStandardMaterial(o);
   m.userData.shared = true;
+  // photographic detail + wear (materials.js surface layer), object-space triplanar in metres
+  if (d.surf) surfaceLayer(m, { proj: 'tri', dust: 0.35, ground: 0.6, edgeRadius: 0.03, ...SURF_KINDS[d.surf.k], ...d.surf });
+  // the procedural studio env only stands in where the scene has none (menu / viewer); in game the
+  // world's HDRI environment (scene.environment) lights props like everything else
+  envFallback(m, o.envMap, o.envMapIntensity);
   MATS.set(slot, m);
   return m;
 }

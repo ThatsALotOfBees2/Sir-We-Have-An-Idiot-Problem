@@ -7,6 +7,7 @@ import { terrainMaterial, waterfallMaterial } from '../worldMaterials.js';
 import { addStrip, addFarTerrain, profileHeight, walkOutline, cpDistance } from './common.js';
 import { T, box, cyl, merge, tube } from '../propLib.js';
 import { extSample } from '../terrain.js';
+import { leafCluster } from '../foliage.js';
 
 function leafBlob(r, seed) {
   const g = new THREE.IcosahedronGeometry(r, 0);
@@ -48,7 +49,7 @@ export default {
 
     // hanging vines with leaves (sway)
     const vines = [], leaves = [];
-    const leafG = [0, 1, 2].map((k) => leafBlob(0.28, `leaf${k}`));
+    const leafG = [0, 1, 2].map((k) => leafCluster(0.32, 7, 0.42, `vleaf${k}`));
     for (const f of walkOutline(W.outline, () => 0.8 + R() * 1.6, 1)) {
       if (R() < 0.5) continue;
       const top = R() < 0.55 ? T2(f.d, f.side) + 0.6 : T1(f.d, f.side) + 0.4;
@@ -74,7 +75,7 @@ export default {
       }
     }
     if (vines.length) B.add(merge(vines), M('vine'), null);
-    for (let i = 0; i < leaves.length; i += 400) B.add(merge(leaves.slice(i, i + 400)), M('leafDark'), null);
+    for (let i = 0; i < leaves.length; i += 400) B.add(merge(leaves.slice(i, i + 400)), M('foliage'), null);
     // NB: sway weight grows downward for vines -> invert via base above (weights clamp at 0..1.5)
     leafG.forEach((g) => g.dispose());
 

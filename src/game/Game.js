@@ -2,10 +2,10 @@
 // `ctx` object every system receives, the economy and the run lifecycle.
 // See ARCHITECTURE.md for the contract each system implements.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { resolveQuality } from '../render/quality.js';
+import { RenderPipeline } from '../render/pipeline.js';
+import { createRobot } from '../models/robots.js';
+import { setSurfaceQuality, surfaceReady } from '../models/materials.js';
 
 import { EventBus } from '../core/events.js';
 import { MAPS } from '../data/maps.js';
@@ -32,11 +32,7 @@ import { ResultsUI } from '../ui/ResultsUI.js';
 import { SquadHUD } from '../net/SquadHUD.js';
 import { Minimap } from '../ui/Minimap.js';
 
-const QUALITY = {
-  low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  bloom: false },
-  medium: { pixelRatio: 1.0,  shadows: true,  shadowSize: 1024, bloom: true },
-  high:   { pixelRatio: 2.0,  shadows: true,  shadowSize: 2048, bloom: true },
-};
+// Quality presets live in src/render/quality.js (QUALITY, resolveQuality).
 
 export class Game {
   /**
@@ -50,6 +46,7 @@ export class Game {
    * @param {(summary)=>void} o.onExit  called when the player leaves the results screen
    * @param {object} [o.debug]    {startRound, god, credits, xp}
    * @param {import('../net/NetSession.js').NetSession} [o.net]  co-op session (null = solo)
+   * @param {(text:string)=>void} [o.onStage]  loading-screen progress text (main.js)
    */
   constructor(o) {
     this.o = o;
@@ -67,36 +64,39 @@ export class Game {
   async init() {
     const { renderer, input, audio, profile, loadout, uiRoot } = this.o;
     const settings = profile.settings;
-    const q = QUALITY[settings.quality] || QUALITY.high;
+    // ---- render setup (src/render/: quality presets + post pipeline; ctx.render)
+    const q = resolveQuality(settings.quality, renderer, settings);
     this.quality = q;
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
-    renderer.shadowMap.enabled = q.shadows;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const stage = (t) => { try { this.o.onStage?.(t); } catch { /* ignore */ } };
+    // model surface detail layer (models/materials.js) follows the preset: 'low' turns it off
+    // and skips its texture downloads; it is re-applied on every live quality change below.
+    setSurfaceQuality(q);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeight, 0.05, 900);
     camera.rotation.order = 'YXZ';
     scene.add(camera);
     // Viewmodel (first-person weapon + hands) renders in its own scene with a
-    // depth clear so it never clips into walls.
+    // depth clear so it never clips into walls. Its lights + environment follow
+    // the map's sun/sky every frame (RenderPipeline._syncViewmodelLighting).
     const vmScene = new THREE.Scene();
     const vmCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.01, 10);
     vmScene.add(vmCamera);
-    vmScene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2));
+    const vmHemi = new THREE.HemisphereLight(0xffffff, 0x404040, 1.2); vmScene.add(vmHemi);
     const vmKey = new THREE.DirectionalLight(0xffffff, 2.2); vmKey.position.set(0.6, 1, 0.4); vmScene.add(vmKey);
     const vmRim = new THREE.DirectionalLight(0x9ab8ff, 0.9); vmRim.position.set(-1, 0.2, -0.6); vmScene.add(vmRim);
+    vmScene.userData.lights = { hemi: vmHemi, key: vmKey, rim: vmRim };
 
     this.scene = scene; this.camera = camera; this.vmScene = vmScene; this.vmCamera = vmCamera;
-    this.vmLights = { key: vmKey, rim: vmRim };
+    this.vmLights = { key: vmKey, rim: vmRim, hemi: vmHemi };
 
     const events = new EventBus();
+    const pipeline = new RenderPipeline({ renderer, scene, camera, vmScene, vmCamera, settings, events, quality: q });
+    this.pipeline = pipeline;
     const ctx = this.ctx = {
       game: this, renderer, scene, camera, vmScene, vmCamera, input, audio, events,
       profile, settings, loadout, mapDef: this.mapDef, quality: q,
+      render: pipeline,    // src/render/pipeline.js (contract A): q, renderer, composer, depthTexture, near, far, setQuality(), stats()
       difficulty: this.mapDef.difficulty,
       targets: new Targets(),
       time: { now: 0, dt: 0, scale: 1 },
@@ -119,7 +119,10 @@ export class Game {
     ctx.economy = this._makeEconomy(ctx);
 
     // ---- world & systems (order matters: later systems may read earlier ones)
+    stage('Loading terrain, textures and sky…');
     ctx.world = await buildWorld(this.mapDef, scene, { renderer, quality: q, camera });
+    pipeline.attachWorld(ctx.world);
+    this._offQ = events.on('quality:changed', ({ q: nq } = {}) => setSurfaceQuality(nq || q));
     ctx.mods = new Modifiers(ctx);
     ctx.effects = new Effects(ctx);
     ctx.projectiles = new Projectiles(ctx);
@@ -143,22 +146,15 @@ export class Game {
     this._wireEvents(ctx);
     ctx.net?.init();
 
-    // ---- render pipeline
-    const composer = new EffectComposer(renderer);
-    const rp = new RenderPass(scene, camera);
-    composer.addPass(rp);
-    const vmp = new RenderPass(vmScene, vmCamera);
-    vmp.clear = false; vmp.clearDepth = true;
-    composer.addPass(vmp);
-    if (q.bloom) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.55, 0.82);
-      composer.addPass(this.bloom);
-    }
-    composer.addPass(new OutputPass());
-    this.composer = composer;
+    // ---- render pipeline (built in src/render/pipeline.js; this.composer kept for back-compat)
+    this.composer = pipeline;
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
     this.resize();
+    // compile every shader now (behind the loading screen), incl. one robot of each type
+    stage('Preparing materials and shaders…');
+    await Promise.race([surfaceReady().catch(() => null), new Promise((r) => setTimeout(r, 8000))]);
+    await this._prewarm(pipeline);
 
     // ---- input / pointer lock
     input.onLockChange = (locked) => {
@@ -321,13 +317,46 @@ export class Game {
     if (this.disposed) return;
     this.vmCamera.fov = this.ctx.weapons?.viewmodelFov ?? 62;
     this.vmCamera.updateProjectionMatrix();
-    this.composer.render();
+    this.pipeline.render();
+  }
+
+  /** Shader warm-up behind the loading screen (stutter fix): scene, viewmodel, one robot per type. */
+  async _prewarm(pipeline) {
+    const extra = [];
+    const rigs = [];
+    const t0 = performance.now();
+    try {
+      // one of each type in a row in front of the camera (behind the loading screen), so the
+      // warm-up frame also compiles their shadow-depth variants
+      const cam = this.camera, fwd = new THREE.Vector3(), right = new THREE.Vector3(), pl = this.ctx.player;
+      if (pl) { cam.position.set(pl.position.x, pl.position.y + pl.eyeHeight, pl.position.z); cam.rotation.set(0, pl.yaw, 0); }
+      cam.updateMatrixWorld(); cam.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
+      right.set(-fwd.z, 0, fwd.x);
+      let i = 0;
+      for (const id of Object.keys(ENEMIES)) {
+        try {
+          const r = createRobot(id); rigs.push(r);
+          const k = i++, p = r.root.position;
+          p.copy(cam.position).addScaledVector(fwd, 14 + (k % 5) * 4).addScaledVector(right, ((k / 5 | 0) - 1) * 5);
+          p.y = this.ctx.world?.groundHeight?.(p.x, p.z) ?? 0;
+          r.update?.(1 / 60, { state: 'walk', speed: 1, moving: true, attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, stunned: false, time: 0 });
+          extra.push(r.root);
+        } catch { /* skip */ }
+      }
+      this.prewarmBuildMs = Math.round(performance.now() - t0);
+      await pipeline.prewarm(extra);
+    } finally {
+      // Keep the warm-up rigs (off-scene, never updated) until the run ends: disposing their
+      // per-instance materials would release the freshly compiled programs (three frees a
+      // program when its last material goes), and the first real spawn would compile again.
+      for (const r of rigs) r.root.removeFromParent();
+      this._warmRigs = rigs;
+    }
   }
 
   resize() {
     const w = innerWidth, h = innerHeight;
-    this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
+    this.pipeline?.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.vmCamera.aspect = w / h; this.vmCamera.updateProjectionMatrix();
   }
@@ -402,8 +431,11 @@ export class Game {
     for (const k in ctx.ui) ctx.ui[k].dispose?.();
     for (const k of ['waves', 'stratagems', 'enemies', 'weapons', 'player', 'chokepoints', 'projectiles', 'effects', 'mods']) ctx[k]?.dispose?.();
     ctx.world?.dispose?.();
+    for (const r of this._warmRigs || []) { try { r.dispose?.(); } catch { /* ignore */ } }
+    this._warmRigs = null;
+    this._offQ?.(); this._offQ = null;
     ctx.events.clear();
-    this.composer?.dispose?.();
+    this.pipeline?.dispose?.();
     this.scene.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose(); });
     if (window.__GAME__?.ctx === ctx) delete window.__GAME__;
   }

@@ -163,6 +163,30 @@ export const WEAPONS = {
   },
 };
 
+// ---------------------------------------------------------------- handling / viewmodel animation tuning
+// anim:            viewmodel pose class ('rifle' | 'pistol' | 'shotgun' | 'heavy' | 'launcher', see models/weapons/anim.js)
+// weight:          inertia / sway mass (1 = rifle); heavier guns lag and settle slower
+// sprintOutTime:   s from the end of a sprint until the gun can fire (tacSprintOutTime after a tactical sprint)
+// drawTime / holsterTime: weapon switch timings; inspectTime: length of the F inspect flourish
+// reloadTimeTactical (optional on the weapon itself): reload with rounds left (no bolt); default reloadTime * 0.84
+const HANDLING = {
+  ar_warden: { anim: 'rifle', weight: 1.0, sprintOutTime: 0.2, tacSprintOutTime: 0.36, drawTime: 0.42, holsterTime: 0.2, inspectTime: 3.0 },
+  smg_hornet: { anim: 'rifle', weight: 0.8, sprintOutTime: 0.15, tacSprintOutTime: 0.3, drawTime: 0.36, holsterTime: 0.18, inspectTime: 2.8 },
+  sg_breaker: { anim: 'shotgun', weight: 1.15, sprintOutTime: 0.22, tacSprintOutTime: 0.4, drawTime: 0.45, holsterTime: 0.22, inspectTime: 3.0 },
+  dmr_longbow: { anim: 'rifle', weight: 1.15, sprintOutTime: 0.24, tacSprintOutTime: 0.42, drawTime: 0.48, holsterTime: 0.22, inspectTime: 3.0 },
+  lmg_bulwark: { anim: 'heavy', weight: 1.55, sprintOutTime: 0.32, tacSprintOutTime: 0.5, drawTime: 0.62, holsterTime: 0.28, inspectTime: 3.2 },
+  plasma_ember: { anim: 'rifle', weight: 1.05, sprintOutTime: 0.2, tacSprintOutTime: 0.38, drawTime: 0.44, holsterTime: 0.2, inspectTime: 3.0 },
+  arc_tesla: { anim: 'rifle', weight: 1.1, sprintOutTime: 0.22, tacSprintOutTime: 0.4, drawTime: 0.46, holsterTime: 0.22, inspectTime: 3.0 },
+  gl_thumper: { anim: 'heavy', weight: 1.35, sprintOutTime: 0.28, tacSprintOutTime: 0.46, drawTime: 0.55, holsterTime: 0.25, inspectTime: 3.0 },
+  rail_lance: { anim: 'rifle', weight: 1.25, sprintOutTime: 0.26, tacSprintOutTime: 0.44, drawTime: 0.5, holsterTime: 0.24, inspectTime: 3.0 },
+  p_sidekick: { anim: 'pistol', weight: 0.55, sprintOutTime: 0.12, tacSprintOutTime: 0.26, drawTime: 0.3, holsterTime: 0.15, inspectTime: 2.4 },
+  rv_magnum: { anim: 'pistol', weight: 0.7, sprintOutTime: 0.14, tacSprintOutTime: 0.28, drawTime: 0.34, holsterTime: 0.16, inspectTime: 2.4 },
+  mp_stinger: { anim: 'pistol', weight: 0.6, sprintOutTime: 0.13, tacSprintOutTime: 0.27, drawTime: 0.32, holsterTime: 0.15, inspectTime: 2.4 },
+  sg_sawedoff: { anim: 'shotgun', weight: 0.85, sprintOutTime: 0.15, tacSprintOutTime: 0.3, drawTime: 0.36, holsterTime: 0.17, inspectTime: 2.6 },
+  rl_hammer: { anim: 'launcher', weight: 1.7, sprintOutTime: 0.34, tacSprintOutTime: 0.52, drawTime: 0.7, holsterTime: 0.3, inspectTime: 2.8 },
+};
+for (const [id, h] of Object.entries(HANDLING)) if (WEAPONS[id]) WEAPONS[id].handling = { ...h, ...(WEAPONS[id].handling || {}) };
+
 export const THROWABLE = {
   id: 'frag', name: 'Frag Grenade', maxCount: 4, startCount: 3, fuse: 2.2, throwSpeed: 20,
   splashRadius: 7, damage: 220, damageType: 'explosive',

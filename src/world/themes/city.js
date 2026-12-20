@@ -73,11 +73,11 @@ export default {
     // facade materials
     const facades = [0, 1, 2, 3].map((v) => {
       const t = facadeTextures(v);
-      return M.register(`facade${v}`, new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emissive, emissive: 0xffffff, emissiveIntensity: 1.5, roughness: 0.62, metalness: 0.25 }));
+      return M.register(`facade${v}`, new THREE.MeshStandardMaterial({ map: t.map, emissiveMap: t.emissive, emissive: 0xffffff, emissiveIntensity: 1.15, roughness: 0.62, metalness: 0.25 }));
     });
     const roofMat = M.register('roof', new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.9, metalness: 0.1 }));
     const shop = shopTextures();
-    const shopMat = M.register('shopfront', new THREE.MeshStandardMaterial({ map: shop.map, emissiveMap: shop.emissive, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.4 }));
+    const shopMat = M.register('shopfront', new THREE.MeshStandardMaterial({ map: shop.map, emissiveMap: shop.emissive, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3, metalness: 0.4 }));
     const awnMat = M.register('awning', new THREE.MeshStandardMaterial({ map: awningTex(), roughness: 0.8, side: THREE.DoubleSide }));
     const trimMat = M.register('trim', new THREE.MeshStandardMaterial({ color: 0x55525c, roughness: 0.7, metalness: 0.3 }));
 

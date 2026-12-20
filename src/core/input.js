@@ -9,7 +9,7 @@ export const BINDINGS = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
   jump: ['Space'], sprint: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC'],
   fire: ['Mouse0'], aim: ['Mouse2'], reload: ['KeyR'], interact: ['KeyE'],
-  grenade: ['KeyG'], melee: ['KeyV'],
+  grenade: ['KeyG'], melee: ['KeyV'], inspect: ['KeyF'],
   slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'],
   stratagem: ['KeyQ'],                       // hold to open call-in menu (not Ctrl: Ctrl+W closes the tab)
   stratUp: ['KeyW', 'ArrowUp'], stratDown: ['KeyS', 'ArrowDown'],

@@ -1,0 +1,38 @@
+{
+ "source": "kloofendal_48d_partly_cloudy_puresky",
+ "license": "CC0",
+ "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+ "sunDir": [
+  0.58077,
+  0.7418,
+  -0.33531
+ ],
+ "sunColor": [
+  0.9837,
+  1.0,
+  0.9135
+ ],
+ "sunIlluminance": 2.6217,
+ "skyIrradiance": 1.1968,
+ "horizon": [
+  0.27806,
+  0.2994,
+  0.36113
+ ],
+ "zenith": [
+  0.33657,
+  0.36403,
+  0.46105
+ ],
+ "ground": [
+  0.36,
+  0.22,
+  0.13
+ ],
+ "skyScale": 0.12697968179760244,
+ "skyEncoding": "srgb-sqrt",
+ "skyElMin": -10.0,
+ "skyRows": 1138,
+ "night": false,
+ "synthSun": false
+}

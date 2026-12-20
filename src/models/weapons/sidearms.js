@@ -3,6 +3,7 @@ import { PlaneGeometry as PlaneG, CylinderGeometry as CylG } from 'three';
 import { GunBuilder, decalMaterial, box, sbox, cylZ, cylX, latheZ, profile, section, fillet, xf, torusZ, sphere, hose, rod, hexX, merge } from './kit.js';
 import { pistolGrip, triggerGuard, topRail, frontPost, slots, pins, screws, toGrip, hazardBand, muzzleBrake } from './parts.js';
 import { magReload, pistolReload, shellReload, keyedReload, add, Z3 } from './reloads.js';
+import { UNDER } from './hands.js';
 import { setNode, cycleK, cycleNode } from './common.js';
 
 const D2R = Math.PI / 180;
@@ -61,7 +62,7 @@ export function buildSidekick() {
     spec: {
       length: 0.21,
       hands: PISTOL_HANDS(toGrip([0, 0.02, 0.036], rake), rake),
-      hip: [0.085, -0.115, -0.34], hipRot: [1, 5, 0], adsDist: 0.36, shoulderR: [0.26, -0.5, -0.05], shoulderL: [-0.26, -0.52, -0.15],
+      hip: [0.095, -0.14, -0.44], hipRot: [1, 5, 0], adsDist: 0.36, shoulderR: [0.26, -0.5, -0.05], shoulderL: [-0.26, -0.52, -0.15],
       sprint: { r: [-30, 18, 10], p: [0, -0.06, 0.04] },
       recoil: { kick: 0.03, rise: 0.09, roll: 0.02, side: 0.02 }, recoilK: 240,
       flash: { color: 0xffc060, scale: 0.7 }, casing: 'pistol', ejectDir: [1.3, 1.6, 0.2],
@@ -120,7 +121,7 @@ export function buildStinger() {
         R: { marker: 'rh', opts: { a: 0.0145, b: 0.02, top: 0.022, trigger: toGrip([0, 0.02, 0.036], rake), thumb: 'side' } },
         L: { marker: 'lh', opts: { a: 0.0135, b: 0.015, top: 0.022, thumb: 'wrap', curl: 0.1 } },
       },
-      hip: [0.09, -0.12, -0.34], hipRot: [1, 6, -2], adsDist: 0.34, shoulderR: [0.26, -0.5, -0.05], shoulderL: [-0.26, -0.52, -0.15],
+      hip: [0.1, -0.145, -0.44], hipRot: [1, 6, -2], adsDist: 0.34, shoulderR: [0.26, -0.5, -0.05], shoulderL: [-0.26, -0.52, -0.15],
       sprint: { r: [-30, 18, 10], p: [0, -0.06, 0.04] },
       recoil: { kick: 0.02, rise: 0.04, roll: 0.04, side: 0.03 }, recoilK: 260,
       flash: { color: 0xffc060, scale: 0.75 }, casing: 'pistol', ejectDir: [1.3, 1.6, 0.2],
@@ -207,7 +208,7 @@ export function buildVerdict() {
     spec: {
       length: 0.28,
       hands: PISTOL_HANDS(toGrip([0, 0.018, 0.028], rake), rake),
-      hip: [0.085, -0.115, -0.34], hipRot: [1, 5, 0], adsDist: 0.36, shoulderR: [0.26, -0.5, -0.05], shoulderL: [-0.26, -0.52, -0.15],
+      hip: [0.095, -0.14, -0.44], hipRot: [1, 5, 0], adsDist: 0.36, shoulderR: [0.26, -0.5, -0.05], shoulderL: [-0.26, -0.52, -0.15],
       sprint: { r: [-30, 18, 10], p: [0, -0.06, 0.04] },
       recoil: { kick: 0.05, rise: 0.16, roll: 0.03, side: 0.02 }, recoilK: 170,
       flash: { color: 0xffb050, scale: 1.1 }, casing: 'pistol', casingOnFire: false, ejectDir: [-0.2, 0.6, 0.6],
@@ -274,7 +275,7 @@ export function buildHacksaw() {
   }
   b.markerG('eject', [0, Y, 0.08]);
   b.markerG('rh', [0, 0, 0], 'body', [rake, 0, 0]);
-  const lhRest = [0, 0.04, 0.17], lhRestR = [90, 0, 0];
+  const lhRest = [0, 0.04, 0.17], lhRestR = UNDER;
   b.markerG('lh', lhRest, 'body', lhRestR);
   const gun = b.build(decalMaterial('sg_sawedoff', ['SO-2 HACKSAW', '12 GA', 'DOUBLE TROUBLE'], '#e8b818'));
   const open = 34;
@@ -304,7 +305,7 @@ export function buildHacksaw() {
       length: 0.46,
       hands: {
         R: { marker: 'rh', opts: { a: 0.016, b: 0.022, top: 0.022, trigger: toGrip([0, 0.02, 0.028], rake), thumb: 'side' } },
-        L: { marker: 'lh', opts: { a: 0.024, b: 0.024, top: 0.034, thumb: 'side', curl: 0.2 } },
+        L: { marker: 'lh', opts: { a: 0.024, b: 0.024, top: 0.03, thumb: 'along', beta: 18, hint: [0.55, 0.3] } },
       },
       hip: [0.15, -0.2, -0.42], hipRot: [3, 9, -2], adsDist: 0.3, shoulderR: [0.25, -0.5, -0.1], shoulderL: [-0.15, -0.55, -0.3],
       recoil: { kick: 0.09, rise: 0.2, roll: 0.05, side: 0.03 }, recoilK: 150,
@@ -368,15 +369,16 @@ export function buildBreaker() {
   // grip, guard, stock
   pistolGrip(b, 'body', 'polymer', { top: 0.04, bot: -0.074, rake: 16, w: 0.032, depth: 0.044 });
   triggerGuard(b, 'body', 'steel', { z0: 0.022, z1: 0.07, yTop: 0.034, yBot: 0.004, w: 0.014, trigZ: 0.042, trigY: 0.02 });
-  b.add('body', 'tan', profile(fillet([[-0.062, 0.09], [-0.36, 0.04], [-0.36, -0.058], [-0.3, -0.058], [-0.12, 0.022], [-0.062, 0.04]], [0, 0.01, 0.01, 0.02, 0.04, 0]), 0.04, 0.008, [fillet([[-0.15, 0.052], [-0.28, 0.03], [-0.28, -0.022], [-0.19, 0.02]], 0.012).reverse()]));
-  b.add('body', 'rubber', xf(box(0.044, 0.11, 0.022, 0.008, 2), [0, -0.009, -0.37], [-4, 0, 0]));
+  // (comb dropped below the sight line: at ADS the cheek rests on it and it stays out of view)
+  b.add('body', 'tan', profile(fillet([[-0.062, 0.06], [-0.36, 0.018], [-0.36, -0.058], [-0.3, -0.058], [-0.12, 0.022], [-0.062, 0.04]], [0, 0.01, 0.01, 0.02, 0.04, 0]), 0.04, 0.008, [fillet([[-0.15, 0.03], [-0.28, 0.008], [-0.28, -0.036], [-0.19, 0.002]], 0.012).reverse()]));
+  b.add('body', 'rubber', xf(box(0.044, 0.078, 0.022, 0.008, 2), [0, -0.02, -0.37], [-4, 0, 0]));
   // loose shell for loading (viewmodel only)
   b.node('vm_shell', 'body', [0, 0, 0]);
   b.add('vm_shell', 'shellRed', latheZ([[0.0098, -0.03], [0.0098, 0.022], [0.006, 0.025]], 12));
   b.add('vm_shell', 'brass', latheZ([[0.0106, -0.032], [0.0106, -0.018]], 12));
   b.markerG('eject', [-0.022, 0.08, 0.09]);
   b.markerG('rh', [0, 0, 0], 'body', [16, 0, 0]);
-  const lhRest = [0, MY, 0.345], lhRestR = [90, 0, 0];
+  const lhRest = [0, MY, 0.345], lhRestR = UNDER;
   b.markerG('lh', lhRest, 'pump', lhRestR);
   const gun = b.build(decalMaterial('sg_breaker', ['SG-12 BREAKER', '12 GA MAGNUM', 'SN 12-60117-B', 'PUMP ACTION'], '#e8b818'));
   return {
@@ -385,9 +387,9 @@ export function buildBreaker() {
       length: 0.98, perShell: true,
       hands: {
         R: { marker: 'rh', opts: { a: 0.0165, b: 0.022, top: 0.026, trigger: toGrip([0, 0.02, 0.042], 16), thumb: 'side' } },
-        L: { marker: 'lh', opts: { a: 0.026, b: 0.024, top: 0.034, thumb: 'side', curl: 0.2 } },
+        L: { marker: 'lh', opts: { a: 0.026, b: 0.024, top: 0.03, thumb: 'along', beta: 18, hint: [0.55, 0.3] } },
       },
-      hip: [0.24, -0.25, -0.5], hipRot: [4, 14, -4], adsDist: 0.2, shoulderR: [0.3, -0.5, -0.2], shoulderL: [-0.25, -0.55, -0.5],
+      hip: [0.24, -0.25, -0.5], hipRot: [4, 14, -4], adsDist: 0.27, shoulderR: [0.3, -0.5, -0.2], shoulderL: [-0.25, -0.55, -0.5],
       recoil: { kick: 0.1, rise: 0.14, roll: 0.04, side: 0.02 }, recoilK: 150,
       flash: { color: 0xffa040, scale: 1.6 }, casing: 'shell', casingOnFire: false,
       reload: shellReload({ shell: 'vm_shell', port: [0, 0.0, 0.1], pouch: [0.1, -0.28, 0.12], shellR: [90, 0, 0], tilt: [6, 10, -34], tiltP: [-0.06, 0.06, 0.02] }),

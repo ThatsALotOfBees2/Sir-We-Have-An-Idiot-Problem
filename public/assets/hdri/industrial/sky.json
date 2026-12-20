@@ -1,0 +1,38 @@
+{
+ "source": "wasteland_clouds_puresky",
+ "license": "CC0",
+ "url": "https://polyhaven.com/a/wasteland_clouds_puresky",
+ "sunDir": [
+  -0.85868,
+  0.12995,
+  0.49576
+ ],
+ "sunColor": [
+  1.0,
+  0.5118,
+  0.0715
+ ],
+ "sunIlluminance": 1.8141,
+ "skyIrradiance": 1.6492,
+ "horizon": [
+  0.83124,
+  0.73487,
+  0.52345
+ ],
+ "zenith": [
+  0.1603,
+  0.30782,
+  0.45322
+ ],
+ "ground": [
+  0.042,
+  0.036,
+  0.03
+ ],
+ "skyScale": 0.18427262162739466,
+ "skyEncoding": "srgb-sqrt",
+ "skyElMin": -10.0,
+ "skyRows": 1138,
+ "night": false,
+ "synthSun": false
+}

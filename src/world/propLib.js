@@ -3,6 +3,7 @@
 // Geometries are in local space (origin on the ground, +Z = facing the lane).
 // Placement / merging happens in scatter.js via the Batcher.
 import * as THREE from 'three';
+import { leafCluster, pineCrown } from './foliage.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm3 } from './noise.js';
@@ -58,19 +59,6 @@ export function extrude(outline, depth, bevel = 0.04, steps = 1) {
   const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, steps, curveSegments: 6 });
   g.translate(0, 0, -depth / 2);
   return g;
-}
-
-function foliageBlob(r, seed, detail = 1) {
-  const g = new THREE.IcosahedronGeometry(r, detail);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n = fbm3(x * 1.3 / r + seed, y * 1.3 / r, z * 1.3 / r, 2, seed | 0);
-    const k = 0.7 + n * 0.6;
-    p.setXYZ(i, x * k, y * k * 0.75, z * k);
-  }
-  const ng = g.index ? g.toNonIndexed() : g; ng.computeVertexNormals();
-  return ng;
 }
 
 /** A leaf frond: curved strip of triangles (pointing +Z), length L. */
@@ -247,22 +235,11 @@ export function buildPropKinds(M, themeKey) {
     variants: [0, 1, 2].map((v) => {
       const r = rng(`pine${v}`);
       const H = r.range(8, 13);
-      const trunk = cyl(0.12, 0.3, H * 0.9, 7); T(trunk, 0, H * 0.45, 0);
-      const needles = [], snow = [];
-      const tiers = 5;
-      for (let i = 0; i < tiers; i++) {
-        const t = i / tiers;
-        const rad = (1 - t) * H * 0.26 + 0.4, hh = H * 0.32;
-        const y = H * 0.18 + t * H * 0.68;
-        const c = new THREE.ConeGeometry(rad, hh, 9, 2);
-        const p = c.attributes.position;
-        for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), yy = p.getY(k); const a = Math.atan2(z, x); const j = 1 + Math.sin(a * 9 + i) * 0.12 + (yy < -hh * 0.45 ? 0.08 : 0); p.setX(k, x * j); p.setZ(k, z * j); if (yy < -hh * 0.45) p.setY(k, yy - Math.abs(Math.sin(a * 9)) * 0.25); }
-        c.computeVertexNormals();
-        T(c, 0, y + hh / 2, 0, 0, r() * 3, 0);
-        needles.push(c);
-        const sc = new THREE.ConeGeometry(rad * 0.62, hh * 0.42, 9, 1); T(sc, 0, y + hh * 0.79 + 0.04, 0, 0, r() * 3, 0); snow.push(sc);
-      }
-      return [{ g: trunk, m: M('bark') }, { g: merge(needles), m: M('needles'), sway: 1, swayH: H }, { g: merge(snow), m: M('snowSway'), sway: 1, swayH: H }];
+      const trunk = cyl(0.1, 0.3, H * 0.94, 9); T(trunk, 0, H * 0.47, 0);
+      const tu = trunk.attributes.uv; for (let i = 0; i < tu.count; i++) tu.setXY(i, tu.getX(i) * 2, tu.getY(i) * H * 0.45);
+      // alpha-cut branch sprays in drooping tiers (snow-laden on ice maps)
+      const crown = pineCrown(H, `pinecrown${v}`, { snow: themeKey === 'ice' });
+      return [{ g: trunk, m: M('bark') }, { g: crown, m: M('pineNeedles'), sway: 1, swayH: H }];
     }),
     collider: { type: 'circle', r: 0.4, top: 12 }, place: 'outer', size: [0.7, 1.3],
   });
@@ -519,10 +496,14 @@ export function buildPropKinds(M, themeKey) {
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + r(); roots.push(tube([V(0, 1.6, 0), V(Math.cos(a) * 0.7, 0.6, Math.sin(a) * 0.7), V(Math.cos(a) * 1.5, -0.1, Math.sin(a) * 1.5)], 0.14, 6, 5)); }
       const leaves = [];
       const top = pts[3];
-      for (let i = 0; i < 6; i++) { const a = r() * Math.PI * 2, d = r.range(0.5, 3.2); const b = foliageBlob(r.range(2.0, 3.2), i + v * 9); T(b, top.x + Math.cos(a) * d, top.y + r.range(-1.2, 1.4), top.z + Math.sin(a) * d); leaves.push(b); }
+      for (let i = 0; i < 7; i++) { const a = r() * Math.PI * 2, d = r.range(0.5, 3.2); leaves.push(leafCluster(r.range(2.0, 3.0), 46, 1.5, `tl${v}-${i}`, top.x + Math.cos(a) * d, top.y + r.range(-1.2, 1.4), top.z + Math.sin(a) * d)); }
+      // a few lower branches with their own leaf clumps
+      for (let i = 0; i < 3; i++) { const a = r() * Math.PI * 2, y = H * r.range(0.5, 0.7), L = r.range(2.2, 3.4); const c = V(lean * y / H + Math.cos(a) * L, y + L * 0.45, Math.sin(a) * L); roots.push(tube([V(lean * y / H, y, 0), V(lean * y / H + Math.cos(a) * L * 0.5, y + L * 0.2, Math.sin(a) * L * 0.5), c], 0.09, 6, 5)); leaves.push(leafCluster(r.range(1.2, 1.7), 22, 1.3, `tb${v}-${i}`, c.x, c.y, c.z)); }
       const vines = [];
       for (let i = 0; i < 4; i++) { const a = r() * 6.28, d = r.range(1.5, 3.2), L = r.range(3, 6); const x = top.x + Math.cos(a) * d, z = top.z + Math.sin(a) * d; vines.push(tube([V(x, top.y - 1, z), V(x + 0.2, top.y - 1 - L * 0.5, z), V(x - 0.1, top.y - 1 - L, z + 0.1)], 0.04, 6, 4)); }
-      return [{ g: merge([trunk, ...roots]), m: M('bark') }, { g: merge(leaves), m: M(v === 1 ? 'leafLight' : 'leafDark'), sway: 0.6, swayH: H }, { g: merge(vines), m: M('vine'), sway: 0.6, swayH: H }];
+      // bark texture runs along the trunk: tube uv is (along, around) -> swap to (around, along)
+      for (const tg of [trunk, ...roots]) { const tu = tg.attributes.uv; for (let i = 0; i < tu.count; i++) { const a = tu.getX(i), b = tu.getY(i); tu.setXY(i, b * 2, a * H * 0.35); } }
+      return [{ g: merge([trunk, ...roots]), m: M('bark') }, { g: merge(leaves), m: M(v === 1 ? 'foliageLight' : 'foliage'), sway: 0.6, swayH: H }, { g: merge(vines), m: M('vine'), sway: 0.6, swayH: H }];
     }),
     collider: { type: 'circle', r: 0.6, top: 15 }, place: 'outer', size: [0.75, 1.25],
   });
@@ -530,8 +511,8 @@ export function buildPropKinds(M, themeKey) {
   K.bush = () => ({
     variants: [0, 1, 2].map((v) => {
       const r = rng(`bush${v}`); const bl = [];
-      for (let i = 0; i < 4; i++) bl.push(T(foliageBlob(r.range(0.6, 1.0), i * 3 + v, 1), r.range(-0.7, 0.7), r.range(0.4, 0.8), r.range(-0.7, 0.7)));
-      return [{ g: merge(bl), m: M(v === 2 ? 'leafLight' : 'leafDark'), sway: 0.35, swayH: 1.5 }];
+      for (let i = 0; i < 4; i++) bl.push(leafCluster(r.range(0.6, 0.95), 20, 0.8, `bush${v}-${i}`, r.range(-0.7, 0.7), r.range(0.45, 0.8), r.range(-0.7, 0.7)));
+      return [{ g: merge(bl), m: M(v === 2 ? 'foliageLight' : 'foliage'), sway: 0.35, swayH: 1.5 }];
     }),
     collider: null, place: 'both', size: [0.8, 1.4],
   });

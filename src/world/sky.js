@@ -127,3 +127,84 @@ export function buildEnvironment(renderer, skyMat, extras = []) {
   for (const e of extras) { e.geometry?.dispose(); e.material?.dispose(); }
   return rt;
 }
+
+// ------------------------------------------------------------------ photographic HDRI sky (public/assets/hdri/<theme>/)
+const HDRI_FRAG = /* glsl */`
+uniform sampler2D uSky;
+uniform vec3 uSunDir, uSunColor, uFogColor;
+uniform float uScale, uElMin, uIntensity, uSunRadiance, uSunSize, uHaze, uTime, uCloudDrift;
+varying vec3 vDir;
+void main(){
+  vec3 d = normalize(vDir);
+  float el = asin(clamp(d.y, -1.0, 1.0));
+  // slow drift of the whole dome reads as moving clouds without distorting them
+  float u = atan(d.z, d.x) * 0.15915494 + 0.5 + uTime * uCloudDrift;
+  float v = clamp((el - uElMin) / (1.5707963 - uElMin), 0.0, 1.0);
+  vec3 s = texture2D(uSky, vec2(u, v)).rgb;     // sRGB-decoded by the sampler
+  vec3 col = s * s / uScale * uIntensity;       // undo the sqrt encoding
+  // the sun disc (removed from the image: the directional light carries its energy)
+  float sd = dot(d, uSunDir);
+  float r = acos(clamp(sd, -1.0, 1.0));
+  float disc = 1.0 - smoothstep(uSunSize * 0.85, uSunSize, r);
+  float limb = 1.0 - 0.45 * (1.0 - sqrt(max(0.0, 1.0 - pow(r / uSunSize, 2.0))));
+  col += uSunColor * uSunRadiance * disc * limb;
+  col += uSunColor * uSunRadiance * 0.0006 * exp(-r * 22.0);   // tight glare kernel
+  // near and below the horizon: haze into the fog colour so distant terrain blends in
+  float hz = 1.0 - smoothstep(-0.02, 0.09 + uHaze * 0.12, el);
+  col = mix(col, uFogColor, hz * 0.9);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** Sky dome material from the processed HDRI (sky_*.webp + sky.json meta). */
+export function createHdriSkyMaterial(meta, tex, { intensity = 1, fogColor = null, haze = 0.3, drift = 0, sunDisc = 1 } = {}) {
+  const sun = new THREE.Vector3(...meta.sunDir).normalize();
+  const sunSize = THREE.MathUtils.degToRad(0.32);
+  const discSolid = Math.PI * sunSize * sunSize;
+  // radiance that integrates to the extracted sun illuminance (capped to keep the HDR buffer & bloom sane)
+  const sunRad = meta.synthSun ? 0 : Math.min(1500, (meta.sunIlluminance || 0) / discSolid) * sunDisc;
+  const u = {
+    uSky: { value: tex }, uScale: { value: meta.skyScale }, uElMin: { value: THREE.MathUtils.degToRad(meta.skyElMin ?? -10) },
+    uIntensity: { value: intensity }, uSunDir: { value: sun }, uSunColor: { value: new THREE.Color().setRGB(...meta.sunColor, THREE.LinearSRGBColorSpace) },
+    uSunRadiance: { value: sunRad * intensity }, uSunSize: { value: sunSize },
+    uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color().setRGB(...meta.horizon, THREE.LinearSRGBColorSpace) },
+    uHaze: { value: haze }, uTime: WORLD_TIME, uCloudDrift: { value: drift },
+  };
+  const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: HDRI_FRAG, side: THREE.BackSide, depthWrite: false, fog: false });
+  mat.userData.sunDir = sun;
+  mat.userData.hdri = true;
+  return mat;
+}
+
+/**
+ * PMREM environment from the processed equirect env.hdr (FloatType DataTexture).
+ * envRes: cube face size target (64..512); the source is box-downsampled on the CPU to match.
+ */
+export function buildHdriEnvironment(renderer, envTex, { envRes = 256 } = {}) {
+  if (!renderer || !envTex) return null;
+  let src = envTex;
+  const W = envTex.image.width, H = envTex.image.height;
+  const want = Math.max(256, Math.min(W, envRes * 4));
+  let tmp = null;
+  if (want < W && envTex.image.data instanceof Float32Array) {
+    const f = W / want, w2 = want, h2 = H / f;
+    const s = envTex.image.data, out = new Float32Array(w2 * h2 * 4);
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = 0; j < f; j++) for (let i = 0; i < f; i++) { const k = ((y * f + j) * W + x * f + i) * 4; r += s[k]; g += s[k + 1]; b += s[k + 2]; }
+      const o = (y * w2 + x) * 4, n = f * f;
+      out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 1;
+    }
+    tmp = new THREE.DataTexture(out, w2, h2, THREE.RGBAFormat, THREE.FloatType);
+    tmp.mapping = THREE.EquirectangularReflectionMapping;
+    tmp.colorSpace = THREE.LinearSRGBColorSpace;
+    tmp.needsUpdate = true;
+    src = tmp;
+  }
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const rt = pmrem.fromEquirectangular(src);
+  pmrem.dispose();
+  tmp?.dispose();
+  return rt;
+}

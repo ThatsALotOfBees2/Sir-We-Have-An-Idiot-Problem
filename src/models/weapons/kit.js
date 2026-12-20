@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTexture, grimeTexture, hazardTexture } from '../materials.js';
+import { canvasTexture, grimeTexture, hazardTexture, surfaceLayer, envFallback } from '../materials.js';
 
 const D2R = Math.PI / 180;
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -115,10 +115,29 @@ export function flashTexture(kind = 'star') {
 
 // ------------------------------------------------------------------ materials
 const MATS = new Map();
-function mk(key, opts) {
+// Surface finishes (materials.js surface layer, object-space triplanar; scale = repeats per metre).
+// Anodised / painted parts chip to bare aluminium on edges, parkerized steel polishes on edges,
+// polymer / rubber / glove leather get a fine grain, sleeves a woven fabric.
+const ALU = 0xa9adb2, STEEL_BARE = 0x8c9094;
+const FIN = {
+  parkerized: { kind: 'metal', scale: 3, wear: 0.7, rust: 0.02, grime: 0.5, detail: 0.7, normal: 0.35 },
+  steel: { kind: 'metal', scale: 3, wear: 0.4, rust: 0, grime: 0.4, detail: 0.6, normal: 0.3 },
+  anodized: { kind: 'paint', scale: 3, wear: 0.8, rust: 0, grime: 0.5, detail: 0.9, normal: 0.3, bare: ALU },
+  cerakote: { kind: 'paint', scale: 3, wear: 0.72, rust: 0, grime: 0.55, detail: 0.7, normal: 0.35, bare: ALU },
+  paintSteel: { kind: 'paint', scale: 3, wear: 0.7, rust: 0.03, grime: 0.5, detail: 0.7, normal: 0.35, bare: STEEL_BARE },
+  polymer: { kind: 'poly', scale: 9, wear: 0.45, grime: 0.55, detail: 0.5, normal: 0.55 },
+  rubber: { kind: 'poly', scale: 7, wear: 0.3, grime: 0.6, detail: 0.4, normal: 0.7 },
+  leather: { kind: 'poly', scale: 6, wear: 0.55, grime: 0.6, detail: 0.7, normal: 0.8 },
+  fabric: { kind: 'fabric', scale: 9, wear: 0.35, grime: 0.55, detail: 0.75, normal: 1.0, edgeRadius: 0.02 },
+  gloveFabric: { kind: 'fabric', scale: 24, wear: 0.4, grime: 0.5, detail: 0.6, normal: 0.8, edgeRadius: 0.006 },
+};
+function mk(key, opts, fin = null, physical = null) {
   if (MATS.has(key)) return MATS.get(key);
-  const m = new THREE.MeshStandardMaterial({ envMap: weaponEnv(), envMapIntensity: 0.9, ...opts });
+  const m = physical ? new THREE.MeshPhysicalMaterial({ envMapIntensity: 0.9, ...opts, ...physical }) : new THREE.MeshStandardMaterial({ envMapIntensity: 0.9, ...opts });
   m.userData.shared = true; m.name = `wpn_${key}`;
+  // in game the viewmodel scene shares the map's HDRI environment; the studio cube is only a fallback
+  envFallback(m, weaponEnv(), opts.envMapIntensity ?? 0.9);
+  if (fin) surfaceLayer(m, { proj: 'tri', edgeRadius: 0.005, dust: 0, ground: 0, ...FIN[fin] });
   MATS.set(key, m);
   return m;
 }
@@ -135,40 +154,45 @@ export function M(key) {
   if (MATS.has(key)) return MATS.get(key);
   const grime = grimeTexture(256, 3);
   switch (key) {
-    case 'steel': return mk(key, { color: 0x2c3036, metalness: 0.85, roughness: 0.42, roughnessMap: grime });
-    case 'steelLight': return mk(key, { color: 0x6a7078, metalness: 0.9, roughness: 0.3, roughnessMap: brushedTexture() });
-    case 'chrome': return mk(key, { color: 0xb8bcc2, metalness: 1, roughness: 0.18 });
-    case 'black': return mk(key, { color: 0x131518, metalness: 0.55, roughness: 0.55, roughnessMap: grime });
+    case 'steel': return mk(key, { color: 0x2a2e33, metalness: 0.85, roughness: 0.46, roughnessMap: grime }, 'parkerized');
+    case 'steelLight': return mk(key, { color: 0x6a7078, metalness: 0.9, roughness: 0.3, roughnessMap: brushedTexture() }, 'steel');
+    case 'chrome': return mk(key, { color: 0xb8bcc2, metalness: 1, roughness: 0.16 }, 'steel');
+    case 'black': return mk(key, { color: 0x141619, metalness: 0.45, roughness: 0.5, roughnessMap: grime }, 'anodized');
     case 'dark': return mk(key, { color: 0x060708, metalness: 0.2, roughness: 0.9 });
-    case 'polymer': return mk(key, { color: 0x1e2125, metalness: 0.05, roughness: 0.72, bumpMap: stippleTexture(), bumpScale: 0.6 });
-    case 'polySmooth': return mk(key, { color: 0x24282d, metalness: 0.1, roughness: 0.55, roughnessMap: grime });
-    case 'olive': return mk(key, { color: 0x4a5436, metalness: 0.1, roughness: 0.68, roughnessMap: grime });
-    case 'tan': return mk(key, { color: 0x8c7656, metalness: 0.08, roughness: 0.7, roughnessMap: grime });
-    case 'tanGrip': return mk(key, { color: 0x857052, metalness: 0.05, roughness: 0.8, bumpMap: stippleTexture(), bumpScale: 0.7 });
-    case 'white': return mk(key, { color: 0xc4c8cc, metalness: 0.25, roughness: 0.42, roughnessMap: grime });
-    case 'navy': return mk(key, { color: 0x24344e, metalness: 0.45, roughness: 0.45, roughnessMap: grime });
-    case 'red': return mk(key, { color: 0x8a2a20, metalness: 0.3, roughness: 0.5, roughnessMap: grime });
-    case 'yellow': return mk(key, { color: 0xc8961c, metalness: 0.3, roughness: 0.5, roughnessMap: grime });
-    case 'orange': return mk(key, { color: 0xc0601c, metalness: 0.3, roughness: 0.5, roughnessMap: grime });
+    case 'polymer': return mk(key, { color: 0x1e2125, metalness: 0.0, roughness: 0.7, bumpMap: stippleTexture(), bumpScale: 0.35 }, 'polymer');
+    case 'polySmooth': return mk(key, { color: 0x24282d, metalness: 0.0, roughness: 0.55, roughnessMap: grime }, 'polymer');
+    case 'olive': return mk(key, { color: 0x4a5436, metalness: 0.05, roughness: 0.66, roughnessMap: grime }, 'cerakote');
+    case 'tan': return mk(key, { color: 0x8c7656, metalness: 0.05, roughness: 0.68, roughnessMap: grime }, 'cerakote');
+    case 'tanGrip': return mk(key, { color: 0x857052, metalness: 0.0, roughness: 0.8, bumpMap: stippleTexture(), bumpScale: 0.5 }, 'polymer');
+    case 'white': return mk(key, { color: 0xc4c8cc, metalness: 0.1, roughness: 0.4, roughnessMap: grime }, 'paintSteel', { clearcoat: 0.5, clearcoatRoughness: 0.2 });
+    case 'navy': return mk(key, { color: 0x24344e, metalness: 0.3, roughness: 0.42, roughnessMap: grime }, 'anodized', { clearcoat: 0.4, clearcoatRoughness: 0.25 });
+    case 'red': return mk(key, { color: 0x8a2a20, metalness: 0.2, roughness: 0.48, roughnessMap: grime }, 'paintSteel');
+    case 'yellow': return mk(key, { color: 0xc8961c, metalness: 0.2, roughness: 0.5, roughnessMap: grime }, 'paintSteel');
+    case 'orange': return mk(key, { color: 0xc0601c, metalness: 0.2, roughness: 0.5, roughnessMap: grime }, 'paintSteel');
     case 'wood': return mk(key, { color: 0x4a2c1a, metalness: 0.0, roughness: 0.6, roughnessMap: brushedTexture() });
-    case 'hazard': return mk(key, { map: hazardTexture(128), metalness: 0.2, roughness: 0.6 });
-    case 'brass': return mk(key, { color: 0xc8963e, metalness: 1, roughness: 0.32 });
-    case 'copper': return mk(key, { color: 0xb8653a, metalness: 1, roughness: 0.3, roughnessMap: brushedTexture() });
-    case 'rubber': return mk(key, { color: 0x111214, metalness: 0, roughness: 0.92 });
-    case 'ceramic': return mk(key, { color: 0xdcd6c8, metalness: 0, roughness: 0.32 });
+    case 'hazard': return mk(key, { map: hazardTexture(128), metalness: 0.1, roughness: 0.6 }, 'paintSteel');
+    case 'brass': return mk(key, { color: 0xc8963e, metalness: 1, roughness: 0.32 }, 'steel');
+    case 'copper': return mk(key, { color: 0xb8653a, metalness: 1, roughness: 0.3, roughnessMap: brushedTexture() }, 'steel');
+    case 'rubber': return mk(key, { color: 0x111214, metalness: 0, roughness: 0.9 }, 'rubber');
+    case 'ceramic': return mk(key, { color: 0xdcd6c8, metalness: 0, roughness: 0.32 }, 'polymer');
     case 'shellRed': return mk(key, { color: 0x9a2418, metalness: 0.1, roughness: 0.45 });
     case 'shellGreen': return mk(key, { color: 0x3a5a2a, metalness: 0.1, roughness: 0.45 });
-    case 'lens': return mk(key, { color: 0x0a1622, metalness: 0.9, roughness: 0.05, emissive: 0x081a30, emissiveIntensity: 0.6, envMapIntensity: 1.6 });
-    case 'lensAmber': return mk(key, { color: 0x221408, metalness: 0.9, roughness: 0.05, emissive: 0x301804, emissiveIntensity: 0.5, envMapIntensity: 1.6 });
+    // coated optic glass: dark, glossy, thin-film (iridescent) coating reflections
+    case 'lens': return mk(key, { color: 0x05090e, metalness: 0.0, roughness: 0.03, emissive: 0x061426, emissiveIntensity: 0.5, envMapIntensity: 1.8 }, null,
+      { ior: 1.62, specularIntensity: 1, iridescence: 0.9, iridescenceIOR: 1.85, iridescenceThicknessMinimum: 260, iridescenceThicknessMaximum: 520, clearcoat: 1, clearcoatRoughness: 0.02 });
+    // sight glass you look THROUGH: barely tinted, mostly transparent, keeps a faint reflection
+    case 'lensAmber': return mk(key, { color: 0xffd2a0, metalness: 0.0, roughness: 0.02, transparent: true, opacity: 0.1, depthWrite: false, envMapIntensity: 0.8 }, null,
+      { iridescence: 0.6, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 300, iridescenceThicknessMaximum: 480 });
     case 'glass': return mk(key, { color: 0x6fd0ff, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
-    case 'glove': return mk(key, { color: 0x2a2d29, metalness: 0, roughness: 0.88, bumpMap: stippleTexture(), bumpScale: 0.4 });
-    case 'gloveGrip': return mk(key, { color: 0x161716, metalness: 0, roughness: 0.95, bumpMap: stippleTexture(), bumpScale: 1 });
-    case 'gloveArmor': return mk(key, { color: 0x4e5a40, metalness: 0.15, roughness: 0.55, roughnessMap: grime });
-    case 'sleeve': return mk(key, { color: 0x3b4838, metalness: 0, roughness: 0.92, bumpMap: stippleTexture(), bumpScale: 0.5 });
-    case 'sleeveDark': return mk(key, { color: 0x262d24, metalness: 0, roughness: 0.92 });
+    // coyote-brown gloves: they must read clearly against black / olive guns ("is it even holding the gun?")
+    case 'glove': return mk(key, { color: 0x6c5940, metalness: 0, roughness: 0.82 }, 'gloveFabric');
+    case 'gloveGrip': return mk(key, { color: 0x4a3a2a, metalness: 0, roughness: 0.72 }, 'leather');
+    case 'gloveArmor': return mk(key, { color: 0x2f3329, metalness: 0.0, roughness: 0.55, roughnessMap: grime }, 'polymer');
+    case 'sleeve': return mk(key, { color: 0x3b4838, metalness: 0, roughness: 0.95 }, 'fabric');
+    case 'sleeveDark': return mk(key, { color: 0x262d24, metalness: 0, roughness: 0.95 }, 'fabric');
     // glows (bloom-ready, > 1)
     case 'g_green': return glow(key, 0x5dff8a, 3.2);
-    case 'g_reticle': return glow(key, 0x4dff7a, 4.0);
+    case 'g_reticle': return glow(key, 0x4dff7a, 2.0);   // bright enough to read, low enough not to bloom a halo over the target
     case 'g_cyan': return glow(key, 0x40e8ff, 3.0);
     case 'g_blue': return glow(key, 0x4d8cff, 3.0);
     case 'g_arc': return glow(key, 0x9fd8ff, 2.2);
@@ -185,8 +209,9 @@ export function M(key) {
 export function decalMaterial(id, lines, accent) {
   const key = `decal_${id}`;
   if (MATS.has(key)) return MATS.get(key);
-  const m = new THREE.MeshStandardMaterial({ map: decalTexture(id, lines, accent), transparent: true, depthWrite: false, metalness: 0.2, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, envMap: weaponEnv(), envMapIntensity: 0.5 });
+  const m = new THREE.MeshStandardMaterial({ map: decalTexture(id, lines, accent), transparent: true, depthWrite: false, metalness: 0.2, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, envMapIntensity: 0.5 });
   m.userData.shared = true;
+  envFallback(m, weaponEnv(), 0.5);
   MATS.set(key, m);
   return m;
 }

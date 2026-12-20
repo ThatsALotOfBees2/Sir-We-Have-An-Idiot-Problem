@@ -247,6 +247,8 @@ export function buildFloor(lane, { capStart = 10, capEnd = 8, extra = 3, tile = 
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   g.setAttribute('aLane', new THREE.Float32BufferAttribute(A, 3));
+  // sky visibility (1 = open sky), baked later by skyvis.js once the walls exist
+  g.setAttribute('aSky', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3).fill(1), 1));
   g.setIndex(idx);
   // ensure upward facing triangles
   const p = g.attributes.position;

@@ -1,5 +1,7 @@
-// Procedural particle texture atlas for the effects system (4 x 4 cells).
+// Procedural particle texture atlas for the effects system (4 x 5 cells).
 // RGB = brightness/detail (multiplied with the particle colour), A = coverage.
+// Smoke/dust cells instead store R = detail, GB = normal map (lit by the sun
+// in the particle shader, see ParticlePool.js).
 // One shared CanvasTexture -> every particle pool is a single draw call.
 import * as THREE from 'three';
 
@@ -8,9 +10,11 @@ export const CELL = {
   STREAK: 4, RING: 5, SHOCK: 6, SCORCH: 7,
   SMOKE0: 8, SMOKE1: 9, SMOKE2: 10, SMOKE3: 11,
   FLAME0: 12, FLAME1: 13, BURST: 14, DUST: 15,
+  HOLE: 16, CHIP: 17, FLASH: 18, HAZE: 19,
 };
 
 const N = 4;            // cells per row
+const ROWS = 5;         // rows (atlas is N x ROWS cells)
 let cached = null;
 
 // --- small deterministic value-noise --------------------------------------
@@ -58,11 +62,39 @@ function paintCell(img, size, cell, fn) {
   }
 }
 
+/**
+ * Paint a lit cell: fn(u, v) -> [brightness, alpha, height]. Stores
+ * R = brightness, G/B = tangent-space normal x/y (0.5 = flat, +y = up on the
+ * sprite) from the height field's gradient, A = alpha.
+ */
+function paintLitCell(img, size, cell, fn) {
+  const cs = size / N, cx = (cell % N) * cs, cy = Math.floor(cell / N) * cs;
+  const B = new Float32Array(cs * cs), A = new Float32Array(cs * cs), H = new Float32Array(cs * cs);
+  for (let y = 0; y < cs; y++) for (let x = 0; x < cs; x++) {
+    const o = fn((x + 0.5) / cs, (y + 0.5) / cs), i = y * cs + x;
+    B[i] = o[0]; A[i] = o[1]; H[i] = o[2];
+  }
+  const st = 2, amp = cs / 18;   // gradient step (px) and bump strength
+  for (let y = 0; y < cs; y++) for (let x = 0; x < cs; x++) {
+    const i = y * cs + x;
+    const xl = Math.max(0, x - st), xr = Math.min(cs - 1, x + st), yu = Math.max(0, y - st), yd = Math.min(cs - 1, y + st);
+    const dhdu = (H[y * cs + xr] - H[y * cs + xl]) / (xr - xl);
+    const dhdv = (H[yd * cs + x] - H[yu * cs + x]) / (yd - yu);
+    let nx = -dhdu * amp, ny = dhdv * amp; // canvas v runs down, sprite y runs up
+    const l = Math.hypot(nx, ny, 1); nx /= l; ny /= l;
+    const j = ((cy + y) * size + cx + x) * 4;
+    img.data[j] = clamp01(B[i]) * 255;
+    img.data[j + 1] = clamp01(nx * 0.5 + 0.5) * 255;
+    img.data[j + 2] = clamp01(ny * 0.5 + 0.5) * 255;
+    img.data[j + 3] = clamp01(A[i]) * 255;
+  }
+}
+
 function buildAtlas(size) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = size; c.height = (size / N) * ROWS;
   const g = c.getContext('2d');
-  const img = g.createImageData(size, size);
+  const img = g.createImageData(c.width, c.height);
   const nz = [makeNoise(1), makeNoise(2), makeNoise(3), makeNoise(4), makeNoise(5)];
 
   // 0 GLOW: soft gaussian dot with a hotter centre
@@ -131,18 +163,19 @@ function buildAtlas(size) {
     a = Math.min(1, a * 1.25) * (1 - smooth(0.92, 1, r));
     o[0] = o[1] = o[2] = 0.6 + n * 0.4; o[3] = a;
   });
-  // 8..11 SMOKE: billowy puffs with baked top-light (rotations kept small)
+  // 8..11 SMOKE: billowy puffs. R = detail brightness, GB = tangent normal
+  // (from the density field, for real-time sun lighting), A = density.
   for (let k = 0; k < 4; k++) {
     const f = nz[k], f2 = nz[(k + 2) % 5];
-    paintCell(img, size, CELL.SMOKE0 + k, (u, v, o) => {
+    paintLitCell(img, size, CELL.SMOKE0 + k, (u, v) => {
       const dx = u - 0.5, dy = v - 0.5, r = Math.hypot(dx, dy) * 2;
-      const n = f(u * 4 + k * 17, v * 4 + k * 5, 5);
-      const n2 = f2(u * 9 + k * 3, v * 9, 3);
-      const shape = 1 - smooth(0.25 + n * 0.45, 0.95, r + (n2 - 0.5) * 0.25);
-      const dens = shape * (0.45 + n * 0.9);
-      // fake lighting: light from top, self-shadowed bottom
-      const lit = 0.62 + (0.5 - v) * 0.55 + (n2 - 0.5) * 0.35 + (n - 0.5) * 0.2;
-      o[0] = o[1] = o[2] = lit; o[3] = Math.min(1, dens) * (1 - smooth(0.92, 1, r));
+      // domain-warped fbm -> cauliflower billows
+      const wx = f2(u * 3 + k * 11, v * 3 + 7, 3) - 0.5, wy = f2(u * 3 + 40, v * 3 + k * 13, 3) - 0.5;
+      const n = f(u * 4.2 + k * 17 + wx * 1.6, v * 4.2 + k * 5 + wy * 1.6, 5);
+      const n2 = f2(u * 10 + k * 3, v * 10, 3);
+      const shape = 1 - smooth(0.2 + n * 0.5, 0.97, r + (n2 - 0.5) * 0.22);
+      const dens = Math.min(1, shape * (0.35 + n * 1.05));
+      return [0.7 + (n - 0.5) * 0.5 + (n2 - 0.5) * 0.25, dens * (1 - smooth(0.92, 1, r)), Math.min(1, shape * 1.4) * (0.6 + n * 0.8)];
     });
   }
   // 12, 13 FLAME: rising flame tongue (base at v=1 bottom, tip at v=0 top)
@@ -166,12 +199,47 @@ function buildAtlas(size) {
     const a = Math.exp(-r * r * 18) + Math.max(0, 1 - r / Math.max(0.05, spikes)) * 0.8;
     o[0] = o[1] = o[2] = 1; o[3] = Math.min(1, a) * (1 - smooth(0.9, 1, r));
   });
-  // 15 DUST: wispy, low-contrast puff
-  paintCell(img, size, CELL.DUST, (u, v, o) => {
+  // 15 DUST: wispy, low-contrast puff (lit like smoke)
+  paintLitCell(img, size, CELL.DUST, (u, v) => {
     const dx = u - 0.5, dy = v - 0.5, r = Math.hypot(dx, dy) * 2;
-    const n = nz[4](u * 3 + 50, v * 3 + 50, 5);
-    const a = (1 - smooth(0.1 + n * 0.4, 1.0, r)) * (0.35 + n * 0.75);
-    o[0] = o[1] = o[2] = 0.75 + (0.5 - v) * 0.4 + (n - 0.5) * 0.2; o[3] = Math.min(1, a) * (1 - smooth(0.9, 1, r));
+    const n = nz[4](u * 3 + 50, v * 3 + 50, 5), n2 = nz[1](u * 8 + 9, v * 8 + 3, 3);
+    const a = (1 - smooth(0.1 + n * 0.4, 1.0, r)) * (0.3 + n * 0.7 + (n2 - 0.5) * 0.3);
+    return [0.78 + (n2 - 0.5) * 0.3, Math.min(1, a) * (1 - smooth(0.9, 1, r)), Math.min(1, a * 1.3)];
+  });
+
+  // 16 HOLE: bullet mark decal - dark punched centre, scorched ring, radial cracks
+  paintCell(img, size, CELL.HOLE, (u, v, o) => {
+    const dx = u - 0.5, dy = v - 0.5, r = Math.hypot(dx, dy) * 2, ang = Math.atan2(dy, dx);
+    const n = nz[2](u * 9 + 3, v * 9 + 1, 4);
+    const crack = Math.pow(Math.abs(Math.sin(ang * 3.5 + n * 3)), 18) * (1 - smooth(0.25, 0.85, r));
+    const hole = 1 - smooth(0.12, 0.2 + n * 0.06, r);
+    const ring = (1 - smooth(0.2, 0.55 + n * 0.2, r)) * 0.75;
+    const a = Math.min(1, hole + ring + crack * 0.6) * (1 - smooth(0.9, 1, r));
+    o[0] = o[1] = o[2] = hole > 0.5 ? 0.15 : 0.5 + n * 0.4; o[3] = a;
+  });
+  // 17 CHIP: small angular debris speck
+  paintCell(img, size, CELL.CHIP, (u, v, o) => {
+    const dx = u - 0.5, dy = v - 0.5, ang = Math.atan2(dy, dx), r = Math.hypot(dx, dy) * 2;
+    // irregular pentagon-ish outline
+    const k = 5, seg = (2 * Math.PI) / k, a0 = ((ang % seg) + seg) % seg - seg / 2;
+    const edge = (0.55 + 0.25 * nz[3](Math.floor((ang + 4) / seg) * 3.1, 0.5, 1)) * Math.cos(seg / 2) / Math.cos(a0);
+    const a = 1 - smooth(edge - 0.06, edge, r);
+    o[0] = o[1] = o[2] = 0.75 + (dy < 0 ? 0.25 : -0.1) * (1 - r); o[3] = a;
+  });
+  // 18 FLASH: front-view muzzle flash - hot core + irregular lobes
+  paintCell(img, size, CELL.FLASH, (u, v, o) => {
+    const dx = (u - 0.5) * 2, dy = (v - 0.5) * 2, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    const lobes = 0.35 + 0.65 * Math.pow(nz[1](Math.cos(ang) * 2.5 + 7, Math.sin(ang) * 2.5 + 7, 3), 1.5) * 1.6;
+    const fine = nz[0](dx * 6 + 20, dy * 6 + 20, 3);
+    const body = 1 - smooth(lobes * 0.35, lobes * (0.85 + fine * 0.2), r);
+    const core = Math.exp(-r * r * 22);
+    o[0] = o[1] = o[2] = 0.7 + core * 0.3 + (fine - 0.5) * 0.2;
+    o[3] = Math.min(1, core + body * (0.55 + fine * 0.5)) * (1 - smooth(0.92, 1, r));
+  });
+  // 19 HAZE: very soft wide falloff (light scatter, ground glow)
+  paintCell(img, size, CELL.HAZE, (u, v, o) => {
+    const r = Math.hypot(u - 0.5, v - 0.5) * 2;
+    o[0] = o[1] = o[2] = 1; o[3] = Math.pow(Math.max(0, 1 - r * r), 2.2);
   });
 
   g.putImageData(img, 0, 0);
@@ -191,3 +259,4 @@ export function fxAtlas(size = 1024) {
   return cached;
 }
 export const ATLAS_CELLS = N;
+export const ATLAS_ROWS = ROWS;

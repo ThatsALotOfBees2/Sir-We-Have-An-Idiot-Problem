@@ -4,14 +4,13 @@
 // from the `spec` produced by each gun builder (see guns*.js).
 import * as THREE from 'three';
 import { M, flashMaterial, kf, ease, cylZ, merge, xf, latheZ, box } from './kit.js';
-import { createHand, createForearm, FOREARM_LEN, UPPER_LEN } from './hands.js';
+import { Hand, Arm, fitGrip, freePose, blendFit, makeFit, FOREARM_LEN } from './hands.js';
+import { Spring, Spring3, animProfile } from './anim.js';
 
 const D2R = Math.PI / 180;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
-const _a3 = [0, 0, 0], _b3 = [0, 0, 0], _c3 = [0, 0, 0], _d3 = [0, 0, 0];
-const _ax = new THREE.Vector3(), _pole = new THREE.Vector3(), _el = new THREE.Vector3();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler();
 
 // ---------------------------------------------------------------- shared fx geometry
 let FX = null;
@@ -43,17 +42,23 @@ function makeFlash(kind, color, scale) {
   return grp;
 }
 
+const _a3 = [0, 0, 0], _c3 = [0, 0, 0], _d3 = [0, 0, 0], _b3 = [0, 0, 0];
 /**
  * Create a viewmodel rig from a cloned gun template + spec.
  * spec fields (all optional unless noted):
- *  hands: { R: {opts, marker}, L: {opts, marker} }        hand poses (see hands.js) at gun markers
- *  hip [x,y,z], hipRot [deg], adsDist, adsDrop
- *  recoil {kick, rise, roll, side}, sprint {p, r}
- *  flash {color, scale}, casing 'rifle'|'pistol'|'shell'|null, casingOnFire
- *  reload: { dur?, channels, apply(rig, t) }  built by reload helpers in reloads.js
+ *  hands: { R: {opts, marker}, L: {opts, marker, reloadOpts} } grip shapes (see hands.js fitGrip) at gun markers;
+ *         anchors `gripR` / `gripL` (grip frames) are created at the markers if the template lacks them
+ *  hip [x,y,z], hipRot [deg], adsDist, anim {...class pose overrides, see anim.js}
+ *  recoil {kick, rise, roll, side, shake}, flash {color, scale}, casing 'rifle'|'pistol'|'shell'|null, casingOnFire
+ *  reload: { apply(rig, t, s), start?, end? }  built by reload helpers in reloads.js
  *  perShell: true (shotgun)
  *  onInit(rig), onFire(rig), onUpdate(rig, dt, s)
  *  glows: [matKey...] glow materials cloned per rig for animation (rig.glow[key])
+ *
+ * update(dt, s) state (all optional, see ARCHITECTURE.md): ads, moveSpeed01, speed, strafe, fwd, sprint, tacSprint,
+ *  slide (0..1), crouch (0..1), grounded, jumping, landImpulse, lookYawRate/lookPitchRate (rad/s) or lookDX/lookDY
+ *  / lookDelta (px), wallDist, inspect, firing, reloading, reloadKind, holster (0..1), bobPhase, time, charge, heat,
+ *  ammo, magSize.
  */
 export function createRig(def, gun, spec) {
   const root = new THREE.Group();
@@ -68,8 +73,9 @@ export function createRig(def, gun, spec) {
 
   const nodes = {};
   gun.traverse((o) => { if (o.name && !o.isMesh) nodes[o.name] = o; });
+  const prof = animProfile(def, spec);
   const rig = {
-    root, pose, gun, nodes, spec, def,
+    root, pose, gun, nodes, spec, def, prof,
     muzzle: nodes.muzzle || new THREE.Object3D(),
     eject: nodes.eject || null,
     scopeOverlay: !!def.scope,
@@ -79,13 +85,19 @@ export function createRig(def, gun, spec) {
     // animation state
     t: 0, fireT: 9, shots: 0,
     rec: { z: 0, vz: 0, rx: 0, vrx: 0, rz: 0, vrz: 0, ry: 0, vry: 0 },
-    land: { y: 0, vy: 0 }, wasGrounded: true,
-    swayX: 0, swayY: 0, bob: 0, sprintK: 0, equipT: 1,
+    equipT: 1, reloadKind: 'empty',
     reload: { active: false, el: 0, dur: 1, shellMode: false, loadK: 0 },
     lh: { w: 0, p: new THREE.Vector3(), q: new THREE.Quaternion() },
     off: { p: new THREE.Vector3(), r: new THREE.Vector3() }, // extra pose offsets (reload), rad
+    inspectDuration: prof.inspectTime, inspecting: false, inspectT: 0,
+    weights: null,
   };
-  if (!gun.parent) gunPivot.add(gun);
+  // springs
+  const W = rig.weights = {
+    spr: new Spring(0), tac: new Spring(0), slide: new Spring(0), low: new Spring(0), cr: new Spring(0), ads: new Spring(0),
+    ins: new Spring(0), free: new Spring(0), air: new Spring(0),
+  };
+  const lag = new Spring3(10, 0.45), lagP = new Spring3(10, 0.5), jump = new Spring3(14, 0.42);
 
   // per-rig glow materials (charge/heat animation)
   for (const key of spec.glows || []) {
@@ -101,28 +113,31 @@ export function createRig(def, gun, spec) {
     });
   }
 
-  // ---- hands & forearms
-  const arms = [];
+  // ---- grip anchors, hands & arms
+  const anchors = {};
   for (const side of ['R', 'L']) {
     const h = spec.hands?.[side];
-    if (!h) continue;
-    const hand = createHand(h.opts, side === 'R' ? 1 : -1);
-    const mk = nodes[h.marker];
-    const parent = mk ? mk.parent : gun;
-    if (mk) { hand.position.copy(mk.position); hand.quaternion.copy(mk.quaternion); }
-    parent.add(hand);
-    const fore = createForearm();
-    root.add(fore);
-    const upper = fore.userData.upper;
-    root.add(upper);
-    const shoulder = new THREE.Object3D();
-    shoulder.position.set(...(side === 'R' ? (spec.shoulderR || [0.2, -0.42, 0.28]) : (spec.shoulderL || [-0.3, -0.44, 0.12])));
-    root.add(shoulder);
-    arms.push({ side, hand, fore, upper, shoulder, rest: { p: hand.position.clone(), q: hand.quaternion.clone() } });
-    if (side === 'L') rig.handL = arms[arms.length - 1]; else rig.handR = arms[arms.length - 1];
+    let a = nodes[`grip${side}`];
+    if (!a) {
+      const mk = h && nodes[h.marker];
+      a = new THREE.Object3D();
+      a.name = `grip${side}`;
+      if (mk) { a.position.copy(mk.position); a.quaternion.copy(mk.quaternion); (mk.parent || gun).add(a); } else { a.position.set(0, side === 'R' ? 0 : 0.08, side === 'R' ? 0 : 0.3); gun.add(a); }
+      nodes[a.name] = a;
+    }
+    anchors[side] = a;
   }
-  for (const a of arms) { a.fore.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); a.upper.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); }
-  for (const a of arms) a.hand.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  const fitR = fitGrip(spec.hands?.R?.opts || {}, 1);
+  const fitRoff = makeFit(); blendFit(fitRoff, fitR, fitR, 0); fitRoff.ang[0] = 4 * D2R; fitRoff.ang[1] = 8 * D2R; fitRoff.ang[2] = 4 * D2R; // trigger discipline
+  const fitL = fitGrip(spec.hands?.L?.opts || {}, -1);
+  const fitLre = fitGrip(spec.hands?.L?.reloadOpts || { a: 0.0125, b: 0.03, thumb: 'wrap', hint: [0.3, 0.2] }, -1);
+  const fitFree = freePose('run'), fitRelax = freePose('relaxed');
+  const hands = { R: new Hand(1), L: new Hand(-1) };
+  const arms = { R: new Arm(1), L: new Arm(-1) };
+  for (const s of ['R', 'L']) { root.add(hands[s].group, arms[s].fore, arms[s].upper); }
+  rig.handR = { hand: hands.R.group, model: hands.R, arm: arms.R };
+  rig.handL = { hand: hands.L.group, model: hands.L, arm: arms.L };
+  const lhParent = nodes[spec.hands?.L?.marker]?.parent || gun;
 
   // ---- muzzle flash
   const fl = spec.flash || {};
@@ -202,42 +217,45 @@ export function createRig(def, gun, spec) {
   } else rig.adsOffset.set(0, -0.06, -0.3);
   const hip = new THREE.Vector3(...(spec.hip || [0.13, -0.13, -0.3]));
   const hipRot = (spec.hipRot || [0, 3, 0]).map((d) => d * D2R);
-  const spR = (spec.sprint?.r || [-14, 38, 18]).map((d) => d * D2R);
-  const spP = spec.sprint?.p || [0.0, -0.07, 0.03];
-  const rc = { kick: 0.05, rise: 0.06, roll: 0.03, side: 0.02, ...(spec.recoil || {}) };
+  const rc = { kick: 0.05, rise: 0.06, roll: 0.03, side: 0.02, shake: 0, ...(spec.recoil || {}) };
   const reload = spec.reload;
+  const wt = prof.weight, sw = Math.sqrt(wt);
+  const reach = (spec.length ?? 0.8) * 0.72 + 0.12;
+  const SHR = prof.shoulderR, SHL = prof.shoulderL;
+  rig.wallReach = reach; rig.lowerK = 0;  // muzzle distance ahead of the eye at hip
+  let phase = 0, wasGrounded = true, wasJumping = false;
+  const shR = new THREE.Vector3(), shL = new THREE.Vector3();
+  const P = new THREE.Vector3(), Rr = new THREE.Vector3();
+  const ins = { p: [0, 0, 0], r: [0, 0, 0], lf: 0 };
+  const _ip = [0, 0, 0], _ir = [0, 0, 0];
+  const add3 = (out, a, k) => { out.x += a[0] * k; out.y += a[1] * k; out.z += a[2] * k; };
+  const addR = (out, a, k) => { out.x += a[0] * D2R * k; out.y += a[1] * D2R * k; out.z += a[2] * D2R * k; };
+  // hand solving scratch
+  const tfA = tf(), tfB = tf(), tfF = tf(), wA = tf(), wB = tf(), wF = tf(), G = tf(), Wt = tf(), loc = tf();
+  const fitTmp = makeFit(), fitTmp2 = makeFit(), fitOut = makeFit();
+  const invRoot = new THREE.Matrix4(), relM = new THREE.Matrix4();
+  const relTF = (obj, out) => { relM.multiplyMatrices(invRoot, obj.matrixWorld); return tfFromMatrix(relM, out); };
 
   rig.update = (dt, s) => {
     dt = Math.min(dt, 0.05);
     rig.state = s;
     rig.t += dt;
     rig.fireT += dt;
-    const ads = clamp(s.ads || 0, 0, 1);
-    // --- springs: recoil
-    const R = rig.rec;
+    const adsIn = clamp(s.ads || 0, 0, 1);
+    // --- recoil springs (sub-stepped)
+    const Rc = rig.rec;
     const k = spec.recoilK ?? 220, c = 2 * Math.sqrt(k) * (spec.recoilDamp ?? 0.72);
-    R.vz += (-k * R.z - c * R.vz) * dt; R.z += R.vz * dt;
-    R.vrx += (-k * R.rx - c * R.vrx) * dt; R.rx += R.vrx * dt;
-    R.vrz += (-k * R.rz - c * R.vrz) * dt; R.rz += R.vrz * dt;
-    R.vry += (-k * R.ry - c * R.vry) * dt; R.ry += R.vry * dt;
-    // --- landing
-    if (s.grounded && !rig.wasGrounded) rig.land.vy -= 0.9;
-    if (!s.grounded && rig.wasGrounded) rig.land.vy += 0.25;
-    rig.wasGrounded = s.grounded !== false;
-    const L = rig.land; L.vy += (-160 * L.y - 16 * L.vy) * dt; L.y += L.vy * dt;
-    // --- sway
-    const ld = s.lookDelta || { x: 0, y: 0 };
-    const swK = 1 - ads * 0.75;
-    rig.swayX = damp(rig.swayX, clamp(ld.x * 0.0011, -0.09, 0.09) * swK, 10, dt);
-    rig.swayY = damp(rig.swayY, clamp(ld.y * 0.0011, -0.07, 0.07) * swK, 10, dt);
-    // --- bob
-    const mv = clamp(s.moveSpeed01 || 0, 0, 1);
-    rig.sprintK = damp(rig.sprintK, s.sprint && !rig.reload.active ? 1 : 0, 9, dt);
-    rig.bob += dt * (mv > 0.02 && s.grounded !== false ? 5.5 + mv * 7 : 0);
-    const bobA = mv * (1 - ads * 0.85) * (s.grounded === false ? 0.3 : 1);
-    // --- equip
-    rig.equipT = Math.min(1, rig.equipT + dt / (spec.equipTime || 0.38));
+    const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      Rc.vz += (-k * Rc.z - c * Rc.vz) * h; Rc.z += Rc.vz * h;
+      Rc.vrx += (-k * Rc.rx - c * Rc.vrx) * h; Rc.rx += Rc.vrx * h;
+      Rc.vrz += (-k * Rc.rz - c * Rc.vrz) * h; Rc.rz += Rc.vrz * h;
+      Rc.vry += (-k * Rc.ry - c * Rc.vry) * h; Rc.ry += Rc.vry * h;
+    }
+    // --- equip / holster
+    rig.equipT = Math.min(1, rig.equipT + dt / prof.drawTime);
     const eq = 1 - ease.back(rig.equipT);
+    const hol = ease.in(clamp(s.holster || 0, 0, 1));
     // --- flash & casings
     flashT -= dt;
     flash.visible = flashT > 0;
@@ -267,67 +285,182 @@ export function createRig(def, gun, spec) {
     spec.onUpdate?.(rig, dt, s);
     if (disp && s.ammo !== undefined) drawDisplay(s);
 
-    // --- compose pose
-    const hk = 1 - ads;
-    const sk = rig.sprintK * (1 - ads);
-    const breath = Math.sin(rig.t * 1.7) * (0.0016 * hk + 0.0004);
-    const bx = Math.sin(rig.bob) * 0.011 * bobA * (1 + sk * 0.8), by = -Math.abs(Math.cos(rig.bob)) * 0.012 * bobA * (1 + sk * 0.6);
+    // --- state weights (springs: fast, weighty, overshooting)
+    const busy = RL.active || !!s.reloading || RL.loadK > 0.5;
+    const tacOn = !!s.tacSprint && !busy;
+    const sprOn = !!s.sprint && !s.tacSprint && !busy;
+    W.ads.step(dt, adsIn, 30 / Math.sqrt(sw), 0.74);
+    const ads = clamp(W.ads.x, 0, 1.04);
+    const hk = 1 - Math.min(1, ads);
+    W.spr.step(dt, sprOn ? 1 : 0, sprOn ? 13 / sw : 4.8 / prof.sprintOutTime, sprOn ? 0.58 : 0.74);
+    W.tac.step(dt, tacOn ? 1 : 0, tacOn ? 15 / sw : 4.8 / prof.tacSprintOutTime, tacOn ? 0.46 : 0.68);
+    W.slide.step(dt, clamp(+s.slide || 0, 0, 1), 15, 0.62);
+    const wall = s.wallDist ?? 99;
+    const lowT = clamp((reach * (1 - ads * 0.35) - wall) / (reach * 0.5), 0, 1);
+    W.low.step(dt, lowT, 11, 0.8);
+    rig.lowerK = W.low.x;
+    W.cr.step(dt, clamp(+s.crouch || 0, 0, 1), 10, 0.85);
+    // inspect timeline
+    if (s.inspect && !rig.inspecting) { rig.inspecting = true; rig.inspectT = 0; }
+    if (!s.inspect) rig.inspecting = false;
+    if (rig.inspecting) {
+      rig.inspectT += dt / prof.inspectTime;
+      const it = Math.min(1, rig.inspectT);
+      const tr = prof.inspect;
+      // sample keyframes [t, dp, dr, lf]
+      let i = 1; while (i < tr.length - 1 && tr[i][0] < it) i++;
+      const a = tr[i - 1], b = tr[i], u = ease.io(clamp((it - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1));
+      for (let j = 0; j < 3; j++) { ins.p[j] = a[1][j] + (b[1][j] - a[1][j]) * u; ins.r[j] = a[2][j] + (b[2][j] - a[2][j]) * u; }
+      ins.lf = a[3] + (b[3] - a[3]) * u;
+    }
+    W.ins.step(dt, rig.inspecting && rig.inspectT < 1 ? 1 : 0, 16, 0.8);
+    const iw = W.ins.x;
+    // left hand released from the gun (tac sprint arm pump, pistol sprint, pistol inspect)
+    const freeT = adsIn > 0.3 || busy ? 0 : Math.max(tacOn ? prof.tacFreeL : 0, sprOn ? prof.sprintFreeL : 0, rig.inspecting ? ins.lf : 0);
+    W.free.step(dt, freeT, tacOn ? 18 : 14, 0.82);
+    const lf = clamp(W.free.x, 0, 1);
+
+    // --- locomotion: stride phase from speed (or the player's own step phase)
+    const speed = s.speed ?? (s.moveSpeed01 || 0) * 8.4;
+    const grounded = s.grounded !== false;
+    if (typeof s.bobPhase === 'number') phase = s.bobPhase;
+    else if (grounded && speed > 0.3) phase += dt * Math.PI * (1.5 + speed * 0.3) * prof.stride;
+    const mv = clamp(speed / 7, 0, 1.4) * (grounded ? 1 : 0.25) * (1 - clamp(+s.slide || 0, 0, 1) * 0.85);
+    const sp = Math.sin(phase), cp = Math.cos(phase), s2 = Math.sin(phase * 2);
+    // jump / land impulses
+    const jumping = !!s.jumping || (!grounded && wasGrounded);
+    if (jumping && !wasJumping) jump.kick(0, -0.22, -1.1);
+    wasJumping = jumping;
+    if (grounded && !wasGrounded) { const f = clamp(s.landImpulse || 6, 2, 20); jump.kick(0.0, -0.05 - f * 0.028, -0.6 - f * 0.11); }
+    if (s.landImpulse > 0 && grounded && wasGrounded) { const f = clamp(s.landImpulse, 2, 20); jump.kick(0, -0.04 - f * 0.024, -0.5 - f * 0.1); }
+    wasGrounded = grounded;
+    W.air.step(dt, grounded ? 0 : 1, 6, 0.9);
+    jump.step(dt, 0, 0, 0, 13 / sw, 0.42);
+    // look / strafe inertia (gun lags behind the view, overshoots, settles)
+    const yr = s.lookYawRate ?? -((s.lookDX ?? s.lookDelta?.x ?? 0) * 0.0022) / Math.max(dt, 1e-3);
+    const pr = s.lookPitchRate ?? -((s.lookDY ?? s.lookDelta?.y ?? 0) * 0.0022) / Math.max(dt, 1e-3);
+    const ik = (1 - ads * 0.82) * (0.7 + 0.3 * wt);
+    const lyT = clamp(-yr * 0.028, -0.16, 0.16) * ik, lxT = clamp(-pr * 0.022, -0.12, 0.12) * ik;
+    const strafe = s.strafe || 0, fwd = s.fwd || 0;
+    lag.step(dt, lxT, lyT, clamp(strafe * 0.022 + lyT * 0.5, -0.12, 0.12) * (1 - ads * 0.6), 10.5 / sw, 0.44);
+    lagP.step(dt, clamp(-strafe * 0.0035, -0.03, 0.03) * (1 - ads * 0.7), 0, clamp(fwd * 0.0028, -0.025, 0.025) * (1 - ads * 0.7), 9 / sw, 0.55);
+
+    // --- compose the gun pose (camera space, pivot = pistol grip)
+    P.set(hip.x * hk + rig.adsOffset.x * ads, hip.y * hk + rig.adsOffset.y * ads, hip.z * hk + rig.adsOffset.z * ads);
+    Rr.set(hipRot[0] * hk, hipRot[1] * hk, hipRot[2] * hk);
+    const notAds = 1 - Math.min(1, ads);
+    const wS = W.spr.x * notAds, wT = W.tac.x * notAds, wSl = W.slide.x, wL = W.low.x * (1 - ads * 0.6), wC = W.cr.x * (1 - ads * 0.7);
+    add3(P, prof.sprint.dp, wS); addR(Rr, prof.sprint.dr, wS);
+    // tactical sprint replaces the hip pose
+    P.x += (prof.tac.p[0] - hip.x) * wT; P.y += (prof.tac.p[1] - hip.y) * wT; P.z += (prof.tac.p[2] - hip.z) * wT;
+    Rr.x += (prof.tac.r[0] * D2R - hipRot[0]) * wT; Rr.y += (prof.tac.r[1] * D2R - hipRot[1]) * wT; Rr.z += (prof.tac.r[2] * D2R - hipRot[2]) * wT;
+    add3(P, prof.slide.dp, wSl * (1 - ads * 0.75)); addR(Rr, prof.slide.dr, wSl * (1 - ads * 0.7));
+    add3(P, prof.lower.dp, wL); addR(Rr, prof.lower.dr, wL);
+    add3(P, prof.crouch.dp, wC); addR(Rr, prof.crouch.dr, wC);
+    add3(P, ins.p, iw); addR(Rr, ins.r, iw);
+    const dw = Math.max(eq, hol);
+    add3(P, prof.draw.dp, dw); addR(Rr, prof.draw.dr, dw);
+    // walk / sprint bob (stride-synced), arm pumping while sprinting
+    const bobK = mv * (1 - ads * 0.86);
+    const runK = Math.max(wS, wT);
+    P.x += sp * 0.009 * bobK * (1 + runK * 1.2);
+    P.y += -sp * sp * 0.011 * bobK * (1 + runK * 0.8) + s2 * 0.002 * runK * mv;
+    Rr.x += s2 * 0.007 * bobK * (1 + runK * 2);
+    Rr.y += sp * 0.012 * bobK * (1 + runK * 2.2);
+    Rr.z += sp * 0.018 * bobK * (1 + runK * 1.5);
+    // breathing: slow figure-eight, larger when moving; tiny while aiming
+    const bt = rig.t * 1.15, bAmp = (0.0011 + 0.0004 * hk) * (1 + mv * 1.5) * (1 - wT);
+    P.x += Math.sin(bt) * bAmp; P.y += Math.sin(bt * 2) * bAmp * 0.6;
+    Rr.x += Math.sin(bt * 2) * bAmp * (0.6 + ads * 1.5); Rr.y += Math.sin(bt) * bAmp * (0.5 + ads * 1.8);
+    // airborne: lifted and tilted, slow sway
+    const air = W.air.x * notAds;
+    P.y += 0.012 * air; Rr.x += 0.035 * air; Rr.z += Math.sin(rig.t * 2.3) * 0.02 * air;
+    P.y += jump.y * 0.1; Rr.x += jump.z * 0.06;
+    // inertia
+    Rr.x += lag.x; Rr.y += lag.y; Rr.z += lag.z;
+    P.x += lagP.x - lag.y * 0.05; P.y += lag.x * 0.03; P.z += lagP.z;
+    // recoil
     const recK = 1 - ads * 0.45;
-    pose.position.set(
-      hip.x * hk + rig.adsOffset.x * ads + bx - rig.swayX * 0.03 + spP[0] * sk + rig.off.p.x,
-      hip.y * hk + rig.adsOffset.y * ads + by + breath + rig.swayY * 0.02 + L.y * 0.05 + spP[1] * sk - eq * 0.22 + rig.off.p.y + R.rx * 0.02,
-      hip.z * hk + rig.adsOffset.z * ads + R.z * recK + spP[2] * sk + eq * 0.05 + rig.off.p.z,
-    );
-    _e.set(
-      hipRot[0] * hk + rig.swayY + R.rx * recK + spR[0] * sk - eq * 1.0 + rig.off.r.x + L.y * 0.4 + Math.cos(rig.bob * 2) * 0.008 * bobA,
-      hipRot[1] * hk + rig.swayX + R.ry * recK + spR[1] * sk + rig.off.r.y + eq * 0.2,
-      hipRot[2] * hk + rig.swayX * 0.6 + R.rz * recK + spR[2] * sk + rig.off.r.z + bx * 1.5 + eq * 0.3,
-      'YXZ',
-    );
+    P.z += Rc.z * recK; P.y += Rc.rx * 0.02;
+    Rr.x += Rc.rx * recK; Rr.y += Rc.ry * recK; Rr.z += Rc.rz * recK;
+    // reload choreography offsets
+    P.add(rig.off.p); Rr.add(rig.off.r);
+    pose.position.copy(P);
+    _e.set(Rr.x, Rr.y, Rr.z, 'YXZ');
     pose.quaternion.setFromEuler(_e);
 
-    // --- support hand blend & arms
+    // --- hands
     root.updateMatrixWorld(true);
-    if (rig.handL) {
-      const H = rig.handL;
-      if (rig.lh.w > 0.0001) {
-        H.hand.position.lerpVectors(H.rest.p, rig.lh.p, rig.lh.w);
-        H.hand.quaternion.slerpQuaternions(H.rest.q, rig.lh.q, rig.lh.w);
-      } else { H.hand.position.copy(H.rest.p); H.hand.quaternion.copy(H.rest.q); }
-      H.hand.updateMatrixWorld(true);
+    invRoot.copy(root.matrixWorld).invert();
+    // right: locked to the pistol grip; trigger finger indexed along the frame unless ready to fire
+    relTF(anchors.R, tfA);
+    const disc = clamp(Math.max(W.spr.x, W.tac.x, iw, busy ? 1 : 0, W.low.x * 1.2 - 0.2, eq) - adsIn, 0, 1);
+    blendFit(fitOut, fitR, fitRoff, disc);
+    if (rig.fireT < 0.07) fitOut.ang[1] += 0.16 * (1 - rig.fireT / 0.07);
+    placeHand(hands.R, tfA, fitOut, arms.R);
+    // left: anchor -> reload frame -> free (arm pump)
+    relTF(anchors.L, tfA);
+    let wB = clamp(rig.lh.w, 0, 1);
+    if (wB > 0) {
+      relTF(lhParent, tfB);
+      loc.p.copy(rig.lh.p); loc.q.copy(rig.lh.q);
+      tfMul(tfB, loc, tfB);
     }
-    // two-bone arm: wrist -> elbow (fixed forearm length) -> shoulder; the elbow drops down and out.
-    // The upper arm is long enough to always bend (it leaves the screen, so its length is free).
-    for (const a of arms) {
-      a.hand.userData.wrist.getWorldPosition(_v);
-      root.worldToLocal(_v);                           // wrist (root space)
-      _v2.copy(a.shoulder.position);                   // shoulder (root space)
-      _ax.subVectors(_v2, _v);
-      const d = Math.max(1e-4, _ax.length());
-      _ax.multiplyScalar(1 / d);
-      const LF = FOREARM_LEN, LU = Math.max(0.3, d * 0.68);
-      const along = (LF * LF - LU * LU + d * d) / (2 * d);
-      const h = Math.sqrt(Math.max(0, LF * LF - along * along));
-      _pole.set(a.side === 'L' ? -0.6 : 0.6, -1, 0.15);
-      _pole.addScaledVector(_ax, -_pole.dot(_ax)).normalize();
-      _el.copy(_v).addScaledVector(_ax, along).addScaledVector(_pole, h);
-      a.fore.position.copy(_v);
-      a.upper.position.copy(_el);
-      a.upper.scale.set(1, 1, Math.max(0.5, _el.distanceTo(_v2) / UPPER_LEN));
-      root.localToWorld(_el);
-      a.fore.lookAt(_el);
-      a.upper.lookAt(root.localToWorld(_v2));
+    blendGrip(G, fitTmp, tfA, fitL, tfB, fitLre, wB);
+    if (lf > 0.001) {
+      // pumping running hand (root space): swings forward/up and back/down with the stride
+      const pump = runK > 0.01 ? sp : 0, amp = (0.6 + 0.4 * mv) * (wT > 0.01 ? 1 : 0.6);
+      const insDrop = rig.inspecting ? ins.lf : 0;
+      tfF.p.set(-0.17 + pump * 0.012 * amp, -0.235 - pump * 0.045 * amp - 0.04 * insDrop - Math.abs(cp) * 0.012 * amp, -0.42 + pump * 0.1 * amp + 0.06 * insDrop);
+      _e.set(0.55 + pump * 0.35 * amp, -0.35, -1.25 - pump * 0.12, 'YXZ');
+      tfF.q.setFromEuler(_e);
+      blendFit(fitTmp2, fitFree, fitRelax, insDrop);
+      blendGrip(G, fitTmp, G, fitTmp, tfF, fitTmp2, lf);
     }
+    placeHand(hands.L, G, fitTmp, arms.L);
+    // shoulders (root space), bob with the stride; trigger-side shoulder tucks in when aiming
+    // (virtual shoulders: low and forward so the elbows hang down and the forearms enter from the bottom edge)
+    const bobS = sp * sp * 0.012 * mv;
+    shR.set(SHR[0] - 0.05 * ads, SHR[1] + 0.06 * ads - bobS, SHR[2]);
+    shL.set(SHL[0] + (-0.2 - SHL[0]) * lf, SHL[1] + (-0.34 - SHL[1]) * lf - bobS, SHL[2] + (0.0 - SHL[2]) * lf);
+    solveArm(hands.R, arms.R, shR, BIAS_R);
+    solveArm(hands.L, arms.L, shL, BIAS_L);
   };
+  // place a hand: group = grip frame (root space), wrist = fit inside it
+  function placeHand(hand, grip, fit, arm) {
+    hand.group.position.copy(grip.p); hand.group.quaternion.copy(grip.q);
+    hand.wrist.position.copy(fit.wp); hand.wrist.quaternion.copy(fit.wq);
+    hand.setAngles(fit.ang);
+    hand.hintNode.position.copy(fit.hint).multiplyScalar(FOREARM_LEN);
+    hand.group.updateMatrixWorld(true);
+  }
+  // blend two (grip frame, fit) pairs so the WRIST moves on a straight path; result grip frame -> outG, fit -> outFit
+  function blendGrip(outG, outFit, gA, fA, gB, fB, w) {
+    if (w <= 0.0001) { if (outG !== gA) tfCopy(outG, gA); if (outFit !== fA) blendFit(outFit, fA, fA, 0); return; }
+    tfMul(gA, tfFit(fA, wA), wA); tfMul(gB, tfFit(fB, wB), wB);
+    tfLerp(Wt, wA, wB, w);
+    tfLerp(outG, gA, gB, w);
+    blendFit(outFit, fA, fB, w);
+    // wrist inside the blended grip frame
+    tfInvMul(outG, Wt, loc);
+    outFit.wp.copy(loc.p); outFit.wq.copy(loc.q);
+  }
+  function solveArm(hand, arm, shoulder, bias) {
+    hand.wrist.getWorldPosition(_v).applyMatrix4(invRoot);
+    hand.hintNode.getWorldPosition(_v2).applyMatrix4(invRoot);
+    hand.dorsalNode.getWorldPosition(_v3).applyMatrix4(invRoot);
+    arm.solve(_v, _v2, _v3, shoulder, bias);
+  }
 
   rig.fire = () => {
     const ads = rig.state?.ads || 0;
     const R = rig.rec;
     const sideRnd = Math.random() * 2 - 1;
     R.vz += rc.kick * 14 * (1 - ads * 0.3);
-    R.vrx += rc.rise * 14;
+    R.vrx += rc.rise * 14 * (1 - ads * 0.25);
     R.vrz += rc.roll * 14 * sideRnd;
     R.vry += rc.side * 14 * sideRnd;
+    if (rc.shake) { R.vry += (Math.random() * 2 - 1) * rc.shake * 14; R.vrz += (Math.random() * 2 - 1) * rc.shake * 20; }
     rig.fireT = 0;
     rig.shots++;
     flashT = spec.flash?.time ?? 0.05;
@@ -337,12 +470,19 @@ export function createRig(def, gun, spec) {
     if (spec.casing && spec.casingOnFire !== false) rig.ejectCasing(1);
     spec.onFire?.(rig);
   };
-  rig.startReload = (dur) => {
+  rig.startReload = (dur, kind) => {
     const RL = rig.reload;
+    rig.reloadKind = kind || ((rig.state?.ammo ?? 0) > 0 ? 'tactical' : 'empty');
     RL.active = true; RL.el = 0; RL.dur = Math.max(0.05, dur || 1);
+    rig.inspecting = false;
     reload?.start?.(rig);
   };
-  rig.equip = () => { rig.equipT = 0; rig.reload.active = false; reload?.apply?.(rig, 1, rig.state || {}, 0); reload?.end?.(rig, true); };
+  rig.equip = () => {
+    rig.equipT = 0; rig.reload.active = false; rig.inspecting = false;
+    reload?.apply?.(rig, 1, rig.state || {}, 0); reload?.end?.(rig, true);
+    for (const s of Object.values(W)) s.snap(0);
+    lag.snap(); lagP.snap(); jump.snap();
+  };
   rig.setLeftHand = (p, rDeg, w) => {
     rig.lh.p.set(p[0], p[1], p[2]);
     _e.set(rDeg[0] * D2R, rDeg[1] * D2R, rDeg[2] * D2R);
@@ -356,9 +496,23 @@ export function createRig(def, gun, spec) {
     root.removeFromParent();
   };
   spec.onInit?.(rig);
-  rig.update(0, { ads: 0, grounded: true, lookDelta: { x: 0, y: 0 } });
+  rig.update(0, { ads: 0, grounded: true });
   return rig;
 }
+
+const BIAS_R = new THREE.Vector3(0.55, -1, 0.1).normalize();
+const BIAS_L = new THREE.Vector3(-0.5, -1, 0.25).normalize();
+const _v3 = new THREE.Vector3();
+// ---- tiny rigid-transform helpers {p, q}
+function tf() { return { p: new THREE.Vector3(), q: new THREE.Quaternion() }; }
+const _sc = new THREE.Vector3(), _iq = new THREE.Quaternion(), _tq = new THREE.Vector3();
+function tfFromMatrix(m, out) { m.decompose(out.p, out.q, _sc); return out; }
+function tfCopy(o, a) { o.p.copy(a.p); o.q.copy(a.q); return o; }
+function tfFit(f, out) { out.p.copy(f.wp); out.q.copy(f.wq); return out; }
+function tfMul(a, b, out) { _tq.copy(b.p).applyQuaternion(a.q).add(a.p); out.q.multiplyQuaternions(a.q, b.q); out.p.copy(_tq); return out; }
+function tfInvMul(a, b, out) { _iq.copy(a.q).invert(); out.p.subVectors(b.p, a.p).applyQuaternion(_iq); out.q.multiplyQuaternions(_iq, b.q); return out; }
+function tfLerp(out, a, b, w) { out.p.lerpVectors(a.p, b.p, w); out.q.slerpQuaternions(a.q, b.q, w); return out; }
+
 
 /** Set a node's local offset from its rest transform (pos metres, rot degrees). */
 export function setNode(node, p, rDeg) {

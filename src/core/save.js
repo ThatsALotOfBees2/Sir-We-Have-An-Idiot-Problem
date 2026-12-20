@@ -12,7 +12,17 @@ export const DEFAULT_SETTINGS = {
   masterVolume: 0.8,
   musicVolume: 0.5,
   sfxVolume: 0.9,
-  quality: 'high',      // 'low' | 'medium' | 'high'
+  quality: 'auto',      // 'auto' | 'low' | 'medium' | 'high' | 'ultra'  (src/render/quality.js)
+  // graphics overrides (Settings > Graphics; 'preset' = follow the quality preset)
+  gfxScale: 1,          // resolution scale 0.5..1
+  gfxShadows: 'preset', // 'preset'|'off'|'low'|'medium'|'high'|'ultra'
+  gfxAO: 'preset',      // 'preset'|'on'|'off'
+  gfxAA: 'preset',      // 'preset'|'none'|'fxaa'|'smaa'
+  gfxBloom: 'preset',   // 'preset'|'on'|'off'
+  gfxDynRes: 'preset',  // 'preset'|'on'|'off'
+  gfxBrightness: 0,     // exposure offset in stops, -1..1
+  fxVignette: true, fxGrain: true, fxChroma: true, // camera effects
+  gfxVersion: 2,
   invertY: false,
   showDamageNumbers: true,
 };
@@ -49,7 +59,7 @@ export function loadProfile() {
         },
         loadout: { ...base.loadout, ...(p.loadout || {}) },
         stats: { ...base.stats, ...(p.stats || {}) },
-        settings: { ...DEFAULT_SETTINGS, ...(p.settings || {}) },
+        settings: migrateSettings({ ...DEFAULT_SETTINGS, ...(p.settings || {}) }, p.settings || {}),
       };
     } else profile = base;
   } catch (e) {
@@ -109,6 +119,20 @@ export function sanitizeLoadout(p = loadProfile()) {
   if (!u.weapons.includes(l.secondary) || WEAPONS[l.secondary]?.slot !== 'secondary') l.secondary = 'p_sidekick';
   l.stratagems = uniq((l.stratagems || []).filter((id) => u.stratagems.includes(id))).slice(0, LOADOUT_SLOTS);
   if (!u.maps.includes(l.map)) l.map = 'rust_canyon';
+}
+
+/**
+ * Graphics settings migration. v1 profiles stored 'high' as the untouched default
+ * (it meant pixel ratio 2, which is now 'ultra'-class): move those to 'auto'.
+ * Explicit 'low'/'medium' choices are kept; anything unknown becomes 'auto'.
+ */
+function migrateSettings(s, raw) {
+  if (!raw.gfxVersion || raw.gfxVersion < 2) {
+    if (s.quality === 'high' || !s.quality) s.quality = 'auto';
+    s.gfxVersion = 2;
+  }
+  if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(s.quality)) s.quality = 'auto';
+  return s;
 }
 
 function uniq(a) { return [...new Set(a)]; }

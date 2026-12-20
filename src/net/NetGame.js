@@ -4,7 +4,7 @@
 // state encoding, cosmetic fx, roster for the HUD.
 import { Avatars } from './Avatars.js';
 import { NetFx } from './NetFx.js';
-import { q2, msg } from './protocol.js';
+import { q2, msg, idx, MOVE_STATES } from './protocol.js';
 
 export class NetGame {
   constructor(session, ctx) {
@@ -40,6 +40,7 @@ export class NetGame {
       vx: q2(p.velocity.x), vy: q2(p.velocity.y), vz: q2(p.velocity.z),
       w: w.current?.def?.id || null, f: w.fireSeq || 0, a: p.alive ? 1 : 0, cr: p.crouching ? 1 : 0,
       hp: Math.max(0, Math.round(p.health)), mhp: Math.round(p.maxHealth), lv: p.lives, out: p.outOfLives ? 1 : 0,
+      ms: idx(MOVE_STATES, p.moveState || 'idle'),   // movement state (slide / tac-sprint poses on squad-mates)
     };
   }
 

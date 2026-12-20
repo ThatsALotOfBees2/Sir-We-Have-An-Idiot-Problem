@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { hazardTexture } from '../materials.js';
+import { hazardTexture, surfaceLayer, copySurface } from '../materials.js';
 
 // ---------------------------------------------------------------- math
 export const TAU = Math.PI * 2;
@@ -200,12 +200,20 @@ export function baseMaterial(slot) {
     m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), toneMapped: false });
   } else if (slot === 'blur') m = new THREE.MeshBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
   else throw new Error('unknown slot ' + slot);
+  if (SURFACE_BY_SLOT[slot]) surfaceLayer(m, { proj: 'uv', scale: 2.2, dust: 0.4, ground: 0.8, edgeRadius: 0.04, ...SURFACE_BY_SLOT[slot] });
   m.name = 'hv_' + slot;
   m.userData.slot = slot;
   MATS[slot] = markShared(m);
   return m;
 }
 const FLASH_SLOTS = new Set(['paint', 'metal', 'dark', 'hazard']);
+// photographic detail + wear per slot (materials.js surface layer); heavy uvs are model-space metres * 0.5
+const SURFACE_BY_SLOT = {
+  paint: { kind: 'paint', wear: 0.62, rust: 0.14, grime: 0.6, detail: 0.85, normal: 0.6 },
+  metal: { kind: 'metal', wear: 0.4, rust: 0.2, grime: 0.65, detail: 0.9, normal: 0.6 },
+  dark: { kind: 'paint', wear: 0.3, rust: 0.05, grime: 0.6, detail: 0.7, normal: 0.5 },
+  hazard: { kind: 'paint', wear: 0.8, rust: 0.12, grime: 0.6, detail: 0.8, normal: 0.6 },
+};
 
 // Fallback reflection environment (metal reads black without one), applied lazily only if the scene has none.
 let FALLBACK_ENV = null;
@@ -415,6 +423,7 @@ export function instantiate(key, build) {
         if (!m) {
           m = o.material.clone();
           m.userData = { slot, inst: true };
+          copySurface(o.material, m);
           bySlot[slot] = m;
           if (slot.startsWith('g_')) { m.userData.base = m.color.clone(); glow.push(m); } else { flash.push(m); m.userData.baseColor = m.color.clone(); }
           if (m.isMeshStandardMaterial) std.push(m);

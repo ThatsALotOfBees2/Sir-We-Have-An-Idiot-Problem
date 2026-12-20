@@ -7,6 +7,8 @@
 //   viewer.html?kind=map&id=rust_canyon&cp=2  (fly-cam at a chokepoint)
 // Params: t = seconds to simulate before window.__VIEWER_READY__ = true,
 //         spin=1 turntable, bg=hex, ground=0 hides the floor.
+//         quality=low|medium|high|ultra renders through the game's post pipeline
+//         (src/render/pipeline.js: AO, bloom, AgX + grade, SMAA) instead of a plain render.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -18,13 +20,14 @@ const state = P.get('state') || 'idle';
 const simT = parseFloat(P.get('t') || '0.5');
 const info = document.getElementById('info');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const usePipeline = P.has('quality');
+const renderer = new THREE.WebGLRenderer({ antialias: !usePipeline, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -163,7 +166,18 @@ if (kind !== 'viewmodel' && !fixedCam) {
 // pre-simulate t seconds in fixed steps so screenshots are deterministic
 const step = 1 / 60;
 for (let t = 0; t < simT; t += step) for (const u of updaters) u(step);
-renderer.render(scene, camera);
+let pipeline = null;
+if (usePipeline) {
+  const { RenderPipeline } = await import('./render/pipeline.js');
+  const { resolveQuality } = await import('./render/quality.js');
+  const q = resolveQuality(P.get('quality'), renderer, {});
+  q.dynRes = false;
+  pipeline = new RenderPipeline({ renderer, scene, camera, quality: q });
+  pipeline.setSize(innerWidth, innerHeight);
+  window.__RENDER__ = pipeline;
+}
+const draw = () => (pipeline ? pipeline.render() : renderer.render(scene, camera));
+draw();
 window.__VIEWER_READY__ = true;
 
 const clock = new THREE.Clock();
@@ -173,6 +187,6 @@ renderer.setAnimationLoop(() => {
   if (P.get('freeze') !== '1') for (const u of updaters) u(dt);
   if (spin && kind !== 'viewmodel') { const a = clock.elapsedTime * 0.4; camera.position.set(focus.x + Math.sin(a) * dist, focus.y + dist * 0.3, focus.z + Math.cos(a) * dist); camera.lookAt(focus); }
   else if (kind !== 'viewmodel' && !fixedCam) controls.update();
-  renderer.render(scene, camera);
+  draw();
 });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => { if (pipeline) pipeline.setSize(innerWidth, innerHeight); else renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });

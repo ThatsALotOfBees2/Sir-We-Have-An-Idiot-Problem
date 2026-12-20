@@ -94,6 +94,40 @@ await step('squad-mates see each other (soldier models)', async () => {
   assert(sb.ok, 'host soldier not on client screen');
 });
 
+await step('movement states replicate (slide / tactical sprint poses)', async () => {
+  // Bravo reports slide then tac-sprint (ownState override keeps it deterministic); Alpha's avatar must follow.
+  // Bravo stands 4 m in front of Alpha, side-on, so the poses read in profile on the host screenshot.
+  const pa = await A.evaluate(() => { const p = window.__GAME__.ctx.player; return { x: p.position.x - Math.sin(p.yaw) * 4, z: p.position.z - Math.cos(p.yaw) * 4, yaw: p.yaw + Math.PI / 2 }; });
+  await B.evaluate((t) => { const { ctx } = window.__GAME__; const V = ctx.player.position.constructor; ctx.player.teleport(new V(t.x, 0, t.z), t.yaw); }, pa);
+  for (const [ms, name] of [[4, 'slide'], [3, 'tacsprint']]) {
+    await B.evaluate(({ ms }) => {
+      const n = window.__GAME__.net, p = window.__GAME__.ctx.player;
+      n.__own = n.__own || n.ownState.bind(n);
+      const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+      n.ownState = () => ({ ...n.__own(), ms, vx: -s * 9, vz: -c * 9 });
+    }, { ms });
+    await until(A, (ms) => [...window.__GAME__.net.avatars.map.values()][0]?.state?.ms === ms, ms, 8000, `host avatar in ${name}`);
+    await A.waitForTimeout(2500);
+    await A.screenshot({ path: `${out}/host_sees_client_${name}.png` });
+  }
+  await B.evaluate(() => { const n = window.__GAME__.net; n.ownState = n.__own; });
+  // the real controller: sprint, double-tap into tactical sprint, slide, on the client
+  const got = await B.evaluate(async () => {
+    const { ctx } = window.__GAME__, I = ctx.input, seen = new Set();
+    const tick = () => new Promise((r) => setTimeout(r, 60));
+    const press = (c) => { I.down.add(c); I.justPressed.add(c); }, release = (c) => { I.down.delete(c); I.justReleased.add(c); };
+    const wait = async (ms) => { const t = performance.now(); while (performance.now() - t < ms) { seen.add(ctx.player.moveState); await tick(); } };
+    I.locked = true;
+    press('KeyW'); await wait(400); press('ShiftLeft'); await wait(700); release('ShiftLeft'); await wait(80); press('ShiftLeft'); await wait(900);
+    press('KeyC'); await wait(500);
+    release('KeyC'); release('ShiftLeft'); release('KeyW'); await wait(300);
+    I.locked = false;
+    return [...seen];
+  });
+  console.log('     client move states:', got.join(','));
+  assert(got.includes('sprint') && got.includes('tacsprint') && got.includes('slide'), `client never reached sprint/tacsprint/slide: ${got}`);
+});
+
 await step('puppets mirror host robots', async () => {
   await A.evaluate(() => { const g = window.__GAME__; g.spawn('scrapper', 3, { pathDist: 30 }); g.spawn('ranger', 1, { pathDist: 25 }); g.spawn('sniper', 1, { pathDist: 20 }); });
   await until(B, () => window.__GAME__.ctx.enemies.list.length >= 5, null, 10000, 'puppets on client');

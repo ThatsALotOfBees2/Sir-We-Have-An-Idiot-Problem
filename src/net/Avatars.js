@@ -1,14 +1,16 @@
 // Remote squad-mates rendered as animated third-person soldiers with a
 // nameplate. Uses PROP_FACTORIES.soldier when the props module provides it
-// ({ root, update(dt, {speed, moving, aimPitch, firing, crouch, dead, time}), setWeapon(id) }),
+// ({ root, update(dt, {speed, moving, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air}), setWeapon(id) }),
 // otherwise a simple built-in trooper.
 //
-// State in (per remote pid, ~20 Hz): {x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out}
+// State in (per remote pid, ~20 Hz): {x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out,ms}
+// ms = index into MOVE_STATES (optional; peers without it are treated as 'idle' and the
+// sprint pose is then derived from speed alone).
 import * as THREE from 'three';
 import { PROP_FACTORIES } from '../models/props.js';
 import { createWorldWeaponModel } from '../models/weapons.js';
 import { WEAPON_SOUND } from '../game/WeaponSystem.js';
-import { num } from './protocol.js';
+import { num, at, MOVE_STATES } from './protocol.js';
 
 const INTERP = 0.1;
 const _v = new THREE.Vector3();
@@ -65,10 +67,12 @@ function fallbackSoldier() {
       phase += dt * Math.min(12, (s.speed || 0) * 1.9);
       const sw = s.moving ? Math.sin(phase) * Math.min(0.7, (s.speed || 0) * 0.11) : 0;
       legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
-      hips.position.y = (s.crouch ? 0.7 : 0.95) + (s.moving ? Math.abs(Math.cos(phase)) * 0.04 : Math.sin((s.time || 0) * 1.8) * 0.008);
+      hips.position.y = (s.slide ? 0.45 : s.crouch ? 0.7 : 0.95) + (s.moving && !s.slide ? Math.abs(Math.cos(phase)) * 0.04 : Math.sin((s.time || 0) * 1.8) * 0.008);
+      hips.rotation.x = s.slide ? -0.5 : s.sprint ? 0.15 : 0;
+      if (s.slide) { legs[0].rotation.x = -1.3; legs[1].rotation.x = -0.6; }
       if (s.firing) recoil = 1;
       recoil = Math.max(0, recoil - dt * 8);
-      armPivot.rotation.x = -(s.aimPitch || 0) * 0.9 - recoil * 0.08;
+      armPivot.rotation.x = s.tacSprint ? -1.2 : -(s.aimPitch || 0) * 0.9 - recoil * 0.08 + (s.sprint ? 0.5 : 0) + (s.slide ? 0.5 : 0);
       headPivot.rotation.x = -(s.aimPitch || 0) * 0.6;
       if (s.dead) { root.rotation.x = Math.min(Math.PI / 2, root.rotation.x + dt * 3); root.position.y -= 0; }
       else root.rotation.x = 0;
@@ -180,7 +184,12 @@ export class Avatars {
       root.rotation.y = a.yaw + Math.PI;
       a.firingT -= dt;
       const speed = Math.hypot(a.velocity.x, a.velocity.z);
-      a.rig.update?.(dt, { speed, moving: speed > 0.4, aimPitch: a.pitch, firing: a.firingT > 0, crouch: !!st.cr, dead: !st.a, time: this.time });
+      const ms = at(MOVE_STATES, num(st.ms), 'idle');
+      const slide = ms === 'slide', tacSprint = ms === 'tacsprint';
+      a.rig.update?.(dt, {
+        speed, moving: speed > 0.4, aimPitch: a.pitch, firing: a.firingT > 0, crouch: !!st.cr, dead: !st.a, time: this.time,
+        sprint: tacSprint || ms === 'sprint' || (st.ms === undefined && speed > 7), tacSprint, slide, air: ms === 'air', moveState: ms,
+      });
       a.plate.draw(a.name, num(st.hp) / Math.max(1, num(st.mhp, 100)), !!st.a);
     }
   }

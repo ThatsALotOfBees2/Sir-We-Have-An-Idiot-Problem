@@ -59,7 +59,7 @@ void main() {
     hitCell += exp(-length(hc.yz / 2.4 - h.xy) * 1.2) * max(0.0, 1.0 - h.z * 2.0) * h.w;
   }
   float I = (edge * (0.11 + 0.11 * pulse) + cell * 0.6 + lines * 0.02 + band * 0.22) * topFade * (1.0 - dead * 0.85);
-  I += bottom * 0.55 + sides * 0.6 + riseEdge * 2.0;
+  I += bottom * 0.4 + sides * 0.42 + riseEdge * 2.0;
   I += hit * (0.25 + edge * 1.4) + hitCell * 0.35;
   float fl = 1.0 - uFlick * step(0.45, hash12(vec2(floor(uTime * 26.0), floor(p.y * 2.5))));
   I *= uPower * fl;
@@ -73,7 +73,7 @@ function shieldMaterial(w, h) {
     vertexShader: SHIELD_VERT, fragmentShader: SHIELD_FRAG,
     uniforms: {
       uTime: { value: 0 }, uPower: { value: 1 }, uHp: { value: 1 }, uRise: { value: 1 }, uFlick: { value: 0 },
-      uColor: { value: SHIELD_COLOR.clone().multiplyScalar(1.15) }, uSize: { value: new THREE.Vector2(w, h) }, uHits: { value: hits },
+      uColor: { value: SHIELD_COLOR.clone().multiplyScalar(0.85) }, uSize: { value: new THREE.Vector2(w, h) }, uHits: { value: hits },
     },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
   });

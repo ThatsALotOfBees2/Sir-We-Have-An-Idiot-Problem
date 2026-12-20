@@ -2,6 +2,7 @@
 import { GunBuilder, decalMaterial, box, sbox, cylZ, cylX, latheZ, profile, section, fillet, xf, torusZ, sphere, hose, rail } from './kit.js';
 import { pistolGrip, triggerGuard, topRail, flashHider, muzzleBrake, reflexSight, scope, frontPost, slots, panelLine, pins, screws, toGrip, hazardBand } from './parts.js';
 import { magReload, add } from './reloads.js';
+import { UNDER } from './hands.js';
 import { setNode } from './rig.js';
 import { PlaneGeometry as PlaneG } from 'three';
 import { cycleNode, cycleK } from './common.js';
@@ -97,16 +98,16 @@ export function buildWarden() {
   b.markerG('eject', [-0.02, 0.095, 0.08]);
   // hand markers
   b.markerG('rh', [0, 0, 0], 'body', [18, 0, 0]);
-  b.markerG('lh', [0, Y - 0.004, 0.315], 'body', [90, 0, 0]);
+  b.markerG('lh', [0, Y - 0.004, 0.315], 'body', UNDER);
   const gun = b.build(decalMaterial('ar_warden', ['AR-7 WARDEN', 'CAL 6.8 CASELESS', 'SN 07-4471-W', 'SAFE  SEMI  AUTO'], '#e8b818'));
   const trig = toGrip([0, 0.024, 0.046], 18);
-  const lhRest = [0, Y - 0.004, 0.315], lhRestR = [90, 0, 0];
+  const lhRest = [0, Y - 0.004, 0.315], lhRestR = UNDER;
   return {
     template: gun,
     spec: {
       hands: {
         R: { marker: 'rh', opts: { a: 0.0155, b: 0.021, top: 0.026, trigger: trig, thumb: 'side' } },
-        L: { marker: 'lh', opts: { a: 0.026, b: 0.027, top: 0.034, thumb: 'side', curl: 0.2 } },
+        L: { marker: 'lh', opts: { a: 0.026, b: 0.027, top: 0.03, thumb: 'along', beta: 18, hint: [0.55, 0.3] } },
       },
       hip: [0.24, -0.24, -0.52], hipRot: [4, 15, -4], adsDist: 0.2, shoulderR: [0.3, -0.5, -0.2], shoulderL: [-0.25, -0.55, -0.5],
       recoil: { kick: 0.035, rise: 0.04, roll: 0.03, side: 0.015 },
@@ -263,7 +264,7 @@ export function buildLongbow() {
   b.add('charge', 'black', xf(box(0.046, 0.007, 0.01, 0.003), [0, 0, -0.01]));
   b.markerG('eject', [-0.02, 0.09, 0.08]);
   b.markerG('rh', [0, 0, 0], 'body', [14, 0, 0]);
-  const lhRest = [0, Y - 0.004, 0.34], lhRestR = [90, 0, 0];
+  const lhRest = [0, Y - 0.004, 0.34], lhRestR = UNDER;
   b.markerG('lh', lhRest, 'body', lhRestR);
   const gun = b.build(decalMaterial('dmr_longbow', ['DMR-3 LONGBOW', '7.62 MATCH', 'SN 03-8812-L'], '#e8b818'));
   return {
@@ -272,7 +273,7 @@ export function buildLongbow() {
       length: 1.13,
       hands: {
         R: { marker: 'rh', opts: { a: 0.0158, b: 0.022, top: 0.026, trigger: toGrip([0, 0.024, 0.046], 14), thumb: 'side' } },
-        L: { marker: 'lh', opts: { a: 0.026, b: 0.026, top: 0.034, thumb: 'side', curl: 0.2 } },
+        L: { marker: 'lh', opts: { a: 0.026, b: 0.026, top: 0.03, thumb: 'along', beta: 18, hint: [0.55, 0.3] } },
       },
       hip: [0.24, -0.25, -0.52], hipRot: [4, 14, -4], adsDist: 0.09, shoulderR: [0.3, -0.5, -0.2], shoulderL: [-0.25, -0.55, -0.5],
       recoil: { kick: 0.06, rise: 0.07, roll: 0.03, side: 0.015 },

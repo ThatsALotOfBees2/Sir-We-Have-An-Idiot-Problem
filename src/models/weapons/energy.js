@@ -4,6 +4,7 @@ const cylY_ = (r, len, seg = 16) => new CylG(r, r, len, seg);
 import { GunBuilder, decalMaterial, box, sbox, cylZ, cylX, latheZ, profile, section, fillet, xf, torusZ, sphere, hose, coil, rod, limb, hexX } from './kit.js';
 import { pistolGrip, triggerGuard, topRail, reflexSight, scope, slots, panelLine, pins, screws, toGrip, hazardBand } from './parts.js';
 import { magReload } from './reloads.js';
+import { UNDER } from './hands.js';
 import { setNode, cycleK, cycleNode, glowLevel, glowMix } from './common.js';
 
 // ===================================================================== PX-2 Ember (plasma bullpup)
@@ -68,7 +69,7 @@ export function buildEmber() {
   b.add('body', 'black', xf(box(0.004, 0.02, 0.034, 0.002), [0.0262, 0.1, -0.1]));
   b.marker('display', [0.0285, 0.1, -0.1], 'body', [0, 90, 0]);
   b.markerG('rh', [0, 0, 0], 'body', [14, 0, 0]);
-  const lhRest = [0, 0.05, 0.23], lhRestR = [90, 0, 0];
+  const lhRest = [0, 0.05, 0.23], lhRestR = UNDER;
   b.markerG('lh', lhRest, 'body', lhRestR);
   const gun = b.build(decalMaterial('plasma_ember', ['PX-2 EMBER', 'PLASMA CELL 24', 'WARNING: 9000K'], '#40e8ff'));
   let heatK = 0;
@@ -78,7 +79,7 @@ export function buildEmber() {
       length: 0.8,
       hands: {
         R: { marker: 'rh', opts: { a: 0.0165, b: 0.022, top: 0.026, trigger: toGrip([0, 0.022, 0.045], 14), thumb: 'side' } },
-        L: { marker: 'lh', opts: { a: 0.025, b: 0.024, top: 0.034, thumb: 'side', curl: 0.2 } },
+        L: { marker: 'lh', opts: { a: 0.025, b: 0.024, top: 0.03, thumb: 'along', beta: 18, hint: [0.55, 0.3] } },
       },
       hip: [0.23, -0.24, -0.48], hipRot: [4, 13, -4], adsDist: 0.2, shoulderR: [0.3, -0.5, -0.15], shoulderL: [-0.2, -0.6, -0.45],
       recoil: { kick: 0.03, rise: 0.035, roll: 0.02, side: 0.012 },

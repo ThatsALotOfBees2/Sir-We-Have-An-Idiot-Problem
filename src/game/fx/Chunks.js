@@ -158,7 +158,7 @@ class ChunkPool {
 export class Chunks {
   constructor(scene, { debrisCap = 64, casingCap = 48 } = {}) {
     this.geos = chunkGeometries();
-    this.debrisMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.6, flatShading: true });
+    this.debrisMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.72, flatShading: true });
     this.debris = this.geos.map((g, idx) => new ChunkPool(g, this.debrisMat, Math.max(8, Math.round(debrisCap / 4)), scene));
     this.casingGeo = casingGeometry();
     this.casingMat = new THREE.MeshStandardMaterial({ color: 0xd8a24a, metalness: 1.0, roughness: 0.28 });

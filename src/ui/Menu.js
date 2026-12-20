@@ -8,6 +8,7 @@ import { ENEMIES, ENEMY_IDS } from '../data/enemies.js';
 import { purchase, saveProfile, sanitizeLoadout, resetProfile } from '../core/save.js';
 import { createRobot } from '../models/robots.js';
 import { CONTROLS } from './PauseMenu.js';
+import { mountGraphicsSettings } from '../render/settingsUI.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const codeStr = (code) => code.map((c) => ARROW_GLYPH[c]).join(' ');
@@ -342,9 +343,9 @@ export class MainMenu {
     main.innerHTML = `<h2 class="title-font" style="margin:0 0 12px">Settings</h2><div class="panel" style="padding:18px;max-width:640px">
       ${[['sensitivity', 'Mouse sensitivity', 0.2, 3, 0.05], ['fov', 'Field of view', 60, 110, 1], ['masterVolume', 'Master volume', 0, 1, 0.05], ['sfxVolume', 'Effects volume', 0, 1, 0.05], ['musicVolume', 'Music volume', 0, 1, 0.05]]
         .map(([k, l, a, b, st]) => `<div class="setting"><span>${l}</span><input type="range" min="${a}" max="${b}" step="${st}" data-k="${k}" value="${s[k]}"><span class="v">${s[k]}</span></div>`).join('')}
-      <div class="setting"><span>Graphics quality</span><select data-q><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><span></span></div>
       <div class="setting"><span>Invert mouse Y</span><input type="checkbox" data-c="invertY" ${s.invertY ? 'checked' : ''}><span></span></div>
       <div class="setting"><span>Damage numbers</span><input type="checkbox" data-c="showDamageNumbers" ${s.showDamageNumbers ? 'checked' : ''}><span></span></div>
+      <h3 class="gfx-heading">Graphics</h3><div class="gfx-host"></div>
       <h3>Controls</h3><div class="controls-list">${CONTROLS.map(([k, v]) => `<span class="kbd">${k}</span><span>${v}</span>`).join('')}</div>
       <div class="row" style="margin-top:20px"><div class="spacer"></div><button class="btn danger reset">Reset progress</button></div></div>`;
     main.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
@@ -352,8 +353,8 @@ export class MainMenu {
       this.audio?.setVolumes?.({ master: s.masterVolume, sfx: s.sfxVolume, music: s.musicVolume });
       saveProfile();
     }));
-    const q = main.querySelector('[data-q]'); q.value = s.quality;
-    q.addEventListener('change', () => { s.quality = q.value; saveProfile(); });
+    // Graphics section (owner: RENDER, src/render/settingsUI.js)
+    mountGraphicsSettings(main.querySelector('.gfx-host'), { settings: s });
     main.querySelectorAll('[data-c]').forEach((c) => c.addEventListener('change', () => { s[c.dataset.c] = c.checked; saveProfile(); }));
     main.querySelector('.reset').addEventListener('click', () => {
       if (!confirm('Reset all silver, unlocks and stats?')) return;

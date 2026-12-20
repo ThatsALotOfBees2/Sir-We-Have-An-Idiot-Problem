@@ -518,6 +518,17 @@ const PLAYER = {
   },
   jump: { dur: 0.35, cat: 'step', level: 0.3, build(s, o) { const b = bus(s, o); nz(s, b, 0, { kind: 'pink', type: 'bandpass', f: 1500, q: 0.8, a: 0.02, hold: 0.03, d: 0.1, v: 0.7 }); ring(s, b, 0.02, 2200, 0.04, 0.15, [1, 2.4, 3.7]); nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: 1800, a: 0.002, d: 0.06, v: 0.7 }); } },
   land: { dur: 0.5, cat: 'step', level: 0.5, build(s, o) { const b = bus(s, o, 1.2); thump(s, b, 0, 120, 45, 0.15, 1.2); nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: 1400, a: 0.002, d: 0.14, v: 1.5 }); ring(s, b, 0.01, 1400, 0.06, 0.2, [1, 2.3, 3.5]); ring(s, b, 0.05, 2300, 0.04, 0.12, [1, 2.3, 3.5]); } },
+  // slide: boots + knee pad scraping over grit; bright at the drop-in, darker and slower as it bleeds speed
+  slide: {
+    dur: 1.1, cat: 'step', level: 0.42, variants: 3, build(s, o) {
+      const b = bus(s, o, 0.6);
+      thump(s, b, 0, 95, 50, 0.1, 0.7);                                                    // drop onto the hip
+      nz(s, b, 0, { kind: 'grit', type: 'bandpass', f: s.r(2200, 2800), f1: 700, sweep: 0.85, q: 0.7, a: 0.015, hold: 0.35, d: 0.45, v: 1.4 });
+      nz(s, b, 0.01, { kind: 'brown', type: 'lowpass', f: 900, f1: 260, sweep: 0.8, a: 0.03, hold: 0.3, d: 0.4, v: 0.9 });
+      nz(s, b, 0.02, { kind: 'crackle', type: 'highpass', f: 2600, q: 0.5, a: 0.01, hold: 0.25, d: 0.3, v: 0.5 }); // pebbles
+      nz(s, b, 0.04, { kind: 'pink', type: 'bandpass', f: 1300, q: 1.4, a: 0.05, hold: 0.2, d: 0.3, v: 0.35 });      // fabric
+    },
+  },
   heartbeat: {
     dur: 0.8, cat: 'player', level: 0.6, variants: 1, build(s, o) {
       const b = bus(s, o, 1.4);

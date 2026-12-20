@@ -1,0 +1,38 @@
+{
+ "source": "kloofendal_28d_misty_puresky",
+ "license": "CC0",
+ "url": "https://polyhaven.com/a/kloofendal_28d_misty_puresky",
+ "sunDir": [
+  0.30057,
+  0.47719,
+  0.8258
+ ],
+ "sunColor": [
+  0.9556,
+  1.0,
+  0.9944
+ ],
+ "sunIlluminance": 0.9497,
+ "skyIrradiance": 2.3742,
+ "horizon": [
+  0.69251,
+  0.68478,
+  0.69182
+ ],
+ "zenith": [
+  0.24331,
+  0.2807,
+  0.36109
+ ],
+ "ground": [
+  0.081,
+  0.108,
+  0.054
+ ],
+ "skyScale": 0.06383189654771494,
+ "skyEncoding": "srgb-sqrt",
+ "skyElMin": -10.0,
+ "skyRows": 1138,
+ "night": false,
+ "synthSun": false
+}

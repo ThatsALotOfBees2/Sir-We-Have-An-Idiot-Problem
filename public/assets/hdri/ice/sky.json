@@ -1,0 +1,38 @@
+{
+ "source": "kloofendal_overcast_puresky",
+ "license": "CC0",
+ "url": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+ "sunDir": [
+  0.45956,
+  0.39399,
+  0.79598
+ ],
+ "sunColor": [
+  1.0,
+  0.95,
+  0.9
+ ],
+ "sunIlluminance": 1.6431,
+ "skyIrradiance": 2.023,
+ "horizon": [
+  0.32239,
+  0.33847,
+  0.37313
+ ],
+ "zenith": [
+  0.44599,
+  0.52083,
+  0.66171
+ ],
+ "ground": [
+  0.612,
+  0.646,
+  0.697
+ ],
+ "skyScale": 0.3882133328106479,
+ "skyEncoding": "srgb-sqrt",
+ "skyElMin": -10.0,
+ "skyRows": 1138,
+ "night": false,
+ "synthSun": true
+}

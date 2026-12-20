@@ -15,6 +15,25 @@ const Z3 = [0, 0, 0];
  *       dropTumble [deg], timeScale }
  */
 export function magReload(p) {
+  // empty: full choreography incl. the bolt / charging handle; tactical (rounds left): mag swap only, quicker
+  if (!p.bolt) return magReloadOne(p);
+  const empty = magReloadOne(p), tactical = magReloadOne({ ...p, bolt: null }, true);
+  return byKind(tactical, empty);
+}
+/** Choose a reload variant from rig.reloadKind ('tactical' | 'empty'), fixed at start(). */
+function byKind(tactical, empty) {
+  let cur = empty;
+  return {
+    apply(rig, t, s, k) { cur.apply(rig, t, s, k); },
+    start(rig) { cur = rig.reloadKind === 'tactical' ? tactical : empty; cur.start?.(rig); },
+    end(rig, instant) { tactical.end?.(rig, instant); empty.end?.(rig, instant); },
+  };
+}
+/** Stretch a keyed reload's timeline so it finishes earlier relative to the whole (k > 1). */
+function retime(r, k) {
+  return { ...r, apply(rig, t, s, x) { r.apply(rig, Math.min(1, t * k), s, x); } };
+}
+function magReloadOne(p, tacticalVariant = false) {
   const M = p.magPos, hold = p.hold, out = p.out || [0, -0.3, 0.02];
   const pouchMag = add(sub(p.pouch, add(M, hold)), Z3); // mag offset when hand is at pouch
   const pre = p.pre || [0, -0.05, 0.005];
@@ -46,6 +65,10 @@ function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
 
 /** Pistol-style: mag drops, new mag from below, slide release (slide locked back if empty). */
 export function pistolReload(p) {
+  if (!p.slide) return pistolReloadOne(p);
+  return byKind(pistolReloadOne({ ...p, slide: null }), pistolReloadOne(p));
+}
+function pistolReloadOne(p) {
   const M = p.magPos, hold = p.hold;
   const at = (off) => add(add(M, hold), off);
   const pouchMag = sub(p.pouch, add(M, hold));
@@ -58,8 +81,8 @@ export function pistolReload(p) {
     lhP: [[0, p.lhRest], [0.1, add(p.lhRest, [0.03, -0.06, -0.04])], [0.34, p.pouch], [0.56, at([0, -0.06, 0.004])], [0.64, at(Z3)], [0.67, at([0, -0.008, 0])], [0.69, at(Z3)], [0.86, p.lhRest]],
     lhR: [[0, p.lhRestR], [0.1, p.holdR], [0.69, p.holdR], [0.86, p.lhRestR]],
     lhW: [[0, 0], [0.08, 1], [0.8, 1], [0.9, 0]],
-    [`${p.slide}P`]: [[0, [0, 0, -p.slideTravel]], [0.72, [0, 0, -p.slideTravel]], [0.73, [0, 0, -p.slideTravel * 1.05]], [0.76, Z3]],
   };
+  if (p.slide) ch[`${p.slide}P`] = [[0, [0, 0, -p.slideTravel]], [0.72, [0, 0, -p.slideTravel]], [0.73, [0, 0, -p.slideTravel * 1.05]], [0.76, Z3]];
   return keyedReload(ch, { custom: p.custom, end: p.end });
 }
 
@@ -87,7 +110,7 @@ export function shellReload(p) {
     },
     end(rig, instant) {
       if (rig.nodes[p.shell]) rig.nodes[p.shell].visible = false;
-      if (!instant) rig.rackT = 0;
+      if (!instant && rig.reloadKind !== 'tactical') rig.rackT = 0; // chamber a round only when it ran empty
     },
   };
 }

@@ -3,6 +3,7 @@
 // disposed with it (textures come from textures.js caches and are shared).
 import * as THREE from 'three';
 import { floorTextures, terrainTextures } from './textures.js';
+import { pbrFloorMaterial, pbrTerrainMaterial, THEME_SETS, PBR_SIZE } from './pbr.js';
 
 /** Shared time uniform for every animated world shader (updated by World.update). */
 export const WORLD_TIME = { value: 0 };
@@ -20,7 +21,11 @@ const FLOOR_KIND = { sand: 0, snow: 1, asphalt: 2, metal: 3, grass: 4 };
  * Lane floor material. Geometry needs attribute aLane = (dist, lateral, halfWidth) and uv = world xz / tile.
  * cpDists: chokepoint distances (for crossings / markings).
  */
-export function floorMaterial(kind, cpDists, { tile = 8 } = {}) {
+export function floorMaterial(kind, cpDists, opts = {}) {
+  return pbrFloorMaterial(kind, cpDists, opts) || procFloorMaterial(kind, cpDists, opts);
+}
+/** Procedural fallback floor (used when the photographic texture sets failed to load). */
+export function procFloorMaterial(kind, cpDists) {
   const tex = floorTextures(kind);
   const k = FLOOR_KIND[kind] ?? 0;
   const mat = new THREE.MeshStandardMaterial({
@@ -114,7 +119,31 @@ float laneMask(){
  * Triplanar terrain material (cliffs, walls, far terrain): side texture projected on xy/zy, top texture on xz,
  * blended by world normal. Vertex colours tint (AO / macro variation).
  */
-export function terrainMaterial(kind, { sideScale = 1 / 24, topScale = 1 / 10, topMin = 0.55, topMax = 0.8, flat = false, metalness = 0, envBoost = 1, color = 0xffffff, sideOnly = false } = {}) {
+// per terrain kind: tint of the photographic side/top layers and extra settings
+const PBR_TERRAIN = {
+  canyon: { tint: 0xffeee0, topTint: 0xfff0e0, heightBlend: 0.7 },
+  ice: { tint: 0xdfe6ee, topTint: 0xf6f9ff, sideRough: 0.8, snowLine: 9 },
+  concrete: { tint: 0xe0ded8, topTint: 0xd8e8c8, heightBlend: 0.8, streaks: 1 },
+  industrial: { tint: 0xd8d0c8, topTint: 0xffffff, metal: 0.65, streaks: 0.8 },
+};
+export function terrainMaterial(kind, opts = {}) {
+  const sets = THEME_SETS.terrain[kind];
+  if (sets) {
+    const { sideScale = 1 / 24, topScale = 1 / 10, topMin = 0.55, topMax = 0.8, metalness, envBoost = 1, sideOnly = false } = opts;
+    const cfg = PBR_TERRAIN[kind] || {};
+    const mul = Math.max(1, (1 / sideScale) / 14);
+    const tmul = Math.max(1, (1 / topScale) / 9);
+    const m = pbrTerrainMaterial({
+      side: sets[0], top: sideOnly ? null : sets[1], sideSize: (PBR_SIZE[sets[0]] ?? 4) * mul, topSize: (PBR_SIZE[sets[1]] ?? 3) * tmul,
+      topMin, topMax, tint: cfg.tint, topTint: cfg.topTint, metalness: metalness ?? cfg.metal, envBoost,
+      heightBlend: cfg.heightBlend ?? 0.5, sideRough: cfg.sideRough ?? 1, snowLine: cfg.snowLine, macro: 0.35 + (mul - 1) * 0.1, streaks: cfg.streaks ?? 0,
+    });
+    if (m) return m;
+  }
+  return procTerrainMaterial(kind, opts);
+}
+/** Procedural fallback terrain material (original look). */
+export function procTerrainMaterial(kind, { sideScale = 1 / 24, topScale = 1 / 10, topMin = 0.55, topMax = 0.8, flat = false, metalness = 0, envBoost = 1, color = 0xffffff, sideOnly = false } = {}) {
   const tex = terrainTextures(kind);
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness, flatShading: flat, vertexColors: true });
   mat.envMapIntensity = envBoost;

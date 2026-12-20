@@ -6,7 +6,7 @@
 //  * analytic two-bone IK, a biped gait driver, and a physical death simulation (topple + detached pieces + sparks).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { sharedGlow } from '../materials.js';
+import { sharedGlow, surfaceLayer } from '../materials.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ---------------------------------------------------------------- math helpers
@@ -291,8 +291,16 @@ if (uCloak > 0.001) {
   gl_FragColor.a = mix(gl_FragColor.a, 0.015 + 0.16 * pow(fr, 3.0) * (0.4 + 0.6 * sh), uCloak);
 }`);
   };
+  // photographic detail + wear (materials.js surface layer): box uvs are metres / tile
+  surfaceLayer(m, { kind: 'auto', proj: 'uv', scale: tile / 0.85, ...(SURFACE_BY_VARIANT[variant] || SURFACE_BY_VARIANT.worn) });
   return m;
 }
+// wear / rust / grime per detail variant; dust + mud are world-space (top faces, feet)
+const SURFACE_BY_VARIANT = {
+  clean: { wear: 0.35, rust: 0.04, grime: 0.45, dust: 0.35, ground: 0.6, detail: 0.7, normal: 0.5, edgeRadius: 0.016 },
+  worn: { wear: 0.6, rust: 0.16, grime: 0.6, dust: 0.45, ground: 0.8, detail: 0.85, normal: 0.6, edgeRadius: 0.016 },
+  rust: { wear: 0.85, rust: 0.4, grime: 0.75, dust: 0.5, ground: 0.9, detail: 0.9, normal: 0.7, edgeRadius: 0.016 },
+};
 
 // ---------------------------------------------------------------- geometry primitives
 const V2 = (x, y) => new THREE.Vector2(x, y);

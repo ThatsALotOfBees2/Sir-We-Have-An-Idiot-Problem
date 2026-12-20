@@ -1,7 +1,11 @@
 // Friendly armoured trooper for co-op remote players (~1.8 m, faces +Z, origin at the feet).
-// Rig: { root, update(dt, {speed, moving, aimPitch, firing, crouch, dead, time}), setWeapon(weaponId), fire(), dispose() }
+// Rig: { root, update(dt, {speed, moving, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air}), setWeapon(weaponId), fire(), dispose() }
 // Legs: procedural walk/run cycle driven by ground speed. Arms: analytic 2-bone IK onto the held weapon.
 // Upper body pitches with aimPitch; recoil spring when firing; crouch; physical-ish death fall.
+// Movement poses (blended): sprint = rifle angled down across the body, both hands on it;
+// tacSprint = fast cycle, rifle flipped up beside the helmet in the right hand, left arm pumping;
+// slide = leaning back on one tucked leg, lead leg forward, left hand trailing on the ground,
+// rifle held level one-handed (can still fire); air = knees drawn up a little.
 import * as THREE from 'three';
 import {
   TAU, clamp, lerp, smooth, damp, easeIn, easeOut, Parts, mat, glow, rbox, box, cyl, sphere, torus, lathe, plate, tube, capsule, prism,
@@ -187,7 +191,7 @@ export function soldier() {
   gunMount.add(flash);
   const legs = { L: [N.thighL, N.shinL, N.footL], R: [N.thighR, N.shinR, N.footR] };
   let phase = 0, t = 0, crouchK = 0, moveK = 0, speedS = 0, kick = 0, kickV = 0, fireCd = 0, wasFiring = false, deadT = -1, flashT = 0;
-  let aim = 0;
+  let aim = 0, sprintK = 0, tacK = 0, slideK = 0, airK = 0;
   const leftOff = new THREE.Vector3(-0.02, 0.0, 0.26);
 
   function setGun(model, id) {
@@ -220,6 +224,12 @@ export function soldier() {
       moveK = damp(moveK, speed > 0.3 ? 1 : 0, 8, dt);
       crouchK = damp(crouchK, s.crouch ? 1 : 0, 10, dt);
       aim = damp(aim, clamp(s.aimPitch || 0, -1.3, 1.3), 14, dt);
+      const alive = !s.dead;
+      slideK = damp(slideK, alive && s.slide ? 1 : 0, s.slide ? 12 : 7, dt);
+      tacK = damp(tacK, alive && s.tacSprint && !s.slide && !s.firing ? 1 : 0, 9, dt);
+      sprintK = damp(sprintK, alive && s.sprint && !s.tacSprint && !s.slide && !s.firing ? 1 : 0, 9, dt);
+      airK = damp(airK, alive && s.air && !s.slide ? 1 : 0, 8, dt);
+      const freeK = Math.max(tacK, slideK);   // left hand off the rifle
       // firing: kick on rising edge, then at ~10 Hz while held
       fireCd -= dt;
       if (s.firing && !s.dead && (!wasFiring || fireCd <= 0)) { this.fire(); fireCd = 0.1; }
@@ -234,7 +244,7 @@ export function soldier() {
       const stride = 0.62 + clamp(sp, 0, 7) * 0.1;
       phase += dt * (sp / stride) * Math.PI * moveK + dt * 0.0;
       const run = smooth((sp - 3) / 2);
-      const amp = clamp(0.18 + sp * 0.1, 0, 0.8) * moveK * (1 - crouchK * 0.4);
+      const amp = clamp(0.18 + sp * 0.1, 0, 0.8 + tacK * 0.15) * moveK * (1 - crouchK * 0.4) * (1 - slideK) * (1 - airK * 0.6);
       for (const side of SIDES) {
         const [th, sh, ft] = legs[side];
         const ph = phase + (side === 'L' ? 0 : Math.PI);
@@ -247,36 +257,71 @@ export function soldier() {
         thigh = lerp(thigh, ct + thigh * 0.4, crouchK);
         knee = lerp(knee, ck + knee * 0.3, crouchK);
         foot = lerp(foot, -(ct + ck) + (side === 'R' ? 0.45 : 0), crouchK);
-        th.rotation.set(thigh, 0, side === 'L' ? -0.03 : 0.03);
+        // airborne: knees drawn up
+        thigh = lerp(thigh, side === 'L' ? -0.75 : -0.35, airK * 0.7);
+        knee = lerp(knee, side === 'L' ? 1.2 : 0.9, airK * 0.7);
+        // slide: lead (right) leg out in front, left leg folded under and splayed (pelvis leans back 0.3)
+        thigh = lerp(thigh, side === 'R' ? -0.98 : -0.62, slideK);
+        knee = lerp(knee, side === 'R' ? 0.22 : 2.4, slideK);
+        foot = lerp(foot, side === 'R' ? 0.1 : -0.45, slideK);
+        th.rotation.set(thigh, 0, (side === 'L' ? -0.03 : 0.03) + (side === 'L' ? -0.38 : 0.06) * slideK);
         sh.rotation.x = knee;
         ft.rotation.x = foot;
       }
       const pelvis = N.pelvis;
       const bob = moveK * (0.012 + run * 0.03) * Math.cos(phase * 2);
       const idleBreath = Math.sin(time * 1.8) * 0.006 * (1 - moveK);
-      pelvis.position.y = lerp(PELVIS_Y - 0.02 * moveK, 0.6, crouchK) + bob + idleBreath;
+      pelvis.position.y = lerp(lerp(PELVIS_Y - 0.02 * moveK, 0.6, crouchK) + bob + idleBreath, 0.36, slideK) + airK * 0.04;
       pelvis.position.x = Math.sin(phase) * 0.02 * moveK;
-      pelvis.position.z = lerp(0, -0.05, crouchK);
-      pelvis.rotation.set(0, Math.sin(phase) * 0.1 * moveK, Math.sin(phase) * 0.03 * moveK);
+      pelvis.position.z = lerp(0, -0.05, crouchK) - 0.06 * slideK;
+      const sway = 1 - slideK;
+      pelvis.rotation.set(-0.3 * slideK, Math.sin(phase) * (0.1 + tacK * 0.05) * moveK * sway, Math.sin(phase) * 0.03 * moveK * sway);
       // --- upper body: lean + aim
-      const lean = 0.05 * moveK + run * 0.18 + crouchK * 0.15;
-      N.spine.rotation.set(lean - aim * 0.35, -pelvis.rotation.y * 0.8, -pelvis.rotation.z);
-      N.chest.rotation.set(-aim * 0.45 - kick * 0.05 + Math.sin(time * 1.8) * 0.01, -0.12, 0);
-      N.neck.rotation.set(-aim * 0.2 - lean * 0.6 + kick * 0.03, 0.12, 0);
-      gunMount.position.set(GRIP.x, GRIP.y - run * 0.04, GRIP.z - kick * 0.05);
-      gunMount.rotation.set(-kick * 0.08 + run * 0.35 * (1 - (s.firing ? 1 : 0)), 0.1 + run * 0.25, run * 0.3);
-      // --- arms IK onto the weapon
+      const lean = 0.05 * moveK + run * 0.18 + crouchK * 0.15 + sprintK * 0.08 + tacK * 0.12;
+      N.spine.rotation.set(lean - aim * 0.35 - 0.32 * slideK, -pelvis.rotation.y * 0.8, -pelvis.rotation.z + 0.2 * slideK);
+      N.chest.rotation.set(-aim * 0.45 * (1 - tacK * 0.6) - kick * 0.05 + Math.sin(time * 1.8) * 0.01, -0.12 * (1 - tacK), 0);
+      N.neck.rotation.set(-aim * 0.2 - lean * 0.6 + kick * 0.03 + 0.5 * slideK, 0.12 * (1 - tacK), 0);
+      // rifle: hip/aim → low-ready across the body (sprint) → up beside the helmet (tac-sprint) → level, one hand (slide)
+      const runDown = run * (1 - (s.firing ? 1 : 0)) * (1 - sprintK) * (1 - tacK) * (1 - slideK);
+      let gx = GRIP.x, gy = GRIP.y - run * 0.04, gz = GRIP.z - kick * 0.05;
+      let rx = -kick * 0.08 + runDown * 0.35, ry = 0.1 + runDown * 0.25, rz = runDown * 0.3;
+      gx = lerp(gx, 0.02, sprintK); gy = lerp(gy, 0.12, sprintK); gz = lerp(gz, 0.2, sprintK);
+      rx = lerp(rx, 0.62, sprintK); ry = lerp(ry, 0.62, sprintK); rz = lerp(rz, 0.55, sprintK);
+      const pump = Math.sin(phase) * 0.025 * tacK;
+      gx = lerp(gx, 0.23, tacK); gy = lerp(gy, 0.24 + pump, tacK); gz = lerp(gz, 0.1, tacK);
+      rx = lerp(rx, -1.85, tacK); ry = lerp(ry, 0.2, tacK); rz = lerp(rz, -0.34, tacK);
+      gx = lerp(gx, 0.13, slideK); gy = lerp(gy, 0.2, slideK); gz = lerp(gz, 0.24 - kick * 0.05, slideK);
+      rx = lerp(rx, 0.55 - kick * 0.08, slideK); ry = lerp(ry, 0.06, slideK); rz = lerp(rz, 0.0, slideK);
+      gunMount.position.set(gx, gy, gz);
+      gunMount.rotation.set(rx, ry, rz);
+      // --- arms IK onto the weapon (left hand leaves it for tac-sprint / slide)
       gunMount.updateMatrix();
       _tR.set(0, -0.02, 0).applyMatrix4(gunMount.matrix);
       _tL.copy(leftOff).applyMatrix4(gunMount.matrix);
+      if (slideK > 0.01) {
+        // left hand trails on the ground beside the hip: target in root space → chest space
+        N.chest.updateWorldMatrix(true, false);
+        _m.copy(N.chest.matrixWorld).invert();
+        _tG.set(-0.4, 0.06, -0.06).applyMatrix4(root.matrixWorld).applyMatrix4(_m);
+        _tL.lerp(_tG, slideK);
+      }
       solveArm(N.upperR, N.foreR, _tR, POLE_R);
       solveArm(N.upperL, N.foreL, _tL, POLE_L);
+      if (tacK > 0.01) {
+        // free left arm pumps opposite the right leg
+        const sw = Math.sin(phase);
+        _q.setFromEuler(_eul.set(0.25 + sw * 0.85 * moveK, 0, -0.12));
+        N.upperL.quaternion.slerp(_q, tacK);
+        _q.setFromEuler(_eul.set(-1.45 + Math.min(0, sw) * 0.35, 0, 0));
+        N.foreL.quaternion.slerp(_q, tacK);
+      }
       for (const side of SIDES) {
         // hand orientation follows the gun
         _hq.copy(N['upper' + side].quaternion).multiply(N['fore' + side].quaternion).invert();
         _hq2.copy(gunMount.quaternion).multiply(HAND_Q);
         N['hand' + side].quaternion.copy(_hq).multiply(_hq2);
       }
+      if (freeK > 0.01) N.handL.quaternion.slerp(_q.set(0, 0, 0, 1), freeK);   // free hand: in line with the forearm
       // --- death: knees buckle, topple backwards, arms go limp
       const body = N.body;
       if (deadT >= 0) {
@@ -303,4 +348,5 @@ export function soldier() {
   };
 }
 const _eul = new THREE.Euler();
+const _m = new THREE.Matrix4(), _tG = new THREE.Vector3();
 const SIDES = ['L', 'R'];

@@ -26,8 +26,20 @@ if (mode === 'vm') {
   scene.add(cam);
   const rig = createViewmodel(id);
   cam.add(rig.root);
-  const st = { ads: state === 'ads' ? 1 : 0, moveSpeed01: state === 'walk' ? 0.6 : state === 'sprint' ? 1 : 0, sprint: state === 'sprint', grounded: true, lookDelta: { x: 0, y: 0 }, reloading: state === 'reload', firing: false, equipT: 1, time: 0, charge: parseFloat(P.get('charge') || '0'), heat: parseFloat(P.get('heat') || '0'), ammo: parseInt(P.get('ammo') || '20'), magSize: 30 };
-  if (state === 'reload') rig.startReload(parseFloat(P.get('dur') || '2'));
+  // states: idle walk ads sprint tac slide lower inspect reload equip holster fire air crouch
+  const st = {
+    ads: state === 'ads' || P.get('ads') === '1' ? 1 : 0, moveSpeed01: 0, speed: 0, sprint: state === 'sprint' || state === 'tac', tacSprint: state === 'tac',
+    slide: state === 'slide' ? 1 : 0, crouch: state === 'crouch' || state === 'slide' ? 1 : 0, grounded: state !== 'air', jumping: false,
+    lookYawRate: parseFloat(P.get('yaw') || '0'), lookPitchRate: parseFloat(P.get('pitch') || '0'), strafe: parseFloat(P.get('strafe') || '0'),
+    wallDist: state === 'lower' ? 0.2 : 99, inspect: state === 'inspect', reloading: state === 'reload', reloadKind: P.get('kind') || 'empty',
+    firing: false, holster: state === 'holster' ? parseFloat(P.get('h') || '0.6') : 0, time: 0, charge: parseFloat(P.get('charge') || '0'), heat: parseFloat(P.get('heat') || '0'),
+    ammo: parseInt(P.get('ammo') || (P.get('kind') === 'tactical' ? '10' : '0')), magSize: 30, bobPhase: parseFloat(P.get('phase') || '0'),
+  };
+  if (state === 'walk') { st.speed = 5; st.moveSpeed01 = 0.6; }
+  if (state === 'sprint') { st.speed = 8.4; st.moveSpeed01 = 1; }
+  if (state === 'tac') { st.speed = 10; st.moveSpeed01 = 1; }
+  if (state === 'slide') { st.speed = 9; }
+  if (state === 'reload') rig.startReload(parseFloat(P.get('dur') || '2'), st.reloadKind);
   if (state === 'equip') rig.equip();
   const step = 1 / 60;
   let fired = false;
@@ -36,10 +48,21 @@ if (mode === 'vm') {
     if (state === 'fire' && (P.get('auto') === '1' ? Math.floor(st.time * 8) !== Math.floor((st.time - step) * 8) : !fired && st.time > simT - parseFloat(P.get('ft') || '0.03'))) { rig.fire(); fired = true; }
     rig.update(step, st);
   }
-  const big = P.get('big') === '1';
+  window.__RIG__ = rig;
+  const big = P.get('big') === '1' || !!P.get('look');
+  if (P.get('look')) {
+    // close-up from the eye toward a hand ('L' / 'R') or the grip anchor
+    rig.root.updateMatrixWorld(true);
+    const tgt = new THREE.Vector3();
+    (P.get('look') === 'L' ? rig.handL.hand : P.get('look') === 'R' ? rig.handR.hand : rig.gun).getWorldPosition(tgt);
+    const c2 = new THREE.PerspectiveCamera(parseFloat(P.get('zfov') || '24'), W / H, 0.01, 10);
+    c2.position.set(...(P.get('from') || '0,0,0').split(',').map(Number)); c2.lookAt(tgt);
+    views.push({ cam: c2, vp: [0, 0, W, H] });
+  } else
   views.push({ cam, vp: big ? [0, 0, W, H] : [0, H / 2, W / 2, H / 2] });
   if (!big) {
     const tgt = new THREE.Vector3(); rig.root.updateMatrixWorld(true); rig.gun.getWorldPosition(tgt); tgt.z -= 0.15;
+    if (P.get('tgt')) (P.get('tgt') === 'L' ? rig.handL.hand : rig.handR.hand).getWorldPosition(tgt);
     const zoom = parseFloat(P.get('zoom') || '1');
     const mk = (off, vp) => { const c = new THREE.PerspectiveCamera(32 / zoom, 16 / 9, 0.01, 10); c.position.copy(tgt).add(new THREE.Vector3(...off)); c.lookAt(tgt); views.push({ cam: c, vp }); };
     mk([-0.9, 0.25, -0.05], [W / 2, H / 2, W / 2, H / 2]);   // from shooter's left

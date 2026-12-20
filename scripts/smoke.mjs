@@ -12,6 +12,9 @@ const out = process.argv[3] || 'shots';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+// SwiftShader on a busy machine can take many seconds per frame (ultra, 15 robots, 14 call-ins):
+// screenshots wait for a frame, so the 30 s Playwright default is too tight.
+page.setDefaultTimeout(180000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}\n${e.stack}`));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`[console] ${m.text()}`); });
@@ -29,6 +32,58 @@ await step('start run', async () => {
   await page.waitForFunction(() => window.__GAME__, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   await page.screenshot({ path: `${out}/game_start.png` });
+});
+await step('movement: sprint, tactical sprint, slide, slide-jump', async () => {
+  const got = await page.evaluate(async () => {
+    const { ctx } = window.__GAME__, I = ctx.input, seen = new Set(), ev = [];
+    const offs = ['player:slide', 'player:tacsprint', 'player:jump'].map((n) => ctx.events.on(n, (p) => ev.push(n + ':' + (p.phase ?? p.on ?? p.slideCancel))));
+    const tick = () => new Promise((r) => setTimeout(r, 50));
+    const press = (c) => { I.down.add(c); I.justPressed.add(c); }, release = (c) => { I.down.delete(c); I.justReleased.add(c); };
+    const wait = async (ms) => { const t = performance.now(); while (performance.now() - t < ms) { seen.add(ctx.player.moveState); await tick(); } };
+    I.locked = true;
+    press('KeyW'); await wait(400); press('ShiftLeft'); await wait(600); release('ShiftLeft'); await wait(60); press('ShiftLeft'); await wait(800);
+    press('KeyC'); await wait(250); press('Space'); await wait(1200);
+    release('KeyC'); release('ShiftLeft'); release('KeyW'); await wait(400);
+    offs.forEach((f) => typeof f === 'function' && f());
+    I.locked = false;
+    return { seen: [...seen], ev, broke: ctx.player.breakSprint() };
+  });
+  console.log('     move', JSON.stringify(got));
+  for (const s of ['sprint', 'tacsprint', 'slide', 'air']) if (!got.seen.includes(s)) throw new Error(`never reached ${s}`);
+});
+await step('gun handling: inspect, sprint-out delay, ADS while sliding', async () => {
+  // deterministic: drives Game.update with a fixed 60 Hz step (SwiftShader frame times would make
+  // wall-clock waits cover only a few clamped frames)
+  const got = await page.evaluate(() => {
+    const { ctx } = window.__GAME__, I = ctx.input, W = ctx.weapons, P = ctx.player, G = ctx.game;
+    const press = (c) => { I.down.add(c); I.justPressed.add(c); }, release = (c) => { I.down.delete(c); I.justReleased.add(c); };
+    const sim = (sec, fn) => { for (let i = 0, n = Math.round(sec * 60); i < n; i++) { I.locked = true; G.update(1 / 60); fn?.(); } };
+    window.__GAME__.teleport(0); sim(1.2);
+    // inspect (F), cancelled by aiming
+    press('KeyF'); sim(0.15); const inspecting = W.inspecting;
+    press('Mouse2'); sim(0.15); const inspectCancelled = !W.inspecting; release('Mouse2'); sim(0.6);
+    // sprint, then tap fire: the sprint breaks and the shot waits for the sprint-out delay
+    const ammo0 = W.current.ammo;
+    press('KeyW'); press('ShiftLeft'); sim(0.7);
+    const wasSprinting = P.sprinting;
+    press('Mouse0'); sim(1 / 60);
+    const brokeSprint = !P.sprinting, sprintOut = W.sprintOutLeft > 0 && W.current.ammo === ammo0;
+    release('Mouse0'); sim(0.7);
+    const fired = ammo0 - W.current.ammo;
+    // slide + ADS: allowed
+    release('ShiftLeft'); sim(0.1); press('ShiftLeft'); sim(0.6);
+    press('KeyC'); sim(0.05); release('KeyC'); press('Mouse2');
+    let maxAds = 0, slid = false;
+    sim(0.6, () => { if (P.sliding) { slid = true; maxAds = Math.max(maxAds, W.adsAmount); } });
+    release('Mouse2'); release('ShiftLeft'); release('KeyW'); sim(0.4);
+    I.locked = false;
+    return { inspecting, inspectCancelled, wasSprinting, brokeSprint, sprintOut, fired, slid, maxAds: +maxAds.toFixed(2), sound: ctx.audio?.hasSound?.('slide') ?? null };
+  });
+  console.log('     gun', JSON.stringify(got));
+  if (!got.inspecting || !got.inspectCancelled) throw new Error('inspect did not start / cancel');
+  if (!got.wasSprinting || !got.brokeSprint || !got.sprintOut) throw new Error('fire did not break the sprint with a sprint-out delay');
+  if (got.fired < 1) throw new Error('the trigger tap made during sprint-out never fired');
+  if (!got.slid || got.maxAds < 0.3) throw new Error('could not aim while sliding');
 });
 await step('spawn all robots', async () => {
   await page.evaluate(() => { const g = window.__GAME__; for (const id of Object.keys(g.enemies)) g.spawn(id, 1, { pathDist: 40 }); });
@@ -75,6 +130,21 @@ await step('results', async () => {
   await page.click('.results .btn.primary');
   await page.waitForSelector('.menu-side', { timeout: 10000 });
 });
+// every graphics preset (and 'auto', which must pick 'low' on SwiftShader) loads and renders without errors
+for (const qn of ['auto', 'low', 'medium', 'high', 'ultra']) {
+  await step(`quality preset ${qn}`, async () => {
+    await page.goto(`${base}/?play=frost_relay&god=1&nosave=1&quality=${qn}`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__GAME__, null, { timeout: 180000 });
+    await page.waitForTimeout(2500);
+    const st = await page.evaluate(() => { const c = window.__GAME__.ctx, s = c.render.stats(); return { name: c.quality.name, requested: c.quality.requested, passes: s.passes, calls: s.calls, programs: s.programs, prewarmMs: s.prewarmMs, err: window.__LAST_FRAME_ERROR__ || null }; });
+    console.log(`     ${qn}`, JSON.stringify(st));
+    if (st.err) throw new Error(st.err);
+    if (qn === 'auto' && st.name !== 'low') throw new Error(`auto picked ${st.name} on a software GPU`);
+    if (qn !== 'auto' && st.name !== qn) throw new Error(`asked for ${qn}, got ${st.name}`);
+    if (st.calls <= 0) throw new Error('nothing rendered');
+    if (qn === 'ultra') await page.screenshot({ path: `${out}/quality_ultra.png` });
+  });
+}
 await browser.close();
 if (errors.length) { console.log('\nERRORS:\n' + [...new Set(errors)].join('\n')); process.exit(1); }
 console.log('\nsmoke passed');

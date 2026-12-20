@@ -15,7 +15,7 @@ export class HUD {
       <div class="hud-top"><div class="round"></div><div class="state"></div><div class="gates"></div></div>
       <div class="bossbar" style="display:none"><div class="tag bname"></div><div class="bar"><i></i></div></div>
       <div class="hud-tr"><div class="credits c"></div><div class="xp x"></div><div class="pops"></div></div>
-      <div class="hud-bl"><div class="hp-text"></div><div class="hp-bar"><i></i></div><div class="lives"></div></div>
+      <div class="hud-bl"><div class="hp-text"></div><div class="hp-bar"><i></i></div><div class="tacbar" style="height:4px;margin-top:4px;width:46%;background:rgba(0,0,0,.45);border-radius:2px;overflow:hidden;opacity:0;transition:opacity .35s"><i style="display:block;height:100%;width:100%;background:#e8c45a;border-radius:2px"></i></div><div class="lives"></div></div>
       <div class="hud-br"><div class="wname"></div><div class="ammo"></div><div class="heatbar bar" style="display:none"><i></i></div><div class="nades"></div></div>
       <div class="toasts"></div>
       <div class="banner" style="opacity:0"><div class="t"></div><div class="s"></div></div>
@@ -27,7 +27,7 @@ export class HUD {
     const q = (s) => this.el.querySelector(s);
     this.$ = {
       cross: q('.crosshair'), hit: q('.hitmarker'), round: q('.round'), state: q('.state'), gates: q('.gates'),
-      credits: q('.c'), xp: q('.x'), pops: q('.pops'), hpText: q('.hp-text'), hpBar: q('.hp-bar'), hpFill: q('.hp-bar i'), lives: q('.lives'),
+      credits: q('.c'), xp: q('.x'), pops: q('.pops'), hpText: q('.hp-text'), hpBar: q('.hp-bar'), hpFill: q('.hp-bar i'), lives: q('.lives'), tac: q('.tacbar'), tacFill: q('.tacbar i'),
       wname: q('.wname'), ammo: q('.ammo'), heat: q('.heatbar'), heatFill: q('.heatbar i'), nades: q('.nades'), toasts: q('.toasts'),
       banner: q('.banner'), bt: q('.banner .t'), bs: q('.banner .s'), prompt: q('.prompt'), death: q('.death'), deathS: q('.death .s'),
       click: q('.clicktoplay'), vignette: q('.vignette'), scope: q('.scope'), dmgdir: q('.dmgdir'), boss: q('.bossbar'), bossName: q('.bname'), bossFill: q('.bossbar .bar i'),
@@ -122,6 +122,11 @@ export class HUD {
     S($.hpFill, 'width', `${Math.round(hp01 * 200) / 2}%`);
     S($.hpBar, 'class', hp01 < 0.3 ? 'hp-bar low' : 'hp-bar');
     S($.lives, 'text', `Reinforcements: ${p.lives}`);
+    // tactical-sprint stamina (only while it is in use or refilling)
+    const st = p.tacStamina ?? 1;
+    S($.tac, 'opacity', p.alive && (p.tacSprinting || st < 0.995) ? (p.tacSprinting ? '1' : '0.6') : '0');
+    S($.tacFill, 'width', `${Math.round(st * 100)}%`);
+    S($.tacFill, 'background', st < 0.2 ? 'var(--bad)' : '#e8c45a');
     S($.vignette, 'opacity', String(p.alive ? Math.round(Math.max(0, (0.35 - hp01) / 0.35) * 50) / 50 : 0));
     // weapon
     const s = w.current;
