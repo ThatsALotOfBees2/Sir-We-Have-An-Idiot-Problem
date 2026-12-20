@@ -381,7 +381,7 @@ await step('towers: client upgrades Mk I-V from its own wallet, tier replicates,
     ctx.stratagems.debugCall('sentry_laser', lane.pointAt(d - 10, -3));
     const host = TM.list[TM.list.length - 1];
     // personal wallets: the client pays for its own upgrades, so top up ITS wallet (host-side, by pid)
-    window.__GAME__.credits(20000, pidB);
+    window.__GAME__.credits(400000, pidB); // upgrades are priced for the late game
     return { mine: mine?.nid, host: host.nid, pidB };
   }, PID_B);
   assert(ids.mine != null, 'client-owned sentry not found on host');

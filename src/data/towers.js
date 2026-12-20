@@ -15,6 +15,8 @@
 // Upgrading costs ~5.8x the call-in cost in total, selling refunds SELL_REFUND of everything paid.
 
 export const UPGRADE_MULT = [0.7, 1.1, 1.6, 2.4];
+// Global price scale on every Mk upgrade (playtest: Mk V everywhere was affordable long before the endgame).
+export const UPGRADE_COST_SCALE = 10;
 export const SELL_REFUND = 0.5;
 export const MAX_TIER = 5;
 export const TIER_LABELS = ['Mk I', 'Mk II', 'Mk III', 'Mk IV', 'Mk V'];
@@ -338,7 +340,7 @@ export function towerParams(def, tier = 1) {
 export function upgradeCost(def, tier, creditCost) {
   if (tier >= MAX_TIER) return 0;
   const m = (def.upgrade || UPGRADE_MULT)[tier - 1];
-  return Math.round((creditCost * m) / 5) * 5;
+  return Math.round((creditCost * m * UPGRADE_COST_SCALE) / 5) * 5;
 }
 /** Value of a stat for display (acid zone stats flatten into the card). */
 export function statValue(p, key) {
