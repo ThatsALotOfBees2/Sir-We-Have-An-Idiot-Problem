@@ -13,17 +13,18 @@ export const BALANCE = {
   intermissionEvery: 5,        // after every N rounds -> intermission
   intermissionTime: 45,        // seconds (player may ready-up early)
   bossEvery: 10,               // boss joins rounds 10, 20, 30...
-  spawnInterval: [1.4, 0.35],  // seconds between spawns, round 1 -> late rounds
-  maxAliveBase: 18,            // concurrent robots cap, grows per round
-  maxAlivePerRound: 1.5,
-  maxAliveCap: 70,
+  spawnInterval: [0.6, 0.15],  // seconds between spawns, round 1 -> late rounds (fast: waves are 2.5x bigger)
+  maxAliveBase: 40,            // concurrent robots cap, grows per round
+  maxAlivePerRound: 3.5,
+  maxAliveCap: 100,            // concurrent robots (perf: ~1 ms CPU per 8 robots + their draw calls)
+  waveSizeMult: 2.5,           // every wave spawns 2.5x the robots of the base budget curve
 
   // ---- wave budget: threat points per round. Every round is harder than the
   // last: more robots (budget grows faster than linear) and each robot is
   // tougher and hits harder (compounding per round).
   waveBudget(round, difficulty) {
     const d = 0.85 + difficulty * 0.15;
-    return Math.round((8 + round * 5 + Math.pow(round, 1.7) * 1.1) * d);
+    return Math.round((8 + round * 5 + Math.pow(round, 1.7) * 1.1) * d * this.waveSizeMult);
   },
   // HP multiplier: +6% compounding per round (r10 ~1.7x, r20 ~3.0x, r30 ~5.4x)
   enemyHpScale(round, difficulty) {

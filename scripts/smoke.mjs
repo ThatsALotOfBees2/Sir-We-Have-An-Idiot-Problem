@@ -66,7 +66,10 @@ await step('fast-forward rounds', async () => {
   const st = await page.evaluate(() => { const g = window.__GAME__; return { round: g.ctx.waves.round, state: g.ctx.waves.state, kills: g.ctx.runStats.kills, fps: window.__FPS__, err: window.__LAST_FRAME_ERROR__ || null }; });
   console.log('     state', JSON.stringify(st));
   if (st.err) errors.push('[frame] ' + st.err);
-  await page.screenshot({ path: `${out}/late.png` });
+  // clear the (2.5x sized) wave first: a software-rendered page with ~100 robots can't screenshot in 30 s
+  await page.evaluate(() => { const g = window.__GAME__; g.skip(); g.timeScale(1); });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${out}/late.png`, timeout: 90000 });
 });
 await step('results', async () => {
   await page.evaluate(() => { const g = window.__GAME__; g.timeScale(1); g.win(); });
