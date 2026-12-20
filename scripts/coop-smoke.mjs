@@ -1,6 +1,6 @@
 // Automated co-op playtest: ONE Chromium, ONE browser context, two pages that
 // talk over the BroadcastChannel transport (?net=local).
-//   node scripts/coop-smoke.mjs [baseUrl=http://127.0.0.1:5173] [outDir=shots-coop] [--peer=host:port/path]
+//   node scripts/coop-smoke.mjs [baseUrl=http://127.0.0.1:5173] [outDir=shots-coop] [--peer=host:port/path] [--viewport=WxH] [--slow=N]
 // Page A hosts (auto-deploys when 2 players are in), page B joins. Verifies
 // puppets, damage requests, gate/round/economy/modifier sync, remote soldiers
 // visible on both screens, hurt forwarding, client stratagem + shop + supply
@@ -20,9 +20,13 @@ const flag = (k) => process.argv.slice(2).find((a) => a.startsWith(`--${k}=`))?.
 const base = pos[0] || 'http://127.0.0.1:5173';
 const out = pos[1] || 'shots-coop';
 const peerServer = flag('peer') || null;
+// --viewport=640x360 renders less (swiftshader cost ~ pixels): use on a busy machine
+// --slow=N multiplies every wait (frame-starved swiftshader pages on a busy machine run at ~1 fps)
+const SLOW = Math.max(1, +flag('slow') || 1);
+const [VW, VH] = (flag('viewport') || '1280x720').split('x').map((n) => Math.max(320, +n || 0));
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+const context = await browser.newContext({ viewport: { width: VW, height: VH } });
 const errors = [];
 const watch = (page, tag) => {
   page.on('pageerror', (e) => errors.push(`[${tag} pageerror] ${e.message}\n${e.stack}`));
@@ -30,16 +34,34 @@ const watch = (page, tag) => {
 };
 const A = await context.newPage(); watch(A, 'host');
 const B = await context.newPage(); watch(B, 'client');
+for (const p of [A, B]) p.setDefaultTimeout(30000 * SLOW);
 let failed = 0;
 const step = async (name, fn) => {
   try { await fn(); console.log('ok  ', name); }
   catch (e) { failed++; errors.push(`[step ${name}] ${e.message}`); console.log('FAIL', name, e.message); }
 };
 const until = async (page, fn, arg, timeout = 15000, what = 'condition') => {
-  try { await page.waitForFunction(fn, arg, { timeout, polling: 100 }); }
+  try { await page.waitForFunction(fn, arg, { timeout: timeout * SLOW, polling: 100 }); }
   catch { throw new Error(`timed out waiting for ${what}`); }
 };
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
+// personal wallets: host's own (ctx.economy), the host-side wallet of the client, and the client's mirror
+let PID_B = 0;
+const hostWallets = () => A.evaluate((pid) => ({ host: window.__GAME__.wallet(0), client: window.__GAME__.wallet(pid) }), PID_B);
+const clientWallet = () => B.evaluate(() => { const e = window.__GAME__.ctx.economy; return { credits: e.credits, xp: e.xp }; });
+/** Poll until the client's mirrored wallet equals its host-side wallet (while the host value is stable). */
+const walletsAgree = async (timeout = 8000) => {
+  const t0 = Date.now(); let last;
+  while (Date.now() - t0 < timeout) {
+    const h1 = (await hostWallets()).client;
+    await B.waitForTimeout(350);
+    const c = await clientWallet();
+    const h2 = (await hostWallets()).client;
+    last = { h1, c, h2 };
+    if (h1 && h2 && h1.credits === h2.credits && h1.xp === h2.xp && c.credits === h2.credits && c.xp === h2.xp) return h2;
+  }
+  throw new Error(`client wallet never matched its host-side wallet: ${JSON.stringify(last)}`);
+};
 const CODE = peerServer ? 'SMK' + Math.random().toString(36).slice(2, 6).toUpperCase() : 'LOCAL';
 const Q = (peerServer ? `peerserver=${encodeURIComponent(peerServer)}&peersecure=0` : 'net=local') + '&nosave=1&quality=low';
 console.log('transport:', peerServer ? `PeerJS via ${peerServer} (room ${CODE})` : 'local BroadcastChannel');
@@ -47,7 +69,25 @@ console.log('transport:', peerServer ? `PeerJS via ${peerServer} (room ${CODE})`
 await step('host + join + deploy', async () => {
   await A.goto(`${base}/?coop=host&${Q}&code=${CODE}&autostart=rust_canyon&players=2&god=1&name=Alpha`, { waitUntil: 'load' });
   await until(A, () => window.__NET__?.session?.isHost, null, 30000, 'host session');
+  // let the host's menu finish loading: a host page stalled for > 8 s misses the client's hello
+  for (let t0 = Date.now(); Date.now() - t0 < 90000;) {
+    const ms = await A.evaluate(() => new Promise((res) => { let n = 0; const s0 = performance.now(); const f = () => (++n >= 5 ? res(performance.now() - s0) : requestAnimationFrame(f)); requestAnimationFrame(f); }));
+    if (ms < 2500) break;
+  }
   await B.goto(`${base}/?coop=join&${Q}&code=${CODE}&name=Bravo`, { waitUntil: 'load' });
+  // on a heavily loaded machine the first hello can time out: retry the join from the menu
+  for (let i = 0; i < 3; i++) {
+    const st = await B.waitForFunction(() => (window.__NET__?.session?.isClient ? 'in' : window.__NET__?.error ? window.__NET__.error : null), null, { timeout: 90000, polling: 250 }).then((h) => h.jsonValue()).catch(() => 'timeout');
+    if (st === 'in' || st === 'timeout') break;
+    console.log('     join attempt', i + 1, 'failed:', st, '- retrying');
+    // the timed-out connection must be gone from the host's lobby first (else it deploys with a ghost)
+    await until(A, () => window.__NET__.session.playerCount === 1 && window.__NET__.session.state === 'lobby', null, 30000, 'host lobby without the timed-out client');
+    await B.evaluate(async (code) => {
+      window.__NET__.error = null;
+      // (no goMenu here: the host deploys at once and 'start' may already be loading the run)
+      try { const s = await window.__NET__.coop.join(code, 'Bravo'); s.setReady(true); } catch (e) { window.__NET__.error = e.message; }
+    }, CODE);
+  }
   await until(A, () => window.__GAME__?.net?.isHost, null, 150000, 'host game');
   await until(B, () => window.__GAME__?.net?.isClient, null, 150000, 'client game');
   await A.waitForTimeout(1500);
@@ -60,11 +100,14 @@ await step('remote players + proxies', async () => {
   assert(proxies === 1, `expected 1 remote player proxy on host, got ${proxies}`);
   const roster = await B.evaluate(() => window.__GAME__.net.roster.map((r) => r.name));
   assert(roster.includes('Alpha') && roster.includes('Bravo'), `roster ${roster}`);
+  PID_B = await B.evaluate(() => window.__GAME__.net.selfPid);
+  const w = await hostWallets();
+  assert(w.client && w.host && w.client !== w.host, `host should keep a wallet for the client: ${JSON.stringify(w)}`);
 });
 
 await step('large messages survive the transport (chunking)', async () => {
   await B.evaluate(() => { const t = window.__NET__.session.t, o = t.onMessage; t.onMessage = (c, m) => { if (m?.t === 'zz') window.__BIG__ = m.pad; o(c, m); }; });
-  await A.evaluate(() => { const s = window.__NET__.session; for (const p of s.players.values()) if (p.conn != null) s.t.send(p.conn, { v: 1, t: 'zz', pad: 'é#{,'.repeat(15000) }); });
+  await A.evaluate(() => { const s = window.__NET__.session; for (const p of s.players.values()) if (p.conn != null) s.t.send(p.conn, { v: 2, t: 'zz', pad: 'é#{,'.repeat(15000) }); });
   await until(B, () => typeof window.__BIG__ === 'string', null, 8000, '60 KB message on the client');
   assert(await B.evaluate(() => window.__BIG__ === 'é#{,'.repeat(15000)), '60 KB message arrived corrupted');
 });
@@ -176,7 +219,8 @@ await step('client hitscan through the real weapon path', async () => {
     return { id: e.id, queued: ctx.net.outDmg.length - before };
   });
   assert(res, 'no scrapper left');
-  await until(A, (i) => !window.__GAME__.ctx.enemies.byId.has(i), res.id, 12000, 'hitscan kill on host');
+  assert(res.queued > 0, `hitscan queued no damage request: ${JSON.stringify(res)}`);
+  await until(A, (i) => !window.__GAME__.ctx.enemies.byId.has(i), res.id, 12000, `hitscan kill on host (${JSON.stringify(res)})`);
 });
 
 await step('round, gates, economy, modifiers sync', async () => {
@@ -187,15 +231,48 @@ await step('round, gates, economy, modifiers sync', async () => {
     ctx.mods.apply('hollow_points');
     ctx.waves.forceReady();
   });
+  // personal wallets: the client's is topped up separately (host-side, by pid)
+  await A.evaluate((pid) => { window.__GAME__.credits(3000, pid); window.__GAME__.xp(3000, pid); }, PID_B);
   await until(B, () => { const c = window.__GAME__.ctx; return c.waves.state === 'combat' && c.waves.round === 1; }, null, 8000, 'client round state');
   const [a, b] = await Promise.all([A, B].map((p) => p.evaluate(() => { const c = window.__GAME__.ctx; return { gate: c.chokepoints.list.map((g) => Math.round(g.hp)), cr: c.economy.credits, xp: c.economy.xp, owned: c.mods.owned, dmg: c.mods.stats.damageMult }; })));
   await B.waitForTimeout(600);
   const b2 = await B.evaluate(() => { const c = window.__GAME__.ctx; return { gate: c.chokepoints.list.map((g) => Math.round(g.hp)), cr: c.economy.credits, xp: c.economy.xp }; });
   assert(Math.abs(b2.gate[0] - a.gate[0]) < 60, `gate hp ${b2.gate[0]} vs ${a.gate[0]}`);
-  assert(a.gate[0] < 2000 || true, '');
-  assert(Math.abs(b2.cr - a.cr) < 200, `credits ${b2.cr} vs ${a.cr}`);
+  const w = await walletsAgree();
+  const hw = (await hostWallets()).host;
+  assert(hw.credits - w.credits >= 1900, `client wallet should be its own (+3000), not the host's (+5000): host ${hw.credits} client ${w.credits}`);
+  console.log('     wallets: host', JSON.stringify(hw), 'client', JSON.stringify(w));
   assert(b.owned.hollow_points === 1, 'modifier not mirrored on client');
   assert(Math.abs(b.dmg - a.dmg) < 1e-6, 'team modifier stats differ');
+});
+
+await step('host-side kill pays the full reward into BOTH wallets; HUDs show own wallet', async () => {
+  const w0 = await hostWallets();
+  const reward = await A.evaluate(() => {
+    const g = window.__GAME__, ctx = g.ctx, s = ctx.mods.stats;
+    const [e] = g.spawn('scrapper', 1, { pathDist: 40 });
+    ctx.enemies.damage(e, 1e9, { type: 'energy', source: 'player', point: e.position.clone(), part: 'body' });
+    const d = g.enemies.scrapper;
+    return { cr: Math.round(d.credits * s.creditGainMult), xp: Math.round(d.xp * s.xpGainMult) };
+  });
+  const w1 = await hostWallets();
+  const dh = { cr: w1.host.credits - w0.host.credits, xp: w1.host.xp - w0.host.xp };
+  const dc = { cr: w1.client.credits - w0.client.credits, xp: w1.client.xp - w0.client.xp };
+  console.log('     reward', JSON.stringify(reward), 'host +', JSON.stringify(dh), 'client +', JSON.stringify(dc));
+  assert(reward.cr > 0 && reward.xp > 0, 'scrapper pays nothing?');
+  assert(dh.cr >= reward.cr && dh.xp >= reward.xp, `host wallet did not get the full reward: ${JSON.stringify(dh)}`);
+  assert(dc.cr === dh.cr && dc.xp === dh.xp, `client wallet should get the same full reward as the host: ${JSON.stringify(dc)} vs ${JSON.stringify(dh)}`);
+  const w = await walletsAgree();
+  const hudSynced = () => document.querySelector('.hud-tr .credits')?.textContent === String(window.__GAME__.ctx.economy.credits);
+  await until(B, hudSynced, null, 8000, 'client HUD credits refreshed');
+  await until(A, hudSynced, null, 8000, 'host HUD credits refreshed');
+  const hudB = await B.evaluate(() => ({ c: document.querySelector('.hud-tr .credits').textContent, x: document.querySelector('.hud-tr .xp').textContent, e: window.__GAME__.ctx.economy.credits }));
+  const hudA = await A.evaluate(() => ({ c: document.querySelector('.hud-tr .credits').textContent, e: window.__GAME__.ctx.economy.credits }));
+  assert(hudB.c === String(hudB.e) && hudB.e === w.credits && hudB.x === String(w.xp), `client HUD should show its own wallet: ${JSON.stringify(hudB)} vs ${JSON.stringify(w)}`);
+  assert(hudA.c === String(hudA.e) && hudA.c !== hudB.c, `host HUD should show the host's own wallet: ${JSON.stringify(hudA)}`);
+  const sq = await A.evaluate((pid) => window.__GAME__.net.roster.find((r) => r.pid === pid)?.credits, PID_B);
+  assert(sq === (await hostWallets()).client.credits, `host squad list credits for the client: ${sq}`);
+  assert(await A.evaluate(() => /¢/.test(document.querySelector('.hud-squad')?.textContent || '')), 'squad HUD shows no credits');
 });
 
 await step('host damage to client proxy -> client player hurt', async () => {
@@ -204,20 +281,46 @@ await step('host damage to client proxy -> client player hurt', async () => {
   await until(B, (h) => window.__GAME__.ctx.player.health < h, hp0, 5000, 'client took damage');
 });
 
-await step('client stratagem + shop requests', async () => {
-  const before = await A.evaluate(() => ({ dep: window.__GAME__.ctx.stratagems.netSnapshot().length, cr: window.__GAME__.ctx.economy.credits, pu: window.__GAME__.ctx.mods.purchases }));
-  await B.evaluate(() => {
+await step('client stratagem + shop requests (paid from the client wallet, mod team-wide)', async () => {
+  const before = await A.evaluate(() => ({ dep: window.__GAME__.ctx.stratagems.netSnapshot().length, pu: window.__GAME__.ctx.mods.purchases, owned: { ...window.__GAME__.ctx.mods.owned }, stats: { ...window.__GAME__.ctx.mods.stats } }));
+  const w0 = await hostWallets();
+  const req = await B.evaluate(() => {
     const { ctx } = window.__GAME__;
+    const om = ctx.net.onMessage.bind(ctx.net);
+    window.__SACK__ = null; ctx.net.onMessage = (pid, m) => { if (m?.t === 'sack') window.__SACK__ = m; om(pid, m); };
     const cp = ctx.chokepoints.list[0].cp;
+    const cost = ctx.stratagems.cost('sentry_mg');
     ctx.net.requestStratagem('sentry_mg', cp.position.clone().addScaledVector(cp.forward, -6), cp.forward.clone());
     const id = ctx.mods.offers.find((o) => ctx.mods.canBuy(o));
+    const modCost = id ? ctx.mods.costOf(id) : 0;
     if (id) ctx.mods.buy(id);
+    return { cost, id, modCost, shopText: '' };
   });
-  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 45000, 'sentry deployed on host');
-  await until(B, () => window.__GAME__.net.deployables.map.size > 0, null, 6000, 'sentry puppet on client');
-  const after = await A.evaluate(() => ({ cr: window.__GAME__.ctx.economy.credits, pu: window.__GAME__.ctx.mods.purchases }));
-  assert(after.cr < before.cr, 'team credits not charged for client call-in');
-  assert(after.pu > before.pu, 'client shop purchase not applied on host');
+  assert(req.id, 'client could not afford any shop offer');
+  // the call-in delay is simulation time (dt is capped at 1/20 s per frame): slow on a busy machine
+  await until(B, () => window.__SACK__, null, 30000, 'call-in answer from the host');
+  const sack = await B.evaluate(() => window.__SACK__);
+  assert(sack.ok, `host rejected the client call-in: ${sack.reason}`);
+  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 150000, 'sentry deployed on host');
+  await until(B, () => window.__GAME__.net.deployables.map.size > 0, null, 15000, 'sentry puppet on client');
+  await until(A, (n) => window.__GAME__.ctx.mods.purchases > n, before.pu, 15000, 'client shop purchase applied on host');
+  const w1 = await hostWallets();
+  // kills by the new sentry pay both wallets equally, so compare the deltas
+  const dh = { cr: w1.host.credits - w0.host.credits, xp: w1.host.xp - w0.host.xp };
+  const dc = { cr: w1.client.credits - w0.client.credits, xp: w1.client.xp - w0.client.xp };
+  console.log('     call-in', req.cost, 'mod', req.id, req.modCost, 'XP; host +', JSON.stringify(dh), 'client', JSON.stringify(dc));
+  assert(dh.cr >= 0 && dh.xp >= 0, `host wallet was charged for the client's requests: ${JSON.stringify(dh)}`);
+  assert(dc.cr === dh.cr - req.cost, `client wallet should pay the call-in (${req.cost}): client ${dc.cr} vs host ${dh.cr}`);
+  assert(dc.xp === dh.xp - req.modCost, `client XP should pay the modifier (${req.modCost}): client ${dc.xp} vs host ${dh.xp}`);
+  const after = await A.evaluate(() => ({ owned: { ...window.__GAME__.ctx.mods.owned }, stats: { ...window.__GAME__.ctx.mods.stats } }));
+  assert((after.owned[req.id] || 0) === (before.owned[req.id] || 0) + 1, `modifier ${req.id} not owned on the host`);
+  await until(B, (a) => (window.__GAME__.ctx.mods.owned[a.id] || 0) === a.n, { id: req.id, n: after.owned[req.id] }, 6000, 'team modifier mirrored on client');
+  const sb = await B.evaluate(() => ({ ...window.__GAME__.ctx.mods.stats }));
+  for (const k of Object.keys(after.stats)) if (typeof after.stats[k] === 'number') assert(Math.abs((sb[k] ?? 0) - after.stats[k]) < 1e-6, `team stat ${k} differs: host ${after.stats[k]} client ${sb[k]}`);
+  await walletsAgree();
+  // shop UI explains it
+  const txt = await B.evaluate(() => { const { ctx, game } = window.__GAME__; game.openModal(ctx.ui.shop, 2); const t = document.querySelector('.shop')?.textContent || ''; game.closeModal(); return t; });
+  assert(/whole squad/i.test(txt), `shop UI should say upgrades boost the whole squad: ${txt.slice(0, 120)}`);
 });
 
 await step('intermission sync + client supply purchase + unanimous ready', async () => {
@@ -226,14 +329,24 @@ await step('intermission sync + client supply purchase + unanimous ready', async
   await A.evaluate(() => window.__GAME__.skip());
   await until(A, () => window.__GAME__.ctx.waves.state === 'intermission', null, 40000, 'host intermission');
   await until(B, () => window.__GAME__.ctx.waves.state === 'intermission' && window.__GAME__.ctx.waves.round === 5, null, 8000, 'client intermission');
-  // personal supply bought by the client: team credits pay on the host, the grenade lands on the client
-  const g0 = await B.evaluate(() => window.__GAME__.ctx.weapons.grenades);
-  const cr0 = await A.evaluate(() => window.__GAME__.ctx.economy.credits);
+  // personal supply bought by the client: the client's own wallet pays on the host, the grenade lands on the client
+  // (start below the grenade cap so the grant is visible)
+  const g0 = await B.evaluate(() => { const w = window.__GAME__.ctx.weapons; w.grenades = Math.max(0, Math.min(w.grenades, w.maxGrenades() - 1)); return w.grenades; });
+  const w0 = await hostWallets();
   await B.evaluate(() => window.__GAME__.ctx.net.request('supply', { kind: 'grenade', gate: -1 }));
   await until(B, (g) => window.__GAME__.ctx.weapons.grenades > g, g0, 6000, 'client got the grenade');
-  const cr1 = await A.evaluate(() => window.__GAME__.ctx.economy.credits);
-  assert(cr1 < cr0, `team credits not charged for client supply (${cr0} -> ${cr1})`);
-  await until(B, (c) => window.__GAME__.ctx.economy.credits === c, cr1, 6000, 'client credits mirror host');
+  const w1 = await hostWallets();
+  const dh = w1.host.credits - w0.host.credits, dc = w1.client.credits - w0.client.credits;
+  assert(dh >= 0, `host wallet charged for the client's supply (${dh})`);
+  assert(dc < dh, `client wallet not charged for its supply (client ${dc}, host ${dh})`);
+  await walletsAgree();
+  // a gate repair bought by the host is paid by the host only
+  const w2 = await hostWallets();
+  const rep = await A.evaluate(() => { const { ctx } = window.__GAME__; const i = ctx.chokepoints.list.findIndex((g) => !g.destroyed && g.hp < g.maxHp - 1); return i >= 0 ? ctx.net.request('supply', { kind: 'repair10', gate: i }) : null; });
+  if (rep) {
+    const w3 = await hostWallets();
+    assert(w3.host.credits < w2.host.credits && w3.client.credits === w2.client.credits, `host repair should only charge the host: ${JSON.stringify([w2, w3])}`);
+  }
   // ready vote: host alone is not enough
   await A.evaluate(() => window.__GAME__.ctx.waves.ready());
   await until(B, () => window.__GAME__.net.readyInfo().ready === 1, null, 6000, 'client sees 1/2 ready');
@@ -253,10 +366,10 @@ await step('client death + respawn', async () => {
   await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && !r.alive && t && !t.alive; }, pidB, 6000, 'host sees client down');
   await B.screenshot({ path: `${out}/client_dead.png` });
   await B.evaluate(() => { window.__GAME__.ctx.player.respawnTimer = 0.3; });
-  await until(B, () => window.__GAME__.ctx.player.alive, null, 6000, 'client respawned');
+  await until(B, () => window.__GAME__.ctx.player.alive, null, 30000, 'client respawned');
   const lives1 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   assert(lives1 === lives0 - 1, `lives ${lives0} -> ${lives1}`);
-  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 6000, 'host sees client back');
+  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 15000, 'host sees client back');
   assert(await A.evaluate(() => !window.__GAME__.game.over), 'run ended on a single client death');
 });
 
@@ -332,15 +445,25 @@ await step('second run in the same session; client leaves mid-run', async () => 
   await until(A, () => window.__GAME__?.net?.isHost && !window.__GAME__.game.over, null, 150000, 'host game #2');
   await until(B, () => window.__GAME__?.net?.isClient && !window.__GAME__.game.over, null, 150000, 'client game #2');
   await until(A, () => window.__GAME__.net.avatars.map.size === 1, null, 15000, 'host sees client in run #2');
+  // a fresh run gives the client a fresh wallet with the standard starting credits (no &credits= on the client)
+  const pidB2 = await B.evaluate(() => window.__GAME__.net.selfPid);
+  const wStart = await A.evaluate((pid) => window.__GAME__.wallet(pid), pidB2);
+  const start = await A.evaluate(async () => (await import('/src/data/balance.js')).BALANCE.startCredits);
+  assert(wStart && wStart.credits >= start && wStart.credits < start + 200, `client wallet in run #2 should start at ${start}: ${JSON.stringify(wStart)}`);
   // client: pause menu -> "Leave squad"
   await B.evaluate(() => { const { ctx } = window.__GAME__; ctx.net.session.leave(); ctx.game.exitToMenu(); });
   await until(B, () => !window.__NET__.session && !window.__GAME__ && document.querySelector('.menu-side'), null, 10000, 'client back in menu');
   await until(A, () => { const g = window.__GAME__; return g.net.avatars.map.size === 0 && !g.ctx.targets.list.some((t) => t.remote) && g.net.roster.length === 1 && window.__NET__.session.playerCount === 1; }, null, 10000, 'host dropped the client');
+  assert(await A.evaluate((pid) => window.__GAME__.wallet(pid) === null && window.__GAME__.wallet(0) != null, pidB2), 'departed client wallet not dropped on the host');
   assert(await A.evaluate(() => !window.__GAME__.game.over), 'run ended when a client left');
 });
 
 await step('join rejected during a run, accepted in the lobby', async () => {
-  const err = await B.evaluate(async (code) => { try { await window.__NET__.coop.join(code, 'Bravo'); return null; } catch (e) { return e.message; } }, CODE);
+  let err;
+  for (let i = 0; i < 3; i++) { // a frame-starved host can miss the 8 s hello timeout: ask again
+    err = await B.evaluate(async (code) => { try { await window.__NET__.coop.join(code, 'Bravo'); return null; } catch (e) { return e.message; } }, CODE);
+    if (!/did not answer/i.test(err || '')) break;
+  }
   assert(err && /progress/i.test(err), `expected a run-in-progress reject, got ${err}`);
   await A.evaluate(() => window.__GAME__.lose());
   await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'host results #2');

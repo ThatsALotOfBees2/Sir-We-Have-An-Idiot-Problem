@@ -4,7 +4,8 @@
 // answered with a reject). See ARCHITECTURE.md "Co-op multiplayer".
 import { ENEMY_IDS } from '../data/enemies.js';
 
-export const PROTO_VERSION = 1;
+// v2: personal wallets — 'w' lost cr/xp, roster rows gained [credits, xp], new 'wal' {cr, xp}.
+export const PROTO_VERSION = 2;
 export const PEER_PREFIX = 'swhaip-';
 export const MAX_PLAYERS = 4;
 export const LOCAL_TEST_CODE = 'LOCAL';

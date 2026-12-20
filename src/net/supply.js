@@ -1,7 +1,9 @@
 // Credit purchases from the intermission supply panel, shared by solo play,
 // the co-op host and client requests. Team things (gates) apply on the host;
-// personal things (ammo, grenades, lives) are granted to the buyer.
+// personal things (ammo, grenades, lives) are granted to the buyer. Always paid
+// from the BUYER's own wallet (net/wallets.js).
 import { BALANCE } from '../data/balance.js';
+import { walletFor } from './wallets.js';
 
 /** Cost of a supply purchase, or -1 if not possible. */
 export function supplyCost(ctx, kind, gate = -1) {
@@ -22,8 +24,8 @@ export function supplyCost(ctx, kind, gate = -1) {
 export function performSupply(ctx, kind, gate = -1, pid = 0) {
   const cost = supplyCost(ctx, kind, gate);
   if (cost < 0) return false;
-  const cps = ctx.chokepoints, eco = ctx.economy;
-  if (!eco.spendCredits(cost, kind)) return false;
+  const cps = ctx.chokepoints, eco = walletFor(ctx, pid);
+  if (!eco || !eco.spendCredits(cost, kind)) return false;
   switch (kind) {
     case 'repair10': cps.repairGate(gate, 0.1); break;
     case 'repairFull': cps.repairGate(gate, 1); break;

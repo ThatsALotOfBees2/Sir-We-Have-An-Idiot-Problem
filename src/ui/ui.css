@@ -144,6 +144,7 @@ select { background: #1e262e; color: var(--text); border: 1px solid #3a4a56; pad
 .hud-squad .sq.me { border-left-color: var(--accent); } .hud-squad .sq.dead { border-left-color: var(--bad); opacity: .75; }
 .hud-squad .sq .n { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; } .hud-squad .sq .pg { color: var(--dim); font: 11px var(--mono); }
 .hud-squad .sq .bar { grid-column: span 2; height: 4px; }
+.hud-squad .sq .cr { grid-column: span 2; color: var(--accent); font: 11px var(--mono); }
 .hud-squad .hdr { font-size: 10px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; }
 
 /* ---------- Graphics settings (owner: RENDER, src/render/settingsUI.js) */

@@ -13,7 +13,11 @@ export class ShopUI extends Modal {
   }
   render() {
     const ctx = this.ctx, mods = ctx.mods;
-    this.el.innerHTML = `<div class="row"><div><h2 class="title-font">Upgrade Terminal</h2><div class="sub">Modifiers last for this run. Prices rise with every purchase.</div></div><div class="spacer"></div><div class="xp" style="font-size:22px">${ctx.economy.xp}</div></div>`;
+    // co-op: paid from the buyer's own XP, but the modifier boosts the whole squad
+    const sub = ctx.net
+      ? 'Paid with <b>your</b> XP — every upgrade <b>boosts the whole squad</b> for this run. Prices rise with every squad purchase.'
+      : 'Modifiers last for this run. Prices rise with every purchase.';
+    this.el.innerHTML = `<div class="row"><div><h2 class="title-font">Upgrade Terminal</h2><div class="sub">${sub}</div></div><div class="spacer"></div>${ctx.net ? '<div class="tag" style="margin-right:8px">Your XP</div>' : ''}<div class="xp" style="font-size:22px">${ctx.economy.xp}</div></div>`;
     const grid = document.createElement('div');
     grid.className = 'grid'; grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(210px, 1fr))';
     for (const id of mods.offers) {
@@ -21,7 +25,7 @@ export class ShopUI extends Modal {
       const cost = mods.costOf(id);
       const card = document.createElement('div');
       card.className = `card rarity-${m.rarity}`;
-      card.innerHTML = `<div class="tag">${m.rarity}</div><h3>${m.name}</h3><p>${m.desc}</p><div class="tag">Owned ${mods.stacks(id)} / ${m.maxStacks}</div>`;
+      card.innerHTML = `<div class="tag">${m.rarity}${ctx.net ? ' · squad-wide' : ''}</div><h3>${m.name}</h3><p>${m.desc}</p><div class="tag">${ctx.net ? 'Squad owns' : 'Owned'} ${mods.stacks(id)} / ${m.maxStacks}</div>`;
       // co-op client: buy() sends a request; the panel re-renders when the host's answer arrives (tick)
       card.appendChild(this.btn(`Buy — ${cost} XP`, 'primary', () => { if (mods.buy(id)) this.render(); else if (!ctx.net?.isClient) ctx.audio?.play('ui_error'); }, !mods.canBuy(id)));
       grid.appendChild(card);
@@ -38,7 +42,7 @@ export class ShopUI extends Modal {
     row.appendChild(this.btn('Close [Esc]', '', () => ctx.game.closeModal()));
     this.el.appendChild(row);
   }
-  /** Co-op: XP / offers / owned are team-shared and change remotely. */
+  /** Co-op: own XP (host wallet) / team offers / team-owned mods change remotely. */
   tick() {
     const ctx = this.ctx;
     if (!ctx.net) return;
