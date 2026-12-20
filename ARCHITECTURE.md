@@ -653,5 +653,32 @@ the fallback trooper has rough versions.
 ### Tests
 `scripts/smoke.mjs <url> <outDir>` adds: movement (sprint → tac sprint → slide → slide-jump), gun handling
 (inspect + cancel, fire breaks a sprint with a sprint-out delay and the buffered tap fires, ADS while sliding) and
-one load per preset (`auto` must resolve to `low` on SwiftShader, low/medium/high/ultra render without errors).
-`scripts/coop-smoke.mjs` checks slide / tac-sprint replication (`host_sees_client_{slide,tacsprint}.png`).
+movement edge cases (call-in menu opened mid-slide locks movement while WASD types the code, a pause modal
+mid-slide leaves nothing stuck, death mid-slide respawns cleanly with the FOV restored, tac-sprint-out > sprint-out)
+and one load per preset (`auto` must resolve to `low` on SwiftShader, `low` must run no post pass,
+low/medium/high/ultra render without errors).
+`scripts/coop-smoke.mjs` checks slide / tac-sprint replication (`host_sees_client_{slide,tacsprint}.png`). Its waits
+are stretched 3x for software rendering (two SwiftShader pages run at ~1 fps); `COOP_SMOKE_SLOW=1` restores the
+nominal timeouts. Run the two tests one at a time against `npx vite build && npx vite preview --port 5300`.
+
+### Integration / QA notes
+* **Deploy:** `base: './'` + `assetUrl()` — the build was served under `/Sir-We-Have-An-Idiot-Problem/` and every
+  map loaded at low and high with no 404 (no absolute `/assets/...` URLs anywhere).
+* **Shader warm-up** also builds a *cloaked* copy of every type with `def.cloak` (cloaked = transparent materials =
+  separate programs + shadow-depth programs); without it the first stalker compiled shaders mid-fight.
+* **'auto'** strips `(R)`/`(TM)` from the GPU name before matching (Iris Xe → medium, Arc A7xx → high); GTX 5xx–9xx /
+  GT cards → medium.
+* **Local co-op transport:** a newly knocked peer gets 15 s of grace before the 6 s heartbeat timeout (a joining page
+  often blocks for seconds compiling menu shaders right after knocking; it used to be dropped and its `hello` ignored).
+* **Perf reference** (rust_canyon, 1280x720, headless SwiftShader; calls/tris from `renderer.info`, update = `game.update` ms):
+
+  | preset | passes | calls 0 / 100 robots | tris 0 / 100 robots | programs | update @100 |
+  |---|---|---|---|---|---|
+  | low | direct to canvas (MSAA), no AO/grade | 243 / 1798 | 244k / 1.08M | 74 | 7 ms |
+  | medium | HDR, depth copy, bloom, composite, FXAA | 357 / 3161 | 384k / 1.97M | 84 | 7 ms |
+  | high | + GTAO half, SMAA | 381 / 3490 | 413k / 2.15M | 89 | 8 ms |
+  | ultra | GTAO full | 412 / 3500 | 497k / 2.23M | 90 | 7 ms |
+
+  Draw calls at 100 robots match the pre-overhaul build (low 1746, high 3172). No per-frame allocations show in heap
+  sampling (~200 KB over 12 frames, all event-time).
+
