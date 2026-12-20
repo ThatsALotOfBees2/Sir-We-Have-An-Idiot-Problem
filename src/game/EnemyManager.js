@@ -33,6 +33,8 @@ const q2 = (v) => Math.round(v * 100) / 100;
 const nz = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 // animation LOD: rigs this far from the camera (or off screen) update every 2nd / 4th / 6th frame
 const LOD_NEAR2 = 55 * 55, LOD_FAR2 = 100 * 100, SHADOW_FAR2 = 45 * 45, DECAL_FAR2 = 30 * 30;
+// corpse bounds: dying robots past this count / age (game seconds) are disposed at once
+const MAX_CORPSES = 120, CORPSE_MAX_AGE = 30;
 
 export class EnemyManager {
   constructor(ctx) {
@@ -445,7 +447,11 @@ export class EnemyManager {
     if (this.puppet) { this._groupPass(dt); this._updatePuppets(dt); this._updateZones(dt); this._updateDying(dt); this.fx.update(dt, this.list, this.zones); this.bfx.update(dt, this.list); return; }
     this._groupPass(dt);
     this._updateZones(dt);
-    for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e) this._updateEnemy(e, dt, lane); }
+    // one robot type that throws must not abort the whole update: corpses below would never be disposed
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const e = this.list[i]; if (!e) continue;
+      try { this._updateEnemy(e, dt, lane); } catch (err) { this._robotFault(e, err); }
+    }
     // separation (lateral) for ground units
     const L = this.list;
     for (let i = 0; i < L.length; i++) {
@@ -483,10 +489,50 @@ export class EnemyManager {
     this.bfx.update(dt, this.list);
   }
 
+  /** Dispose a corpse now (death animation done, stuck, over the corpse cap, or its rig threw). */
+  _finishCorpse(i) {
+    const e = this.dying[i];
+    this.dying.splice(i, 1);
+    this.group.remove(e.rig.root);
+    try { e.rig.dispose(); } catch { /* keep going: the rest of the corpse still gets freed */ }
+    this._disposeLaser(e);
+  }
+
+  /** A robot's update threw: report once per type, then take it out quietly (no reward). */
+  _robotFault(e, err) {
+    const id = e.def?.id || '?';
+    if (!this._faulted) this._faulted = new Set();
+    if (!this._faulted.has(id)) { this._faulted.add(id); console.error(`[enemies] ${id} update failed`, err); }
+    if (!e.alive || !this.list.includes(e)) return;
+    try { this._kill(e, { quiet: true, source: 'self' }); }
+    catch {
+      // the kill path threw as well: remove it by hand
+      e.alive = false; this._stopLoop(e, 0.1);
+      const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1);
+      this.byId.delete(e.id);
+      if (this.bossAlive === e) this.bossAlive = null;
+      const j = this.dying.indexOf(e);
+      if (j >= 0) this._finishCorpse(j);
+      else { this.group.remove(e.rig.root); try { e.rig.dispose(); } catch { /* ignore */ } this._disposeLaser(e); }
+    }
+  }
+
   _updateDying(dt) {
-    const ctx = this.ctx;
+    // bound the corpse pile: a wave wiped at once (skip, nukes) at the hard-mode cap of 100 alive
+    // would otherwise hold every rig + its death particles for the full death animation
+    while (this.dying.length > MAX_CORPSES) this._finishCorpse(0);
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const e = this.dying[i];
+      e.deadT = (e.deadT || 0) + dt;
+      // longest death animation is ~16 s; anything older is stuck (e.g. never lands)
+      if (e.deadT > CORPSE_MAX_AGE) { this._finishCorpse(i); continue; }
+      try { this._updateCorpse(e, dt); } catch (err) { this._robotFault(e, err); this._finishCorpse(i); continue; }
+      if (e.rig.deathDone) this._finishCorpse(i);
+    }
+  }
+
+  _updateCorpse(e, dt) {
+    {
       e.anim.time += dt;
       if (e.pendingDie) {
         // falling off a wall / out of a leap: drop, turn upright, then play the death on the ground
@@ -503,11 +549,10 @@ export class EnemyManager {
           e.anim.mode = '';
           e.rig.die(e.pendingDie); e.pendingDie = null;
         }
-        continue;
+        return;
       }
       e.anim.state = 'dead';
       e.rig.update(dt, e.anim);
-      if (e.rig.deathDone) { this.group.remove(e.rig.root); e.rig.dispose(); if (e.laser) { e.laser.geometry.dispose(); ctx.scene.remove(e.laser); } this.dying.splice(i, 1); }
     }
   }
 
@@ -1211,8 +1256,16 @@ export class EnemyManager {
     e.laser.material.opacity = 0.3 + t * 0.7 * (Math.sin(t * 40) * 0.3 + 0.7);
   }
 
+  /** Free a robot's aim-laser line (per-robot geometry + material: opacity is animated per robot). */
+  _disposeLaser(e) {
+    if (!e.laser) return;
+    this.ctx.scene.remove(e.laser);
+    e.laser.geometry.dispose(); e.laser.material.dispose();
+    e.laser = null;
+  }
+
   dispose() {
-    for (const e of [...this.list, ...this.dying]) { this._stopLoop(e, 0.1); e.rig.dispose(); if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); } }
+    for (const e of [...this.list, ...this.dying]) { this._stopLoop(e, 0.1); e.rig.dispose(); this._disposeLaser(e); }
     this.fx.dispose();
     this.bfx.dispose();
     this.ctx.scene.remove(this.group);
