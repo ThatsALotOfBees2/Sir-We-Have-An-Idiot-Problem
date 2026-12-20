@@ -159,7 +159,8 @@ export function M(key) {
     case 'shellRed': return mk(key, { color: 0x9a2418, metalness: 0.1, roughness: 0.45 });
     case 'shellGreen': return mk(key, { color: 0x3a5a2a, metalness: 0.1, roughness: 0.45 });
     case 'lens': return mk(key, { color: 0x0a1622, metalness: 0.9, roughness: 0.05, emissive: 0x081a30, emissiveIntensity: 0.6, envMapIntensity: 1.6 });
-    case 'lensAmber': return mk(key, { color: 0x221408, metalness: 0.9, roughness: 0.05, emissive: 0x301804, emissiveIntensity: 0.5, envMapIntensity: 1.6 });
+    // sight glass you look THROUGH: barely tinted, mostly transparent, keeps a faint reflection
+    case 'lensAmber': return mk(key, { color: 0xffd2a0, metalness: 0.0, roughness: 0.02, transparent: true, opacity: 0.1, depthWrite: false, envMapIntensity: 0.8 });
     case 'glass': return mk(key, { color: 0x6fd0ff, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
     case 'glove': return mk(key, { color: 0x2a2d29, metalness: 0, roughness: 0.88, bumpMap: stippleTexture(), bumpScale: 0.4 });
     case 'gloveGrip': return mk(key, { color: 0x161716, metalness: 0, roughness: 0.95, bumpMap: stippleTexture(), bumpScale: 1 });

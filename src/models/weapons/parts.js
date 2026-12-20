@@ -78,7 +78,6 @@ export function reflexSight(b, node, z, yBase, { glow = 'g_reticle', mat = 'blac
   const outer = fillet([[-ow, 0], [ow, 0], [ow, oh * 0.8], [ow * 0.75, oh], [-ow * 0.75, oh], [-ow, oh * 0.8]], 0.004);
   const inner = fillet([[-ow + 0.004, 0.004], [ow - 0.004, 0.004], [ow - 0.004, oh * 0.78], [ow * 0.68, oh - 0.004], [-ow * 0.68, oh - 0.004], [-ow + 0.004, oh * 0.78]], 0.003).reverse();
   b.add(node, body, xf(section(outer, len * 0.9, 0.0015, [inner]), [0, yBase + 0.011, z - len * 0.45]));
-  b.add(node, 'glass', xf(sbox(w - 0.008, h - 0.008, 0.001), [0, yBase + 0.011 + h / 2, z + len * 0.3]));
   b.add(node, 'lensAmber', xf(sbox(w - 0.006, h - 0.006, 0.0008), [0, yBase + 0.011 + h / 2, z + len * 0.42]).scale(1, 1, 1));
   // knobs
   b.add(node, mat, xf(cylX(0.006, 0.008, 12), [-ow - 0.003, yBase + 0.012, z]));
