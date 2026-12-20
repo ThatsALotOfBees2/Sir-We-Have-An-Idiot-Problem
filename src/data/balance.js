@@ -18,6 +18,8 @@ export const BALANCE = {
   maxAlivePerRound: 3.5,
   maxAliveCap: 100,            // concurrent robots (perf: ~1 ms CPU per 8 robots + their draw calls)
   waveSizeMult: 2.5,           // every wave spawns 2.5x the robots of the base budget curve
+  enemiesPerExtraPlayer: 0.3,  // co-op: each player past the first adds +30% robots (2p 1.3x, 3p 1.6x, 4p 1.9x)
+  playerMult(players) { return 1 + this.enemiesPerExtraPlayer * (Math.max(1, players || 1) - 1); },
 
   // ---- wave budget: threat points per round. Every round is harder than the
   // last: more robots (budget grows faster than linear) and each robot is
