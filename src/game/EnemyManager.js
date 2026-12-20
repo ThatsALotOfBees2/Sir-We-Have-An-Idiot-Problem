@@ -9,6 +9,8 @@ import { createRobot } from '../models/robots.js';
 import { raySphere, rand, clamp, chance, dampAngle } from '../core/utils.js';
 import { AbilityMethods, NET_MODES, smooth } from './enemyAbilities.js';
 import { EnemyFx } from './enemyFx.js';
+import { BossMethods, BOSS_MOVES, BOSS_STAGES } from './bossBrain.js';
+import { BossFx } from './bossFx.js';
 
 let NEXT_ID = 1;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _aim = new THREE.Vector3(), _dir = new THREE.Vector3(), _m = new THREE.Vector3();
@@ -48,6 +50,8 @@ export class EnemyManager {
     this.zones = [];          // fire / acid / smoke areas
     this.jammers = []; this.domes = [];
     this.fx = new EnemyFx(ctx, this.group);
+    this.bfx = new BossFx(ctx, this.group);   // boss telegraphs, generator links, shield shells
+    this.bosses = [];                          // alive bosses (double-boss rounds); bossAlive = bosses[0]
     this.frame = 0;
     this.seenTypes = new Set();
     this._arcT = 0;
@@ -59,7 +63,10 @@ export class EnemyManager {
     if (!def) { console.warn('[enemies] unknown type', typeId); return null; }
     if (this.puppet && opts.netId == null) return null; // co-op client: only the host spawns robots
     const round = ctx.waves?.round || 1;
-    const hpScale = BALANCE.enemyHpScale(round, ctx.difficulty) * (def.boss ? 1 + Math.max(0, round - 10) / 30 : 1); // bosses: extra toughness only after the first boss round (r10 x1, r20 x1.33, r30 x1.67)
+    // bosses: extra toughness only after the first boss round (r10 x1, r20 x1.33, r30 x1.67); bosses, mini-bosses and their
+    // generators also scale with the squad size (co-op: BALANCE.playerMult, 2p 1.3x ... 4p 1.9x)
+    const squad = (def.boss || opts.isBoss || def.tether) ? BALANCE.playerMult(ctx.net?.playerCount || 1) : 1;
+    const hpScale = BALANCE.enemyHpScale(round, ctx.difficulty) * (def.boss || def.tether ? 1 + Math.max(0, round - 10) / 30 : 1) * squad;
     // a mini-boss on its guaranteed debut round (before it joins the regular pool) is a lighter version
     const early = opts.isBoss && def.miniBossRound && round < def.minRound ? 0.6 : 1;
     const rig = createRobot(typeId);
@@ -88,6 +95,8 @@ export class EnemyManager {
       lifeT: holo ? holo.def.holo.life : def.lifetime || 0, holo: !!holo, ownerId: opts.owner?.id || 0, sinceHit: 99,
       upX: 0, upZ: 0, climbY: 0, climbSide: 0, animAcc: 0, lodShadow: true, lodDecal: true,
     };
+    if (def.kit && !holo) this._bossInit(e);
+    if (def.hatch) e.hatchT = def.hatch.after;
     if (holo) { e.hp = e.maxHp = holo.def.holo.hp * Math.sqrt(hpScale); e.shieldHp = e.shieldMax = 0; e.bubbleHp = e.bubbleMax = 0; rig.setShield?.(0); this.fx.makeHolo(rig); }
     if (def.climb) e.climbSide = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
     world.lane.pointAt(pathDist, lateral, e.position);
@@ -103,7 +112,7 @@ export class EnemyManager {
     if (ls && ctx.audio?.loop && !holo) { e.loop = ctx.audio.loop(ls[0], { volume: ls[1], pitch: ls[2] * rand(0.94, 1.08), position: e.position }); e.loopPitch = ls[2]; }
     this.list.push(e);
     this.byId.set(e.id, e);
-    if (e.isBoss && !holo) { this.bossAlive = e; ctx.audio?.play('boss_roar'); }
+    if (e.isBoss && !holo) { this.bosses.push(e); this.bossAlive = this.bosses[0]; ctx.audio?.play('boss_roar'); }
     if (holo) ctx.audio?.play('robot_holo', { position: e.position, volume: 0.6 });
     // first sighting of a type this run: tell the squad what it does
     if (!this.puppet && !holo && !def.summonOnly && !this.seenTypes.has(typeId)) {
@@ -200,11 +209,19 @@ export class EnemyManager {
       if (g && g.alive && g.bubbleHp > 0 && (info.part === 'bubble' || !this._shooterInside(g, info))) { this._domeAbsorb(g, amount, info); return -1; }
     }
     let dmg = amount;
-    const armor = Math.max(def.armor, Math.min(0.75, def.armor + (e.buffArmor || 0)));
+    const baseArmor = e.armorNow ?? def.armor;
+    const armor = Math.max(baseArmor, Math.min(0.75, baseArmor + (e.buffArmor || 0)));
     if (info.type === 'ballistic') dmg *= 1 - Math.max(0, armor - (info.armorPierce || 0) - (e.shredT > 0 ? e.shredAmt : 0));
     const res = def.resist?.[info.type];
     if (res != null) dmg *= res;
-    if (def.weakSpot && info.part === def.weakSpot.part) dmg *= def.weakSpot.mult;
+    const weak = def.weakSpot ? this._weakMult(e, info.part) : 1;
+    dmg *= weak;
+    if (e.bk?.shielded && info.source !== 'debug') {
+      // boss under its generators' shield: almost nothing gets through (tell the shooter why)
+      dmg *= def.kit.shieldResist ?? 0.1; e.domeHit = 1;
+      if (info.point && Math.random() < 0.3) ctx.effects.sparks(info.point, 3, 0x60b8ff);
+      if (e.bk.hitNote <= 0 && (info.source === 'player' || info.source === 'player_safe')) { e.bk.hitNote = 6; ctx.events.emit('notify', { text: `${def.name} is shielded — destroy the pylons first!`, kind: 'warn', duration: 2 }); }
+    }
     if (e.stunTimer > 0) dmg *= 1.15;
     if (e.vulnT > 0) dmg *= 1 + e.vulnAmt;
     if (!(dmg > 0)) {
@@ -217,15 +234,21 @@ export class EnemyManager {
     if (def.blink?.onHit && dmg > e.maxHp * 0.12) e.dodge = true;
     if (dmg > e.maxHp * 0.08 && !e.isBoss) { e.rig.flinch?.(this._localDir(e, info.dir)); e.flinchSeq++; }
     const headshot = !!info.headshot || info.part === 'head';
-    ctx.events.emit('enemy:damaged', { enemy: e, amount: dmg, headshot, crit: !!info.crit, point: info.point, type: info.type, source: info.source });
-    if (info.point && !info.splash) ctx.effects.damageNumber(info.point, dmg, { crit: info.crit, headshot });
+    const crit = !!info.crit || weak > 1.01;   // weak spot hits read as crits (yellow numbers / marker)
+    ctx.events.emit('enemy:damaged', { enemy: e, amount: dmg, headshot, crit, point: info.point, type: info.type, source: info.source });
+    if (info.point && !info.splash) ctx.effects.damageNumber(info.point, dmg, { crit, headshot });
     else if (info.splash) ctx.effects.damageNumber(_v.copy(e.position).setY(e.position.y + e.height), dmg, {});
     if (e.hp <= 0) this._kill(e, info, headshot);
     if ((info.source === 'player' || info.source === 'player_safe') && (!info.dot || !e.alive)) { // damage-over-time ticks stay quiet until the kill
-      ctx.events.emit('hit:marker', { headshot, kill: !e.alive, crit: !!info.crit });
+      ctx.events.emit('hit:marker', { headshot, kill: !e.alive, crit });
       ctx.audio?.play(!e.alive ? 'kill_confirm' : headshot ? 'hit_head' : def.armor > 0.3 && info.type === 'ballistic' ? 'hit_armor' : 'hit_metal');
     }
     return dmg;
+  }
+
+  _dropBoss(e) {
+    const i = this.bosses.indexOf(e); if (i >= 0) this.bosses.splice(i, 1);
+    this.bossAlive = this.bosses[0] || null;
   }
 
   _stopLoop(e, fade = 0.6) { if (e.loop) { e.loop.stop(fade); e.loop = null; } }
@@ -258,7 +281,8 @@ export class EnemyManager {
     if (e.laser) { e.laser.visible = false; }
     this._prepareDeath(e, info.dir || _v.set(0, 0, 1));
     this.dying.push(e);
-    if (this.bossAlive === e) this.bossAlive = null;
+    this._dropBoss(e);
+    if (e.bk) this._bossDied(e);
     const quiet = e.holo || info.quiet;
     if (!quiet) {
       ctx.audio?.play(def.height > 2.5 ? 'robot_death_big' : 'robot_death', { position: e.position });
@@ -418,7 +442,7 @@ export class EnemyManager {
     this.stepTimer -= dt; this.heavyStepT = (this.heavyStepT || 0) - dt;
     this.frame++;
     this._prepareLod();
-    if (this.puppet) { this._groupPass(dt); this._updatePuppets(dt); this._updateZones(dt); this._updateDying(dt); this.fx.update(dt, this.list, this.zones); return; }
+    if (this.puppet) { this._groupPass(dt); this._updatePuppets(dt); this._updateZones(dt); this._updateDying(dt); this.fx.update(dt, this.list, this.zones); this.bfx.update(dt, this.list); return; }
     this._groupPass(dt);
     this._updateZones(dt);
     for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e) this._updateEnemy(e, dt, lane); }
@@ -456,6 +480,7 @@ export class EnemyManager {
     }
     this._updateDying(dt);
     this.fx.update(dt, this.list, this.zones);
+    this.bfx.update(dt, this.list);
   }
 
   _updateDying(dt) {
@@ -514,6 +539,9 @@ export class EnemyManager {
     e.hide = e.mode === 'burrowed' || (e.mode === 'burrow' && e.md.t > e.md.dur * 0.6) ? 1 : (this.zones.length && this._inSmoke(e.position) ? 0.85 : 0);
     e.cloak = Math.max(e.cloakLook, e.hide);
     a.mode = e.mode === 'chargeup' ? '' : e.mode; a.modeT = 0;
+    // egg pods hatch; scripted bosses (bossBrain.js) drive themselves during intro / stagger / locking moves
+    if (def.hatch && this._hatchStep(e, dt)) return;
+    if (e.bk && this._bossStep(e, dt, lane)) { this._finish(e, dt); return; }
 
     // airborne leaps finish even when stunned
     if (e.mode === 'leap') { this._modeStep(e, dt, lane); this._finish(e, dt); return; }
@@ -558,7 +586,7 @@ export class EnemyManager {
     const planted = def.static || e.mode === 'deployed' || e.channelT > 0 && atk.type !== 'pull';
 
     // --- movement intent in lane space
-    const speed = planted ? 0 : def.speed * (1 + (e.buffSpd || 0)) * (e.windup > 0 || e.burstLeft > 0 || e.channelT > 0 ? 0.15 : 1) * (e.slowT > 0 ? 1 - e.slowAmt : 1);
+    const speed = planted ? 0 : def.speed * (e.speedMul || 1) * (1 + (e.buffSpd || 0)) * (e.windup > 0 || e.burstLeft > 0 || e.channelT > 0 ? 0.15 : 1) * (e.slowT > 0 ? 1 - e.slowAmt : 1);
     let wantDist = e.pathDist + 50, wantLat = e.lateral;
     const range = atk.range ?? 2;
     const stopRange = def.preferredRange ? Math.min(def.preferredRange, range * 0.9) : range * 0.8;
@@ -940,7 +968,7 @@ export class EnemyManager {
     // LOD: far / off-screen rigs animate at a lower rate; shadows + decals only up close
     e.animAcc += dt;
     const lod = this._lodOf(e);
-    if (lod <= 1 || ((this.frame + e.id) % lod) === 0 || a.state === 'windup' || (e.mode && e.mode !== 'deployed' && e.mode !== 'burrowed')) { e.rig.update(e.animAcc, a); e.animAcc = 0; }
+    if (lod <= 1 || e.isBoss || ((this.frame + e.id) % lod) === 0 || a.state === 'windup' || (e.mode && e.mode !== 'deployed' && e.mode !== 'burrowed')) { e.rig.update(e.animAcc, a); e.animAcc = 0; }
     // hit spheres are resolved lazily (hitCentersOf) — only robots a ray/shot actually
     // reaches pay for a matrix update; the renderer updates the rest once per frame anyway
     e.hitDirty = true;
@@ -1002,9 +1030,15 @@ export class EnemyManager {
         e.atkSeq, e.flinchSeq, (e.isBoss ? 1 : 0) | (laser ? 2 : 0) | (e.stunTimer > 0 ? 4 : 0),
         laser ? q2(laser.getX(1)) : 0, laser ? q2(laser.getY(1)) : 0, laser ? q2(laser.getZ(1)) : 0,
         Math.max(0, NET_MODES.indexOf(a.mode || '')), q2(a.modeT || 0), (e.buffColor ? 1 : 0) | (e.holo ? 4 : 0) | (e.buffColor === 0x60ff40 ? 2 : 0), q2(e.upX), q2(e.upZ)]);
+      // scripted bosses: [26 phase, 27 bflags (1 weak open, 2 shielded, 4 untargetable), 28 move (BOSS_MOVES), 29 stage, 30 moveT]
+      if (e.bk) out[out.length - 1].push(e.bk.phase, (e.bk.weakOpen ? 1 : 0) | (e.bk.shielded ? 2 : 0) | (e.untargetable ? 4 : 0), e.bk.moveIdx, e.bk.stageIdx, q2(e.bk.moveT));
     }
     return out;
   }
+  /** Host: replicated boss telegraphs (bossFx.js rows). */
+  netTelegraphs() { return this.bfx.netRows(); }
+  /** Client: mirror the host's boss telegraphs. */
+  netApplyTelegraphs(rows) { if (this.puppet) this.bfx.applyNet(Array.isArray(rows) ? rows : []); }
   /** Host: replicated ground zones that have no Effects visual of their own (acid pools). */
   netZones() {
     const out = [];
@@ -1070,7 +1104,13 @@ export class EnemyManager {
         if (xf & 4 && !e.holo) { e.holo = true; this.fx.makeHolo(e.rig); this._stopLoop(e, 0.05); }
         n.upX = nz(r[24]); n.upZ = nz(r[25]);
       }
-      if (e.isBoss) this.bossAlive = e;
+      if (e.bk && r.length >= 31) {
+        const bk = e.bk, ph = r[26] | 0, f = r[27] | 0;
+        if (ph !== bk.phase && e.def.kit.phases[ph]) { bk.phase = ph; e.rig.setPhase?.(ph); for (let i = 0; i <= ph; i++) e.armorNow = e.def.kit.phases[i].armor ?? e.armorNow; }
+        bk.weakOpen = !!(f & 1); bk.shielded = !!(f & 2); n.untarget = !!(f & 4);
+        bk.moveIdx = r[28] | 0; bk.stageIdx = r[29] | 0; bk.moveT = nz(r[30]);
+      }
+      if (e.isBoss && !this.bosses.includes(e)) { this.bosses.push(e); this.bossAlive = this.bosses[0]; }
     }
     for (const e of [...this.list]) if (!seen.has(e.id)) this.netKill(e.id, null);
   }
@@ -1086,7 +1126,7 @@ export class EnemyManager {
     if (e.laser) e.laser.visible = false;
     this._prepareDeath(e, dir || _v.set(Math.sin(e.yaw + Math.PI), 0, Math.cos(e.yaw + Math.PI)));
     this.dying.push(e);
-    if (this.bossAlive === e) this.bossAlive = null;
+    this._dropBoss(e);
     if (!e.holo) this.ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
   }
 
@@ -1111,7 +1151,8 @@ export class EnemyManager {
         a.aimYaw = n.aimYaw || 0; a.aimPitch = n.aimPitch || 0; a.attackT = n.attackT || 0;
         a.stunned = a.state === 'stunned';
         e.mode = n.mode || ''; a.mode = e.mode; a.modeT = n.modeT || 0;
-        e.untargetable = e.mode === 'burrowed';
+        e.untargetable = e.mode === 'burrowed' || !!n.untarget;
+        if (e.bk) { const bk = e.bk; a.phase = bk.phase; a.move = BOSS_MOVES[bk.moveIdx] || ''; a.moveStage = BOSS_STAGES[bk.stageIdx] || ''; a.moveT = bk.moveT; a.weakOpen = bk.weakOpen; a.shielded = bk.shielded; }
         e.upX = n.upX || 0; e.upZ = n.upZ || 0;
         e.buffColor = n.buffed || 0;
         if (n.laser) this._drawLaserTo(e, _w.set(n.lx, n.ly, n.lz), e.def.attack.type === 'beam' ? a.attackT : 1);
@@ -1142,10 +1183,13 @@ export class EnemyManager {
       return -1;
     }
     let dmg = amount;
-    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, def.armor - (info.armorPierce || 0));
+    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, (e.armorNow ?? def.armor) - (info.armorPierce || 0));
     const res = def.resist?.[info.type];
     if (res != null) dmg *= res;
-    if (def.weakSpot && info.part === def.weakSpot.part) dmg *= def.weakSpot.mult;
+    const weak = def.weakSpot ? this._weakMult(e, info.part) : 1;
+    dmg *= weak;
+    if (e.bk?.shielded) { dmg *= def.kit.shieldResist ?? 0.1; e.domeHit = 1; }
+    if (weak > 1.01) info = { ...info, crit: true };
     const wasAlive = e.hp > 0;
     e.hp -= dmg;
     e.hitFlash = 1;
@@ -1170,9 +1214,10 @@ export class EnemyManager {
   dispose() {
     for (const e of [...this.list, ...this.dying]) { this._stopLoop(e, 0.1); e.rig.dispose(); if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); } }
     this.fx.dispose();
+    this.bfx.dispose();
     this.ctx.scene.remove(this.group);
     this.list = []; this.dying = []; this.byId.clear(); this.zones = [];
   }
 }
 
-Object.assign(EnemyManager.prototype, AbilityMethods);
+Object.assign(EnemyManager.prototype, AbilityMethods, BossMethods);

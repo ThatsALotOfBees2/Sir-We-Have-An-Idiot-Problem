@@ -1,6 +1,7 @@
 // Rounds, spawning budget, intermissions, victory. Contract: ARCHITECTURE.md.
 import { BALANCE } from '../data/balance.js';
 import { ENEMIES, REGULAR_ENEMY_IDS } from '../data/enemies.js';
+import { bossesForRound } from '../data/bosses.js';
 import { weightedPick, lerp, clamp } from '../core/utils.js';
 
 export class WaveDirector {
@@ -13,6 +14,8 @@ export class WaveDirector {
     this.queue = [];
     this.spawnT = 0;
     this.isBossRound = false;
+    this.usedBosses = new Set();   // bosses fought this run (rotation without repeats)
+    this.roundBosses = [];
     this._lastTick = 99;
     // co-op client: state mirrors the host (applyNet); no local spawning/announcements
     this.remote = !!ctx.net?.isClient;
@@ -65,8 +68,11 @@ export class WaveDirector {
     q.sort((a, b) => ENEMIES[a].threat - ENEMIES[b].threat + (Math.random() - 0.5) * 6);
     this.isBossRound = round % BALANCE.bossEvery === 0;
     if (this.isBossRound) {
-      const bosses = round >= 20 && round === this.totalRounds ? ['titan', 'overseer'] : round >= 20 ? ['overseer'] : ['titan'];
-      q.splice(Math.floor(q.length * 0.4), 0, ...bosses);
+      // rotation (data/bosses.js): a different boss each boss round, two at once on the final round of 20+ round maps
+      const bosses = bossesForRound(round, this.totalRounds, this.usedBosses);
+      this.roundBosses = bosses;
+      q.splice(Math.floor(q.length * 0.35), 0, bosses[0]);
+      if (bosses[1]) q.splice(Math.floor(q.length * 0.6), 0, bosses[1]);
     }
     // mini-bosses: guaranteed on their round, with a boss bar ('*' = spawn as boss)
     for (const id of REGULAR_ENEMY_IDS) if (ENEMIES[id].miniBossRound === round) q.splice(Math.floor(q.length * 0.55), 0, '*' + id);
@@ -82,7 +88,8 @@ export class WaveDirector {
     ctx.audio?.play('round_start');
     const count = this.queue.reduce((n, q) => n + (ENEMIES[q[0] === '*' ? q.slice(1) : q]?.pack || 1), 0);
     ctx.events.emit('round:start', { round: this.round, totalRounds: this.totalRounds, isBoss: this.isBossRound, budget: count });
-    ctx.events.emit('announce', { title: `ROUND ${this.round}`, subtitle: this.isBossRound ? 'WARNING: BOSS INBOUND' : `${count} robots detected`, kind: this.isBossRound ? 'boss' : 'info' });
+    const bossNames = this.isBossRound ? this.roundBosses.map((id) => ENEMIES[id]?.name || id).join(' + ') : '';
+    ctx.events.emit('announce', { title: `ROUND ${this.round}`, subtitle: this.isBossRound ? `WARNING: ${this.roundBosses.length > 1 ? 'TWO BOSSES' : 'BOSS'} INBOUND — ${bossNames.toUpperCase()}` : `${count} robots detected`, kind: this.isBossRound ? 'boss' : 'info' });
     if (this.isBossRound) { ctx.audio?.play('boss_warning'); ctx.audio?.playMusic?.('boss'); }
   }
 
@@ -161,7 +168,8 @@ export class WaveDirector {
       else if (!d.maxAlive || alive < d.maxAlive) {
         this.queue.shift();
         if (mini) {
-          ctx.events.emit('announce', { title: d.name.toUpperCase(), subtitle: `WARNING: ${d.role.toUpperCase()} INBOUND`, kind: 'boss' });
+          // scripted mini-bosses announce themselves on spawn (bossBrain _bossInit)
+          if (!d.kit) ctx.events.emit('announce', { title: d.name.toUpperCase(), subtitle: `WARNING: ${d.role.toUpperCase()} INBOUND`, kind: 'boss' });
           ctx.audio?.play('boss_warning');
         }
         const n = d.pack || 1;

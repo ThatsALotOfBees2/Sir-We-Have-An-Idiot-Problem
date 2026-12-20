@@ -382,6 +382,9 @@ export class Game {
           extra.push(r.root);
         } catch { /* skip */ }
       }
+      // boss telegraphs / generator links / shield shells (game/bossFx.js): one of each mesh kind
+      const bfx = this.ctx.enemies?.bfx;
+      if (bfx) { const gp = cam.position.clone().addScaledVector(fwd, 12); gp.y = this.ctx.world?.groundHeight?.(gp.x, gp.z) ?? 0; const g = bfx.prewarmGroup(gp); extra.push(g); }
       this.prewarmBuildMs = Math.round(performance.now() - t0);
       await pipeline.prewarm(extra);
     } finally {

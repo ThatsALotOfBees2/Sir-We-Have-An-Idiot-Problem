@@ -204,9 +204,15 @@ export class Minimap {
       const ep = e.position;
       if (Math.abs(ep.x - p.x) > lim || Math.abs(ep.z - p.z) > lim) continue;
       if (e.isBoss) {
-        const r = 7 * a * px;
+        const r = (e.def.kit && e.def.boss ? 9 : 7) * a * px;
         g.beginPath(); g.moveTo(ep.x, ep.z - r); g.lineTo(ep.x + r, ep.z); g.lineTo(ep.x, ep.z + r); g.lineTo(ep.x - r, ep.z); g.closePath();
         g.fill(); g.lineWidth = 0.8 * a * px; g.stroke();
+        if (e.def.kit) {
+          // scripted boss: pulsing ring (blue while shielded) + its real footprint
+          g.save(); g.strokeStyle = e.bk?.shielded ? '#7cc4ff' : col.hostile; g.lineWidth = 1.2 * a * px;
+          g.globalAlpha = 0.5 + 0.4 * Math.sin(this.time * 6);
+          g.beginPath(); g.arc(ep.x, ep.z, r * 1.6 + Math.max(0, e.radius - r), 0, Math.PI * 2); g.stroke(); g.restore();
+        }
       } else if (e.flying) {
         const r = 3 * a * px;
         g.beginPath(); g.moveTo(ep.x, ep.z - r); g.lineTo(ep.x + r, ep.z); g.lineTo(ep.x, ep.z + r); g.lineTo(ep.x - r, ep.z); g.closePath(); g.fill();
@@ -215,6 +221,19 @@ export class Minimap {
         g.beginPath(); g.arc(ep.x, ep.z, (e.def.threat >= 8 ? 3.6 : 2.6) * a * px, 0, Math.PI * 2); g.fill();
         g.globalAlpha = 1;
       }
+    }
+    // boss telegraphs (game/bossFx.js): where the next big hit lands
+    const tele = ctx.enemies.bfx?.list;
+    if (tele?.length) {
+      g.save(); g.strokeStyle = col.hostile; g.fillStyle = col.hostile; g.lineWidth = 1 * a * px;
+      for (const t of tele) {
+        if (t.done || Math.abs(t.x - p.x) > lim || Math.abs(t.z - p.z) > lim) continue;
+        const k = Math.min(1, t.t / Math.max(0.01, t.dur));
+        g.globalAlpha = 0.25 + 0.35 * k;
+        if (t.shape === 0 || t.shape === 2) { g.beginPath(); g.arc(t.x, t.z, t.a, 0, Math.PI * 2); g.stroke(); if (t.shape === 0) { g.globalAlpha *= 0.5; g.fill(); } }
+        else if (t.shape === 1) { g.beginPath(); g.moveTo(t.x, t.z); g.lineTo(t.x + Math.sin(t.a) * t.b, t.z + Math.cos(t.a) * t.b); g.lineWidth = Math.max(1, t.c) * a * px * 0.5; g.stroke(); g.lineWidth = 1 * a * px; }
+      }
+      g.restore();
     }
     // co-op squad-mates (avatars exist on host and clients alike): blue arrows
     const avatars = ctx.net?.avatars?.map;

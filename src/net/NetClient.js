@@ -42,6 +42,7 @@ export class NetClient extends NetGame {
         else this.clockOff += (est - this.clockOff) * (est > this.clockOff ? 0.25 : 0.03);
         ctx.enemies.netApply?.(m.e, num(m.tm));
         ctx.enemies.netApplyZones?.(Array.isArray(m.z) ? m.z : []);
+        ctx.enemies.netApplyTelegraphs?.(Array.isArray(m.tg) ? m.tg : []);
         break;
       }
       case 'k': ctx.enemies.netKill?.(m.id, null);

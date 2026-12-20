@@ -1,6 +1,7 @@
 // Standalone model viewer for visual QA (viewer.html). Not shipped in the game.
 //   viewer.html?kind=robot&id=tank&state=walk&t=1.2&yaw=35&pitch=12&dist=8
 //   viewer.html?kind=robots                 (line-up of every robot; &ids=a,b,c for a subset)
+//   viewer.html?kind=robot&id=citadel&phase=2&move=ring&stage=tele&mt=0.6   (boss phase / move pose)
 //   viewer.html?kind=weapon&id=ar_warden    (world model)
 //   viewer.html?kind=viewmodel&id=sg_breaker&state=reload&t=0.6
 //   viewer.html?kind=prop&id=gate           (see PROP_FACTORIES in models/props.js)
@@ -78,7 +79,10 @@ async function setup() {
       x += w / 2 + 0.6;
       shadows(rig.root);
       group.add(rig.root);
-      const anim = { mode: P.get('mode') || '', modeT: parseFloat(P.get('modeT') || '0.5'), state, speed: state === 'walk' ? 3 : state === 'run' ? 7 : 0, moving: state === 'walk' || state === 'run', attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, time: 0, stunned: state === 'stunned' };
+      const anim = { mode: P.get('mode') || '', modeT: parseFloat(P.get('modeT') || '0.5'), state, speed: state === 'walk' ? 3 : state === 'run' ? 7 : 0, moving: state === 'walk' || state === 'run', attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, time: 0, stunned: state === 'stunned',
+        // bosses (data/bosses.js kit): &phase=N &move=ring|beam|... &stage=tele|act &mt=0..1 (moveT) &weak=1 &shield=1
+        phase: +(P.get('phase') || 0), move: P.get('move') || '', moveStage: P.get('stage') || (P.get('move') ? 'act' : ''), moveT: parseFloat(P.get('mt') || '0.5'), weakOpen: P.get('weak') === '1', shielded: P.get('shield') === '1' };
+      if (anim.phase) rig.setPhase?.(anim.phase);
       if (state === 'attack') rig.attack?.();
       if (state === 'die') rig.die?.(new THREE.Vector3(0, 0, -1));
       updaters.push((dt) => { anim.time += dt; if (state === 'attack') anim.attackT = (anim.time % 1.2) / 1.2; rig.update(dt, anim); });
