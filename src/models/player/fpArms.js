@@ -315,5 +315,6 @@ export class FPArms {
     }
   }
 
-  dispose() { this.root.removeFromParent(); }
+  /** Geometry / materials are shared with the template; only the cloned skeleton's bone texture is ours. */
+  dispose() { this.root.removeFromParent(); this.mesh.skeleton.dispose(); }
 }
