@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 const _a = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Vector3();
 const _g = new THREE.Vector3(), _gp = new THREE.Vector3(), _h = new THREE.Vector3(), _hv = new THREE.Vector3();
+// hard cap on live projectiles (one Mesh each): past it the oldest enemy / cosmetic bolt is dropped
+const MAX_PROJECTILES = 1000;
 
 export class Projectiles {
   constructor(ctx) {
@@ -29,6 +31,11 @@ export class Projectiles {
       // co-op: cosmetic = replica of a projectile simulated elsewhere (no damage, no splash)
       cosmetic: !!o.cosmetic,
     };
+    if (this.list.length >= MAX_PROJECTILES) {
+      // spawn() can run inside update()'s loop (cluster impacts): mark it, update() splices it out
+      const q = this.list.find((x) => x.alive && (x.team === 'enemy' || x.cosmetic));
+      if (q) { q.alive = false; q.dropped = true; this.group.remove(q.mesh); }
+    }
     const visScale = { bolt: 0.12, shell: 0.25, grenade: 0.12, rocket: 0.18, plasma: 0.18, mortar: 0.3, frag: 0.1 }[p.visual] || 0.12;
     const mesh = new THREE.Mesh(this.geo, this._mat(o.color ?? 0xff4040));
     mesh.scale.set(visScale, visScale, p.visual === 'bolt' ? visScale * 4 : visScale);
@@ -73,6 +80,7 @@ export class Projectiles {
     const ctx = this.ctx;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i];
+      if (p.dropped) { this.list.splice(i, 1); continue; }
       p.t += dt;
       if (p.stuck) { // sticky round: rides its robot (or sits on the wall) until its fuse runs out
         if (p.stuckTo?.alive) p.position.copy(p.stuckTo.position).add(p.stickOff);

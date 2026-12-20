@@ -16,6 +16,7 @@ export function createPlaceholderRobot(typeId) {
   const body = new THREE.Group();
   root.add(body);
   const mat = new THREE.MeshStandardMaterial({ color: COLORS[def.id] || 0x888888, metalness: 0.6, roughness: 0.5 });
+  const mats = [mat]; // own materials, disposed by list (hologram decoys swap the meshes' materials)
   const h = def.height, r = def.radius;
   const baseY = def.flying ? 0 : 0;
   let torso;
@@ -47,7 +48,9 @@ export function createPlaceholderRobot(typeId) {
   eye.position.set(0, 0, r * 0.46);
   head.add(eye);
   if (def.shield) {
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(r * 2.2, h * 0.8, 0.12), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.8, roughness: 0.3 }));
+    const shMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.8, roughness: 0.3 });
+    mats.push(shMat);
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(r * 2.2, h * 0.8, 0.12), shMat);
     sh.position.set(0, h * 0.45, r * 1.1);
     body.add(sh);
     root.userData.shieldMesh = sh;
@@ -98,7 +101,7 @@ export function createPlaceholderRobot(typeId) {
     flinch() { flinchT = 1; },
     die() { dying = true; deathT = 0; return 1.6; },
     setShield(hp01) { const sh = root.userData.shieldMesh; if (sh) sh.visible = hp01 > 0; },
-    dispose() { root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (!o.material.userData.shared) o.material.dispose(); } }); },
+    dispose() { root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); for (const m of mats) m.dispose(); },
   };
   rig.placeholder = true;
   return rig;
