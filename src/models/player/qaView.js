@@ -1,6 +1,6 @@
 // Dev-only third-person soldier viewer (qa.html without ?bake). Drives the real PROP_FACTORIES.soldier rig.
 //   qa.html?st=run&cam=q34&w=ar_warden&t=1.2&variant=b      one pose (state presets below, or s={json})
-//   window.api.shot({st, cam, w, t, variant, s})              re-pose from Playwright (returns when rendered)
+//   window.api.shot({st, cam, w, t, variant, s, accent, seq})              re-pose from Playwright (returns when rendered)
 //   cam: front | q34 | side | back | ots (co-op spectate camera) | hand | handL | face
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -46,9 +46,9 @@ export async function runViewer(P, info) {
   const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.02, 200);
 
   let rig = null;
-  async function shot({ st = 'idle', cam = 'q34', w = 'ar_warden', t = 1.2, variant = 'a', s = {}, yaw = 0, nogun = false } = {}) {
+  async function shot({ st = 'idle', cam = 'q34', w = 'ar_warden', t = 1.2, variant = 'a', s = {}, yaw = 0, nogun = false, accent, seq } = {}) {
     if (rig) { rig.dispose(); rig.root.removeFromParent(); }
-    rig = soldier({ variant });
+    rig = soldier({ variant, accentIndex: accent });
     scene.add(rig.root);
     rig.root.rotation.y = yaw;
     rig.setWeapon(w);
@@ -56,7 +56,10 @@ export async function runViewer(P, info) {
     await new Promise((r) => setTimeout(r, 50));   // weapon module import
     const state = { aimPitch: 0, speed: 0, moving: false, ...(STATES[st] || {}), ...s };
     const step = 1 / 60;
-    for (let k = 0; k < t; k += step) { state.time = k; rig.update(step, state); }
+    // seq: [[seconds, {state overrides}], ...] played after the base state (transitions: landing, hits, turns)
+    let k = 0;
+    for (; k < t; k += step) { state.time = k; rig.update(step, state); }
+    for (const [dur, o] of seq || []) { Object.assign(state, o); for (let e = 0; e < dur; e += step, k += step) { state.time = k; if (o.yawRate) rig.root.rotation.y += o.yawRate * step; rig.update(step, state); } }
     rig.root.updateMatrixWorld(true);
     if (nogun) rig.root.getObjectByName('gunHolder')?.children.forEach((c) => { c.visible = false; });
     frame(cam, state);
@@ -102,7 +105,7 @@ export async function runViewer(P, info) {
       camera.position.copy(tgt).add(o); camera.fov = 30;
       camera.up.set(0, 1, 0).transformDirection(gh.matrixWorld); camera.lookAt(tgt); camera.up.set(0, 1, 0);
     } else if (cam === 'face') {
-      const h = B('Bip01_Head').getWorldPosition(new THREE.Vector3()); h.y += 0.02;
+      const hb = B('Bip01_Head') || B('head'); const h = hb.getWorldPosition(new THREE.Vector3()); h.y += hb.name === 'head' ? 0.15 : 0.02;
       camera.fov = 25; place(-0.5, 1.4, h.y + 0.1, h);
     }
     camera.aspect = innerWidth / innerHeight;

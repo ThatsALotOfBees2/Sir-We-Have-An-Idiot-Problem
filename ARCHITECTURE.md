@@ -463,7 +463,7 @@ src/net/NetSession.js    lobby + roster + message routing; survives menu <-> gam
 src/net/NetGame.js       base of the in-game controllers (avatars, fx, own player state, roster)
 src/net/NetHost.js       host controller: streams the simulation, applies client requests
 src/net/NetClient.js     client controller: puppets, requests, mirrors
-src/net/Avatars.js       remote players (PROP_FACTORIES.soldier({variant}) — robot trooper by default; Rocketbox soldier a/b by pid with ?models=real) + nameplates
+src/net/Avatars.js       remote players (PROP_FACTORIES.soldier({variant, accentIndex}) — robot trooper by default, per-pid accent colour, hp01 for hit flinches; Rocketbox soldier a/b by pid with ?models=real) + nameplates
 src/net/NetFx.js         cosmetic replication (effects, positional sounds, projectiles, beacons)
 src/net/NetDeployables.js client puppets of turrets / mines / barricades / domes / pods / drones
 src/net/supply.js        supply-panel purchases shared by solo, host and client requests
@@ -619,7 +619,8 @@ Camera: stride-locked head bob, spring landing dip scaled by fall speed, FOV +6 
 strafe roll, slide eye height ≈ 0.87 m with a lean. Sounds: `slide` (scrape), `jump`, `land`, `footstep`.
 
 ### D. Viewmodel + gun handling (owner: GUN-ANIM) — `models/weapons/{rig,hands,anim,reloads}.js`, `game/WeaponSystem.js`
-Articulated gloved hands fitted to each gun by a contact solver (`rig.nodes.gripR/gripL`), 2-bone arm IK.
+Articulated robot hands (tan plated fingers, steel joints, armoured mechanical forearms with a cyan light strip, matching the
+third-person trooper; material remap `ROBOT` in hands.js) fitted to each gun by a contact solver (`rig.nodes.gripR/gripL`), 2-bone arm IK.
 Skinned realistic arms (`models/player/fpArms.js`, Rocketbox gloves + sleeves from `public/models/player/arms.glb`)
 replace the procedural robot hand/arm meshes once loaded, opt-in with `?models=real` (default keeps the procedural ones): the hand skeleton is
 measured from the bind pose and passed to `fitGrip(opts, side, skel)`, the rig's Hand objects become mesh-less joint
@@ -658,7 +659,12 @@ soldier (`models/player/soldierRig.js`: `soldier_a|b.glb` + `anims.json` clips b
 `player/qa.html?bake=1`; AnimationMixer state machine idle/walk/run/sprint/crouch/slide/jump/death with
 speed-matched playback, legs turned to the travel direction, aim pitch on the spine, gun in the right hand,
 2-bone IK arms + finger grip) when the assets load. `player/qa.html`
-(no params) is the pose viewer (`window.api.shot({st, cam})`). The fallback trooper has rough versions.
+(no params) is the pose viewer (`window.api.shot({st, cam, accent, seq})`; `seq` plays timed state changes for
+transitions). The robot trooper (soldierProc.js): T-visor helmet with a scanner sweep, pauldrons, chest reactor core,
+power pack with twin thrusters (fire in the air / slide / sprint), accent light strips in the player's colour
+(TROOPER_ACCENTS). Motion: directional legs (strafe / backpedal, torso keeps the aim), planted feet + step-to-turn,
+lean into acceleration and bank into turns, landing squash, hit flinch + sparks, relaxed low-ready and idle fidgets
+(look-around, weapon check), boot-up visor on spawn, shutdown death (visor flickers out, sparks, knees buckle).
 
 ### Tests
 `scripts/smoke.mjs <url> <outDir>` adds: movement (sprint → tac sprint → slide → slide-jump), gun handling

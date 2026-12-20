@@ -82,12 +82,15 @@ function fallbackSoldier() {
 }
 
 /** Stable 0/1 model variant per player id (numbers by parity, strings by a small hash). */
-function pidVariant(pid) {
-  if (typeof pid === 'number') return Math.abs(Math.round(pid)) % 2;
+function pidHash(pid) {
+  if (typeof pid === 'number') return Math.abs(Math.round(pid));
   let h = 0;
   for (const ch of String(pid)) h = (h * 31 + ch.charCodeAt(0)) | 0;
-  return Math.abs(h) % 2;
+  return Math.abs(h);
 }
+function pidVariant(pid) { return pidHash(pid) % 2; }
+/** Stable accent-colour index per player id (trooper glow trim / visor). */
+function pidAccent(pid) { return (pidHash(pid) * 7 + 3) % 6; }
 
 function makeNameplate() {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
@@ -128,7 +131,7 @@ export class Avatars {
 
   _create(pid) {
     let rig = null;
-    try { rig = PROP_FACTORIES.soldier ? PROP_FACTORIES.soldier({ variant: pidVariant(pid) }) : null; } catch (e) { console.warn('[net] soldier prop failed, using fallback', e); }
+    try { rig = PROP_FACTORIES.soldier ? PROP_FACTORIES.soldier({ variant: pidVariant(pid), accentIndex: pidAccent(pid) }) : null; } catch (e) { console.warn('[net] soldier prop failed, using fallback', e); }
     if (!rig?.root) rig = fallbackSoldier();
     const plate = makeNameplate();
     plate.sprite.position.y = 2.25;
@@ -200,6 +203,7 @@ export class Avatars {
       const slide = ms === 'slide', tacSprint = ms === 'tacsprint';
       a.rig.update?.(dt, {
         speed, moving: speed > 0.4, moveYaw, aimPitch: a.pitch, firing: a.firingT > 0, crouch: !!st.cr, dead: !st.a, time: this.time,
+        hp01: num(st.hp) / Math.max(1, num(st.mhp, 100)),
         sprint: tacSprint || ms === 'sprint' || (st.ms === undefined && speed > 7), tacSprint, slide, air: ms === 'air', moveState: ms,
       });
       a.plate.draw(a.name, num(st.hp) / Math.max(1, num(st.mhp, 100)), !!st.a);
