@@ -9,6 +9,11 @@ export const WEAPON_SOUND = {
   arc_tesla: 'arc', gl_thumper: 'grenade_launcher', rail_lance: 'railgun', p_sidekick: 'pistol', rv_magnum: 'revolver',
   mp_stinger: 'machine_pistol', sg_sawedoff: 'sawedoff', rl_hammer: 'rocket',
 };
+// armory guns name their fire sound in data (def.sound); remote squad-mates use the same table (net/Avatars.js)
+for (const w of Object.values(WEAPONS)) if (w.sound && !WEAPON_SOUND[w.id]) WEAPON_SOUND[w.id] = w.sound;
+const _sndOpt = { pitch: 1, volume: 1 };
+const _bv = new THREE.Vector3(), _bn = new THREE.Vector3(), _bo = new THREE.Vector3(), _bd = new THREE.Vector3(), _bt = new THREE.Vector3();
+const RICOCHET_CONE = Math.cos(26 * Math.PI / 180);
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _dir = new THREE.Vector3(), _end = new THREE.Vector3(), _m = new THREE.Vector3(), _mv = new THREE.Vector3();
 const _rs = { x: 0, y: 0 };
 const _muzzle = new THREE.Vector3();
@@ -43,7 +48,9 @@ export class WeaponSystem {
     this.adsAmount = 0; this.zoom = 1; this.viewmodelFov = 62; this.sensitivityMult = 1;
     this.scopeActive = false;
     this.bloom = 0; // extra spread from sustained fire
-    this.triggerHeld = false; this.burstLeft = 0;
+    this.triggerHeld = false; this.burstLeft = 0; this.burstT = 0; this.burstSlot = null;
+    this.burns = new Map();   // enemy -> { dps, left, acc } (incendiary damage over time)
+    this.lock = null; this.lockT = 0; this.spinLoop = null;
     this.time = 0;
     // handling state (contract D)
     this.sprintOutLeft = 0;      // seconds until the gun is back up after a sprint ends
@@ -66,7 +73,7 @@ export class WeaponSystem {
   _makeSlot(id) {
     const def = WEAPONS[id];
     const s = this.ctx.mods.stats;
-    return { def, ammo: Math.round(def.magSize * s.magSizeMult), reserve: Math.round(def.reserveAmmo * s.ammoReserveMult), heat: 0, overheated: false, charge: 0, rig: null };
+    return { def, ammo: Math.round(def.magSize * s.magSizeMult), reserve: Math.round(def.reserveAmmo * s.ammoReserveMult), heat: 0, overheated: false, charge: 0, spin: 0, lastSoundAt: -9, rig: null };
   }
   get current() { return this.slots[this.index]; }
   magSize(slot = this.current) { return Math.round(slot.def.magSize * this.ctx.mods.stats.magSizeMult); }
@@ -95,7 +102,8 @@ export class WeaponSystem {
     this.reloading = false;
     this.pumpAudioT = 0;
     this.switchLeft = instant ? 0 : handlingOf(slot.def).drawTime;
-    slot.charge = 0;
+    slot.charge = 0; slot.spin = 0; this.burstLeft = 0; this.lock = null; this.lockT = 0;
+    this._stopSpinLoop();
     this.ctx.audio?.play('equip');
     this.ctx.events.emit('weapon:switched', { slot: i, weaponId: slot.def.id });
   }
@@ -182,7 +190,7 @@ export class WeaponSystem {
     const aimRaw = canAct && input.is('aim');
     if (firePressedRaw) this.fireBuffer = 0.3;
     // firing or aiming while sprinting breaks the sprint; the gun needs sprintOutTime to come back up
-    if (player.sprinting && (firePressedRaw || (fireHeldRaw && def.fireMode === 'auto') || aimRaw) && !this.reloading) player.breakSprint?.();
+    if (player.sprinting && (firePressedRaw || (fireHeldRaw && (def.fireMode === 'auto' || def.fireMode === 'beam')) || aimRaw) && !this.reloading) player.breakSprint?.();
     const sprinting = !!player.sprinting;
     if (this._wasSprint && !sprinting) this.sprintOutLeft = this._wasTac ? H.tacSprintOutTime : H.sprintOutTime;
     if (sprinting) this.sprintOutLeft = Math.max(this.sprintOutLeft, 0.0001);
@@ -240,25 +248,57 @@ export class WeaponSystem {
     // fire (allowed while sliding; never while sprinting, holstering/drawing, during sprint-out or with the gun pulled back from a wall)
     const fireHeld = fireHeldRaw && !this.inspecting;
     // semi/pump: a buffered tap fires on its own; auto/charge still need the trigger held
-    const semiLike = def.fireMode === 'semi' || def.fireMode === 'pump';
+    const semiLike = def.fireMode === 'semi' || def.fireMode === 'pump' || def.fireMode === 'burst';
     const firePressed = (firePressedRaw || (this.fireBuffer > 0 && (fireHeldRaw || (semiLike && canAct && this._tapQueued)))) && !this.inspecting;
     const ready = this.cooldown <= 0 && !this.reloading && this.switchLeft <= 0 && this.pendingSlot === null && !sprinting && this.sprintOutLeft <= 0 && !lowered;
+    const canShoot = def.usesHeat ? !slot.overheated : slot.ammo > 0;
+    this._updateLock(def, dt);
+    // spin-up (rotary / e-drive guns): spin builds while the trigger (or aim, for the rotary) is held
+    if (def.spinUp) {
+      const wantSpin = (fireHeld || (def.spinMin > 0.2 && aimRaw)) && !this.reloading && this.pendingSlot === null && !sprinting && player.alive;
+      slot.spin = wantSpin ? Math.min(1, slot.spin + dt / def.spinUp) : Math.max(0, slot.spin - dt / (def.spinDown || 0.6));
+      this._spinAudio(def, slot.spin);
+    }
     if (def.fireMode === 'charge') {
-      if (fireHeld && ready && (def.usesHeat ? !slot.overheated : slot.ammo > 0)) {
-        if (slot.charge === 0 && def.id === 'rail_lance') ctx.audio?.play('railgun_charge');
+      if (fireHeld && ready && canShoot) {
+        if (slot.charge === 0) {
+          const cs = def.chargeSound || (def.id === 'rail_lance' ? 'railgun_charge' : null);
+          if (cs) { _sndOpt.pitch = def.chargePitch || 1; _sndOpt.volume = 1; ctx.audio?.play(cs, _sndOpt); }
+        }
         slot.charge = Math.min(1, slot.charge + dt / def.chargeTime);
       } else if (!fireHeld && slot.charge > 0) {
-        if (slot.charge >= 0.999 || def.id === 'arc_tesla') this._fire(slot, slot.charge);
+        if (slot.charge >= 0.999 || def.id === 'arc_tesla' || (def.chargeRelease === 'partial' && slot.charge >= (def.minCharge ?? 0.2))) this._fire(slot, slot.charge);
         slot.charge = 0;
-      }
+      } else if (firePressed && ready && !def.usesHeat && slot.ammo <= 0) { ctx.audio?.play('dry_fire'); this.cooldown = 0.25; this.startReload(); }
       if (def.id === 'arc_tesla' && fireHeld && slot.charge >= 1 && ready && !slot.overheated) { this._fire(slot, 1); slot.charge = 0.01; }
-    } else if (ready && ((def.fireMode === 'auto' && (fireHeld || (this._tapQueued && this.fireBuffer > 0 && canAct && !this.inspecting))) || ((def.fireMode === 'semi' || def.fireMode === 'pump') && firePressed))) {
+    } else if (def.fireMode === 'burst') {
+      if (this.burstLeft <= 0 && ready && firePressed) {
+        this.fireBuffer = 0; this._tapQueued = false;
+        if (canShoot) { this.burstLeft = def.burst?.count || 3; this.burstT = 0; this.burstSlot = slot; }
+        else { ctx.audio?.play('dry_fire'); this.cooldown = 0.25; this.startReload(); }
+      }
+    } else if (ready && (((def.fireMode === 'auto' || def.fireMode === 'beam') && (fireHeld || (this._tapQueued && this.fireBuffer > 0 && canAct && !this.inspecting))) || ((def.fireMode === 'semi' || def.fireMode === 'pump') && firePressed))) {
       this.fireBuffer = 0; this._tapQueued = false;
-      if (slot.ammo > 0) this._fire(slot, 1);
+      if (def.spinUp && slot.spin < (def.spinMin ?? 0.35)) { /* still winding up */ }
+      else if (canShoot) this._fire(slot, 1);
+      else if (def.usesHeat) this.cooldown = 0.1;
       else { ctx.audio?.play('dry_fire'); this.cooldown = 0.25; this.startReload(); }
     } else if (def.reloadPerShell && this.reloading && firePressedRaw && slot.ammo > 0) {
       this.reloading = false;
     }
+    // burst in flight: rounds follow at burst.interval; the next burst waits for 1 / fireRate
+    if (this.burstLeft > 0) {
+      if (this.burstSlot !== slot || this.reloading || this.pendingSlot !== null || !player.alive || sprinting) this.burstLeft = 0;
+      else {
+        this.burstT -= dt;
+        while (this.burstLeft > 0 && this.burstT <= 0) {
+          if (slot.ammo <= 0) { this.burstLeft = 0; break; }
+          this._fire(slot, 1); this.burstLeft--; this.burstT += def.burst?.interval || 0.06;
+        }
+        if (this.burstLeft <= 0) this.cooldown = 1 / (def.fireRate * stats.fireRateMult);
+      }
+    }
+    this._tickBurns(dt);
     if (!fireHeld) this.bloom = damp(this.bloom, 0, 6, dt);
 
     // ---- viewmodel animation state (contract D)
@@ -288,23 +328,34 @@ export class WeaponSystem {
     st.holster = this.pendingSlot !== null ? Math.min(1, this.holsterT / H.holsterTime) : 0;
     st.equipT = 1 - Math.max(0, this.switchLeft) / H.drawTime;
     st.bobPhase = typeof player.stepPhase === 'number' ? player.stepPhase : typeof player.bobT === 'number' ? player.bobT : undefined;
-    st.time = this.time; st.charge = slot.charge; st.heat = slot.heat; st.ammo = slot.ammo; st.magSize = this.magSize();
+    st.time = this.time; st.spin = slot.spin; st.lock = this.lock ? Math.min(1, this.lockT / 0.6) : 0; st.charge = slot.charge; st.heat = slot.heat; st.ammo = slot.ammo; st.magSize = this.magSize();
     st.sprintOut = this.sprintOutLeft > 0 ? this.sprintOutLeft : 0;
     slot.rig.update(dt, st);
   }
 
   _fire(slot, charge) {
     const ctx = this.ctx, def = slot.def, stats = ctx.mods.stats, player = ctx.player;
-    this.cooldown = 1 / (def.fireRate * stats.fireRateMult);
+    this.cooldown = 1 / (def.fireRate * stats.fireRateMult * (def.spinUp ? 0.3 + 0.7 * slot.spin : 1));
     if (def.usesHeat) { slot.heat += def.heatPerShot; if (slot.heat >= 1) { slot.overheated = true; ctx.audio?.play('heat_vent'); } }
     else slot.ammo--;
     ctx.runStats.shotsFired++;
     slot.rig.fire();
-    ctx.audio?.play(WEAPON_SOUND[def.id] || 'rifle');
+    if (!def.soundGap || this.time - slot.lastSoundAt >= def.soundGap) {
+      slot.lastSoundAt = this.time;
+      _sndOpt.pitch = (def.soundPitch || 1) * (def.spinUp ? 0.94 + 0.06 * slot.spin : 1); _sndOpt.volume = def.soundVol || 1;
+      ctx.audio?.play(WEAPON_SOUND[def.id] || 'rifle', _sndOpt);
+    }
     // post-shot acoustic foley: shotgun pump cycle, ejected brass casings, low-ammo mechanical tick
     if (def.fireMode === 'pump' && slot.ammo > 0) {
       this.pumpAudioT = 0.24;
-    } else if (def.damageType === 'ballistic' && def.id !== 'rv_magnum' && def.id !== 'sg_sawedoff') {
+    } else if (def.action === 'bolt') {
+      // manual bolt: lift-pull (with the case flicking out) then the push home
+      if (slot.ammo > 0 && this.casingQueue.length < 4) {
+        const bt = def.boltTime ?? 0.6;
+        this.casingQueue.push({ t: bt * 0.3, sound: 'bolt_cycle', vol: 0.7 });
+        this.casingQueue.push({ t: bt * 0.3 + 0.36, sound: 'shell_brass', vol: 0.32 });
+      }
+    } else if (def.damageType === 'ballistic' && def.id !== 'rv_magnum' && def.id !== 'sg_sawedoff' && !def.id.startsWith('rv_') && !def.casingless) {
       if (this.time - this.lastCasingAt >= 0.14 && this.casingQueue.length < 3) {
         this.casingQueue.push({ t: 0.34 + Math.random() * 0.22, sound: 'shell_brass', vol: 0.28 + Math.random() * 0.14 });
         this.lastCasingAt = this.time;
@@ -325,23 +376,36 @@ export class WeaponSystem {
     ctx.camera.getWorldPosition(_o);
     ctx.camera.getWorldDirection(_d);
     const muzzle = this._muzzleWorld(slot, _d, _muzzle);
-    ctx.effects.muzzleFlash(muzzle, _d, { scale: def.pellets > 1 ? 1.4 : 1, color: def.damageType === 'energy' ? 0x60e0ff : 0xffb050 });
-    if (ctx.net?.isClient) ctx.net.localFx?.('muzzleFlash', muzzle, _d, { scale: def.pellets > 1 ? 1.4 : 1, color: def.damageType === 'energy' ? 0x60e0ff : 0xffb050 });
+    const flashCol = def.flashColor ?? (def.damageType === 'energy' ? def.tracerColor ?? 0x60e0ff : def.damageType === 'fire' ? 0xff7a20 : 0xffb050);
+    const flashScale = def.fireMode === 'beam' ? 0.6 : def.pellets > 1 ? 1.4 : 1;
+    if (def.fireMode !== 'beam' || this.time - (slot.lastFlashAt ?? -9) > 0.09) {
+      slot.lastFlashAt = this.time;
+      ctx.effects.muzzleFlash(muzzle, _d, { scale: flashScale, color: flashCol });
+      if (ctx.net?.isClient) ctx.net.localFx?.('muzzleFlash', muzzle, _d, { scale: flashScale, color: flashCol });
+    }
     const moveSpread = player.moveSpeed01 * 0.02 + (player.grounded ? 0 : 0.03);
     const spread = ((def.spread + moveSpread + this.bloom) * (1 - this.adsAmount) + def.adsSpread * this.adsAmount) * stats.spreadMult;
     this.bloom = Math.min(0.03, this.bloom + def.spread * 0.15);
 
     if (def.projectile) {
       const pr = def.projectile;
-      coneDirection(_d, spread, _dir);
-      ctx.projectiles.spawn({
-        team: 'player', position: muzzle, velocity: _dir.clone().multiplyScalar(pr.speed), gravity: pr.gravity, damage: def.damage * stats.damageMult,
-        type: def.damageType, splashRadius: pr.splashRadius, splashDamage: pr.splashDamage * stats.damageMult, radius: pr.radius, life: pr.life,
-        visual: pr.visual, color: pr.color, source: 'player',
-      });
+      const k = pr.chargeScale ? charge : 1;
+      const target = pr.homing ? (pr.homing.hip ? this._acquire(pr.homing) : this.lock) : null;
+      if (pr.homing && !pr.homing.hip && this.lock) { this.lock = null; this.lockT = 0; }
+      for (let n = 0; n < (def.pellets || 1); n++) {
+        coneDirection(_d, spread, _dir);
+        ctx.projectiles.spawn({
+          team: 'player', position: muzzle, velocity: _dir.clone().multiplyScalar(pr.speed), gravity: pr.gravity, damage: def.damage * stats.damageMult * k,
+          type: def.damageType, splashRadius: pr.splashRadius * (pr.chargeScale ? 0.5 + 0.5 * charge : 1), splashDamage: pr.splashDamage * stats.damageMult * k,
+          radius: pr.radius * (pr.chargeScale ? 0.6 + 0.6 * charge : 1), life: pr.life, visual: pr.visual, color: pr.color, source: 'player',
+          stick: pr.stick, cluster: pr.cluster && { ...pr.cluster, damage: pr.cluster.damage * stats.damageMult }, proximity: pr.proximity,
+          homing: pr.homing && target ? { turn: pr.homing.turn, target } : null,
+        });
+      }
       return;
     }
     if (def.chain) { this._arc(_o, _d, def, muzzle); return; }
+    if (def.fireMode === 'beam') { coneDirection(_d, spread * 0.5, _dir); this._beam(_o, _dir, def, muzzle); return; }
     for (let p = 0; p < def.pellets; p++) {
       coneDirection(_d, spread, _dir);
       this._hitscan(_o, _dir, def, muzzle, def.damage * (def.fireMode === 'charge' ? charge : 1));
@@ -386,10 +450,10 @@ export class WeaponSystem {
     return { mult, headshot, crit };
   }
 
-  _hitscan(origin, dir, def, muzzle, baseDamage) {
+  _hitscan(origin, dir, def, muzzle, baseDamage, bounces = def.ricochet || 0, range = def.range) {
     const ctx = this.ctx, stats = ctx.mods.stats;
-    const wh = ctx.world.raycast(origin, dir, def.range);
-    const maxDist = wh ? wh.distance : def.range;
+    const wh = ctx.world.raycast(origin, dir, range);
+    const maxDist = wh ? wh.distance : range;
     const ignore = _ignore; ignore.clear();
     let pierceLeft = def.pierce, lastPoint = null, hitAny = false;
     while (true) {
@@ -403,6 +467,7 @@ export class WeaponSystem {
         type: def.damageType, headshot, crit, point: eh.point, dir, source: 'player', armorPierce: (def.armorPierce || 0) + stats.armorPierce, part: eh.part,
       });
       hitAny = true;
+      if (dealt > 0 && def.status) this._applyStatus(def.status, eh.enemy);
       ctx.effects.impact(eh.point, eh.normal || null, eh.part === 'shield' ? 'spark' : 'metal');
       if (stats.explosiveRoundsChance && chance(stats.explosiveRoundsChance)) ctx.projectiles.explode(eh.point, 2.5, 40 * stats.damageMult, { team: 'player', source: 'player_safe' });
       if (stats.chainLightningChance && chance(stats.chainLightningChance)) this._chainFrom(eh.enemy, 2, 30 * stats.damageMult, 8);
@@ -413,11 +478,124 @@ export class WeaponSystem {
     if (hitAny) ctx.runStats.shotsHit++;
     _end.copy(origin).addScaledVector(dir, lastPoint && pierceLeft < 0 ? origin.distanceTo(lastPoint) : maxDist);
     if (!lastPoint && wh) { _impactOpt.surface = surfaceOf(wh); ctx.effects.impact(wh.point, wh.normal, 'dirt', _impactOpt); }
-    if (Math.random() < (def.pellets > 1 ? 0.3 : 0.6) || def.id === 'rail_lance') {
-      ctx.effects.tracer(muzzle, _end, { color: def.tracerColor, width: def.id === 'rail_lance' ? 6 : 1 });
-      if (this.ctx.net?.isClient) this.ctx.net.localFx?.('tracer', muzzle, _end, { color: def.tracerColor, width: def.id === 'rail_lance' ? 6 : 1 });
+    const tw = def.id === 'rail_lance' ? 6 : def.tracerWidth || 1;
+    if (Math.random() < (def.tracerChance ?? (def.pellets > 1 ? 0.3 : 0.6)) || def.id === 'rail_lance' || bounces < (def.ricochet || 0)) {
+      ctx.effects.tracer(muzzle, _end, { color: def.tracerColor, width: tw });
+      if (this.ctx.net?.isClient) this.ctx.net.localFx?.('tracer', muzzle, _end, { color: def.tracerColor, width: tw });
+    }
+    // ricochet: a round that only found a wall bounces off it, bending toward the nearest robot ahead
+    if (bounces > 0 && !lastPoint && wh && wh.normal && maxDist < range - 2) {
+      _bn.copy(wh.normal); if (_bn.dot(dir) > 0) _bn.negate();
+      _bd.copy(dir).reflect(_bn).normalize();
+      _bo.copy(wh.point).addScaledVector(_bn, 0.03);
+      const left = range - maxDist;
+      let best = null, bestDot = RICOCHET_CONE;
+      for (const e of ctx.enemies.query(_bo, Math.min(left, 45))) {
+        _bt.copy(e.position); _bt.y += e.height * 0.55; _bt.sub(_bo);
+        const dist = _bt.length(); if (dist < 0.3) continue;
+        const dp = _bt.dot(_bd) / dist;
+        if (dp > bestDot) { bestDot = dp; best = e; }
+      }
+      if (best) _bd.copy(best.position).setY(best.position.y + best.height * 0.55).sub(_bo).normalize();
+      ctx.effects.impact(wh.point, wh.normal, 'spark');
+      this._hitscan(_bo.clone(), _bd.clone(), def, _bo.clone(), baseDamage * 0.85, bounces - 1, left);
     }
   }
+
+  /** Continuous beam tick (flamer / cryo / laser): pierce + status, drawn as a short-lived beam to the end point. */
+  _beam(origin, dir, def, muzzle) {
+    const ctx = this.ctx;
+    const wh = ctx.world.raycast(origin, dir, def.range);
+    const maxDist = wh ? wh.distance : def.range;
+    const ignore = _ignore; ignore.clear();
+    let pierceLeft = def.pierce || 0, lastPoint = null, hitAny = false;
+    while (true) {
+      const eh = ctx.enemies.raycast(origin, dir, maxDist, { ignore, padding: def.beam?.flame ? 0.35 : 0 });
+      if (!eh) break;
+      ignore.add(eh.enemy);
+      const { mult, headshot, crit } = this._damageInfo(def, eh);
+      const dealt = ctx.enemies.damage(eh.enemy, def.damage * mult, { type: def.damageType, headshot, crit, point: eh.point, dir, source: 'player', part: eh.part, armorPierce: def.armorPierce || 0 });
+      if (dealt > 0 && def.status) this._applyStatus(def.status, eh.enemy);
+      hitAny = true; lastPoint = eh.point;
+      if (dealt === -1 || pierceLeft-- <= 0) break;
+    }
+    ignore.clear();
+    if (hitAny) ctx.runStats.shotsHit++;
+    _end.copy(origin).addScaledVector(dir, lastPoint && pierceLeft < 0 ? origin.distanceTo(lastPoint) : maxDist);
+    if (!hitAny && wh && Math.random() < 0.35) { _impactOpt.surface = surfaceOf(wh); ctx.effects.impact(wh.point, wh.normal, def.damageType === 'fire' ? 'spark' : 'energy', _impactOpt); }
+    const opt = { color: def.beam?.color ?? def.tracerColor, width: def.beam?.width || 2, duration: 1.6 / def.fireRate, jagged: false };
+    ctx.effects.beam(muzzle, _end, opt);
+    if (ctx.net?.isClient) ctx.net.localFx?.('beam', muzzle, _end, opt);
+  }
+
+  _applyStatus(status, e) {
+    const ctx = this.ctx;
+    if (status.kind === 'burn') {
+      const b = this.burns.get(e);
+      if (b) { b.left = Math.max(b.left, status.dur); b.dps = Math.max(b.dps, status.dps * ctx.mods.stats.damageMult); }
+      else this.burns.set(e, { dps: status.dps * ctx.mods.stats.damageMult, left: status.dur, acc: 0 });
+    } else ctx.enemies.applyStatus?.(e, status.kind, status.amount, status.dur); // slow / vuln / shred (host-side)
+  }
+  _tickBurns(dt) {
+    if (!this.burns.size) return;
+    const ctx = this.ctx;
+    for (const [e, b] of this.burns) {
+      if (!e.alive) { this.burns.delete(e); continue; }
+      b.left -= dt; b.acc += dt;
+      if (b.acc >= 0.25) {
+        b.acc -= 0.25;
+        _bv.copy(e.position); _bv.y += e.height * 0.5;
+        ctx.enemies.damage(e, b.dps * 0.25, { type: 'fire', source: 'player', point: _bv, splash: true, dot: true });
+        if (Math.random() < 0.5) ctx.effects.sparks?.(_bv, 2, 0xff7a20);
+      }
+      if (b.left <= 0) this.burns.delete(e);
+    }
+  }
+
+  /** Robot nearest the crosshair inside the homing cone (line of sight checked). */
+  _acquire(h) {
+    const ctx = this.ctx;
+    ctx.camera.getWorldPosition(_bo); ctx.camera.getWorldDirection(_bd);
+    let best = null, bestDot = Math.cos(h.cone || 0.2);
+    for (const e of ctx.enemies.query(_bo, h.range || 80)) {
+      if (!e.alive) continue;
+      _bt.copy(e.position); _bt.y += e.height * 0.55; _bt.sub(_bo);
+      const dist = _bt.length(); if (dist < 1) continue;
+      const dp = _bt.dot(_bd) / dist;
+      if (dp <= bestDot) continue;
+      _bt.divideScalar(dist);
+      const wh = ctx.world.raycast(_bo, _bt, dist);
+      if (wh && wh.distance < dist - 1) continue;
+      bestDot = dp; best = e;
+    }
+    return best;
+  }
+  /** Lock-on launchers: hold ADS on a robot for 0.6 s (radar ping on lock). */
+  _updateLock(def, dt) {
+    const h = def.projectile?.homing;
+    if (!h || h.hip) return;
+    if (this.adsAmount < 0.85 || this.reloading) { this.lock = null; this.lockT = 0; this._lockCand = null; return; }
+    this._lockScan = (this._lockScan || 0) - dt;
+    if (this._lockScan <= 0) { this._lockScan = 0.1; this._lockCand = this._acquire(h); }
+    const c = this._lockCand;
+    if (!c || !c.alive) { this.lock = null; this.lockT = 0; return; }
+    if (this._lockTarget !== c) { this._lockTarget = c; this.lockT = 0; this.lock = null; }
+    this.lockT += dt;
+    if (this.lockT >= 0.6 && this.lock !== c) {
+      this.lock = c;
+      this.ctx.audio?.play('radar_ping', { volume: 0.7, pitch: 1.4 });
+      this.ctx.events.emit('notify', { text: 'LOCKED', kind: 'good', duration: 0.6 });
+    }
+  }
+  _spinAudio(def, spin) {
+    if (!def.spinSound) return;
+    if (spin > 0.02) {
+      if (!this.spinLoop) this.spinLoop = this.ctx.audio?.loop?.(def.spinSound, { volume: 0, pitch: 0.6 }) || null;
+      this.spinLoop?.setVolume?.(0.15 + 0.45 * spin);
+      this.spinLoop?.setPitch?.(0.55 + 0.6 * spin);
+    } else this._stopSpinLoop();
+  }
+  _stopSpinLoop() { if (this.spinLoop) { this.spinLoop.stop?.(0.2); this.spinLoop = null; } }
 
   _arc(origin, dir, def, muzzle) {
     const ctx = this.ctx;
@@ -467,6 +645,7 @@ export class WeaponSystem {
   }
 
   dispose() {
+    this._stopSpinLoop();
     this.ctx.events.off?.('player:respawned', this._onRespawn);
     for (const s of this.slots) if (s?.rig) { this.ctx.vmCamera.remove(s.rig.root); s.rig.dispose(); }
   }

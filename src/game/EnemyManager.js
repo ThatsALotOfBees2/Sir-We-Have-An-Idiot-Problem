@@ -220,7 +220,7 @@ export class EnemyManager {
     if (info.point && !info.splash) ctx.effects.damageNumber(info.point, dmg, { crit: info.crit, headshot });
     else if (info.splash) ctx.effects.damageNumber(_v.copy(e.position).setY(e.position.y + e.height), dmg, {});
     if (e.hp <= 0) this._kill(e, info, headshot);
-    if (info.source === 'player' || info.source === 'player_safe') {
+    if ((info.source === 'player' || info.source === 'player_safe') && (!info.dot || !e.alive)) { // damage-over-time ticks stay quiet until the kill
       ctx.events.emit('hit:marker', { headshot, kill: !e.alive, crit: !!info.crit });
       ctx.audio?.play(!e.alive ? 'kill_confirm' : headshot ? 'hit_head' : def.armor > 0.3 && info.type === 'ballistic' ? 'hit_armor' : 'hit_metal');
     }
@@ -1151,8 +1151,8 @@ export class EnemyManager {
     ctx.events.emit('enemy:damaged', { enemy: e, amount: dmg, headshot, crit: !!info.crit, point: info.point, type: info.type, source: info.source });
     if (info.point && !info.splash) ctx.effects.damageNumber(info.point, dmg, { crit: info.crit, headshot });
     else if (info.splash) ctx.effects.damageNumber(_v.copy(e.position).setY(e.position.y + e.height), dmg, {});
-    if (own) {
-      const kill = wasAlive && e.hp <= 0;
+    const kill = wasAlive && e.hp <= 0;
+    if (own && (!info.dot || kill)) {
       ctx.events.emit('hit:marker', { headshot, kill, crit: !!info.crit });
       ctx.audio?.play(kill ? 'kill_confirm' : headshot ? 'hit_head' : def.armor > 0.3 && info.type === 'ballistic' ? 'hit_armor' : 'hit_metal');
     }

@@ -11,6 +11,8 @@
 // pierce:      number of extra enemies a hitscan ray passes through
 // falloff:     [startMeters, endMeters, minMultiplier]
 // silverCost:  price in the menu armory (0 + unlockedByDefault = starter)
+// More guns (and the extra mechanics: burst, spin-up, beam, ricochet, status, homing...) live in data/armory.js.
+import { ARMORY_WEAPONS, ARMORY_HANDLING } from './armory.js';
 
 export const WEAPONS = {
   // ---------------------------------------------------------------- primaries
@@ -185,6 +187,13 @@ const HANDLING = {
   sg_sawedoff: { anim: 'shotgun', weight: 0.85, sprintOutTime: 0.15, tacSprintOutTime: 0.3, drawTime: 0.36, holsterTime: 0.17, inspectTime: 2.6 },
   rl_hammer: { anim: 'launcher', weight: 1.7, sprintOutTime: 0.34, tacSprintOutTime: 0.52, drawTime: 0.7, holsterTime: 0.3, inspectTime: 2.8 },
 };
+// expansion guns slot in by class (support weapons stay last)
+{
+  const support = Object.entries(WEAPONS).filter(([, w]) => w.slot === 'support');
+  for (const [id] of support) delete WEAPONS[id];
+  Object.assign(WEAPONS, ARMORY_WEAPONS, Object.fromEntries(support));
+  Object.assign(HANDLING, ARMORY_HANDLING);
+}
 for (const [id, h] of Object.entries(HANDLING)) if (WEAPONS[id]) WEAPONS[id].handling = { ...h, ...(WEAPONS[id].handling || {}) };
 
 export const THROWABLE = {

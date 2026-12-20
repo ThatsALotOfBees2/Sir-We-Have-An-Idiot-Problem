@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const _a = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Vector3();
-const _g = new THREE.Vector3(), _gp = new THREE.Vector3();
+const _g = new THREE.Vector3(), _gp = new THREE.Vector3(), _h = new THREE.Vector3(), _hv = new THREE.Vector3();
 
 export class Projectiles {
   constructor(ctx) {
@@ -24,6 +24,8 @@ export class Projectiles {
       damage: o.damage || 0, type: o.type || 'energy', splashRadius: o.splashRadius || 0, splashDamage: o.splashDamage || 0, armorScale: o.armorScale || 0,
       radius: o.radius || 0.1, life: o.life || 5, visual: o.visual || 'bolt', source: o.source || o.team, owner: o.owner,
       fuse: o.fuse, bounce: o.bounce, onImpact: o.onImpact, alive: true, t: 0,
+      // armory ordnance: homing {turn, target}, stick (fuse s after sticking), cluster {count, damage, radius}, proximity (m)
+      homing: o.homing || null, stick: o.stick, cluster: o.cluster || null, proximity: o.proximity || 0, stuck: false, stuckTo: null,
       // co-op: cosmetic = replica of a projectile simulated elsewhere (no damage, no splash)
       cosmetic: !!o.cosmetic,
     };
@@ -72,6 +74,33 @@ export class Projectiles {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i];
       p.t += dt;
+      if (p.stuck) { // sticky round: rides its robot (or sits on the wall) until its fuse runs out
+        if (p.stuckTo?.alive) p.position.copy(p.stuckTo.position).add(p.stickOff);
+        p.mesh.position.copy(p.position);
+        p.mesh.scale.setScalar(0.12 * (1 + 0.35 * Math.max(0, Math.sin(p.t * 26))));
+        if (p.t >= p.stickAt + p.stick) { this._impact(p, { point: p.position.clone(), kind: 'fuse' }); this._remove(i); }
+        continue;
+      }
+      if (p.homing && !p.cosmetic) {
+        const tg = p.homing.target;
+        if (tg?.alive) {
+          _h.copy(tg.position); _h.y += (tg.height || 1.5) * 0.55; _h.sub(p.position);
+          const sp = p.velocity.length();
+          if (sp > 0.01 && _h.lengthSq() > 0.01) {
+            _h.normalize(); _hv.copy(p.velocity).divideScalar(sp);
+            const ang = Math.acos(Math.max(-1, Math.min(1, _hv.dot(_h))));
+            const k = ang > 1e-4 ? Math.min(1, (p.homing.turn * dt) / ang) : 1;
+            _hv.lerp(_h, k).normalize();
+            p.velocity.copy(_hv).multiplyScalar(sp);
+          }
+        }
+      }
+      if (p.proximity && p.team === 'player' && !p.cosmetic && p.t > 0.08) {
+        const near = ctx.enemies.query(p.position, p.proximity + 1.5);
+        let trip = false;
+        for (const e of near) { _h.copy(e.position); _h.y += (e.height || 1.5) * 0.5; if (_h.distanceTo(p.position) - (e.radius || 0.5) < p.proximity) { trip = true; break; } }
+        if (trip) { this._impact(p, { point: p.position.clone(), kind: 'fuse' }); this._remove(i); continue; }
+      }
       p.velocity.y -= p.gravity * dt;
       // incoming robot artillery: whistle ~1s before it lands (also on co-op replicas)
       if (p.visual === 'mortar' && p.team === 'enemy' && !p.whistled && p.velocity.y < 0 && p.position.y < -p.velocity.y * 1.1) {
@@ -128,6 +157,13 @@ export class Projectiles {
         } else if (hit) hit = null;
         if (p.t >= p.fuse) hit = { point: p.position.clone(), kind: 'fuse' };
       }
+      if (hit && p.stick && !p.cosmetic && hit.kind !== 'shield' && hit.kind !== 'fuse') {
+        p.stuck = true; p.stickAt = p.t; p.position.copy(hit.point);
+        if (hit.kind === 'enemy' && hit.enemy) { p.stuckTo = hit.enemy; p.stickOff = hit.point.clone().sub(hit.enemy.position); }
+        p.velocity.set(0, 0, 0);
+        ctx.audio?.play('mine_arm', { position: hit.point, volume: 0.7, pitch: 1.3 });
+        continue;
+      }
       if (hit) { this._impact(p, hit); this._remove(i); continue; }
       p.position.add(_d);
       p.mesh.position.copy(p.position);
@@ -152,6 +188,18 @@ export class Projectiles {
       ctx.enemies.damage(hit.enemy, p.damage, { type: p.type, source: p.source, point: hit.point, headshot: hit.part === 'head', part: hit.part, dir: p.velocity.clone().normalize() });
     }
     if (p.team === 'enemy' && hit.kind === 'target' && p.damage > 0) hit.target.takeDamage(p.damage, { type: p.type, source: 'enemy', point: hit.point });
+    if (p.cluster) { // bomblets scatter from the burst and pop on short fuses
+      const c = p.cluster;
+      for (let n = 0; n < (c.count || 6); n++) {
+        const a = (n / (c.count || 6)) * Math.PI * 2 + Math.random() * 0.6;
+        const sp = 4 + Math.random() * 3;
+        this.spawn({
+          team: p.team, position: hit.point.clone().setY(hit.point.y + 0.3), velocity: _h.set(Math.cos(a) * sp, 5 + Math.random() * 3, Math.sin(a) * sp),
+          gravity: 18, damage: 0, type: 'explosive', splashRadius: c.radius || 2.5, splashDamage: c.damage || 60, radius: 0.08, life: 3,
+          fuse: 0.55 + Math.random() * 0.45, visual: 'frag', color: 0xd08020, source: p.source,
+        });
+      }
+    }
     if (p.splashRadius > 0) this.explode(hit.point, p.splashRadius, p.splashDamage || p.damage, { type: p.type === 'energy' ? 'energy' : 'explosive', team: p.team, source: p.source, color: p.visual === 'plasma' ? 0x40e0ff : undefined, armorScale: p.armorScale });
     else ctx.effects.impact(hit.point, hit.normal, p.type === 'energy' ? 'energy' : 'spark');
   }
