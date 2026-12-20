@@ -333,13 +333,16 @@ export class Game {
       cam.updateMatrixWorld(); cam.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
       right.set(-fwd.z, 0, fwd.x);
       let i = 0;
-      for (const id of Object.keys(ENEMIES)) {
+      // cloaking types spawn cloaked (transparent materials = separate programs, incl. shadow depth): warm both
+      const warm = [];
+      for (const id of Object.keys(ENEMIES)) { warm.push([id, 0]); if (ENEMIES[id].cloak) warm.push([id, 0.6]); }
+      for (const [id, cloak] of warm) {
         try {
           const r = createRobot(id); rigs.push(r);
           const k = i++, p = r.root.position;
           p.copy(cam.position).addScaledVector(fwd, 14 + (k % 5) * 4).addScaledVector(right, ((k / 5 | 0) - 1) * 5);
           p.y = this.ctx.world?.groundHeight?.(p.x, p.z) ?? 0;
-          r.update?.(1 / 60, { state: 'walk', speed: 1, moving: true, attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, stunned: false, time: 0 });
+          r.update?.(1 / 60, { state: 'walk', speed: 1, moving: true, attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak, stunned: false, time: 0 });
           extra.push(r.root);
         } catch { /* skip */ }
       }
