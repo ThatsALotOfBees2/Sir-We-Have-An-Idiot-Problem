@@ -31,6 +31,7 @@ import { PauseMenu } from '../ui/PauseMenu.js';
 import { ResultsUI } from '../ui/ResultsUI.js';
 import { SquadHUD } from '../net/SquadHUD.js';
 import { Minimap } from '../ui/Minimap.js';
+import { TowerUpgradeUI } from '../ui/TowerUpgradeUI.js';
 
 // Quality presets live in src/render/quality.js (QUALITY, resolveQuality).
 
@@ -141,6 +142,7 @@ export class Game {
     ctx.ui.pause = new PauseMenu(ctx, uiRoot);
     ctx.ui.results = new ResultsUI(ctx, uiRoot);
     ctx.ui.minimap = new Minimap(ctx, uiRoot);
+    ctx.ui.towers = new TowerUpgradeUI(ctx, uiRoot); // tower upgrade prompt + card
     if (ctx.net) { ctx.ui.pause.pausesGame = false; ctx.ui.squad = new SquadHUD(ctx, uiRoot); } // co-op: the world keeps running
 
     this._wireEvents(ctx);
