@@ -179,6 +179,43 @@ await step('client hitscan through the real weapon path', async () => {
   await until(A, (i) => !window.__GAME__.ctx.enemies.byId.has(i), res.id, 12000, 'hitscan kill on host');
 });
 
+await step('every robot type mirrors on the client (models, modes, attacks, domes)', async () => {
+  // host: the whole roster in front of gate 0, fully held (no waves), immortal for the test
+  const ids = await A.evaluate(() => {
+    const g = window.__GAME__, ctx = g.ctx, E = g.enemies, gate = ctx.chokepoints.list[0].cp.dist;
+    g.killAll();
+    const ids = Object.keys(E).filter((id) => !E[id].boss);
+    ids.forEach((id, i) => { const [e] = g.spawn(id, 1, { pathDist: Math.max(3, gate - 8 - (i % 12) * 3) }); if (e) e.hp = e.maxHp = 1e7; });
+    return ids;
+  });
+  await until(B, (n) => window.__GAME__.ctx.enemies.list.length >= n, ids.length, 20000, 'all puppets on client');
+  // watch the client for a while: which modes / attack one-shots / overlays show up on puppets
+  const seen = await B.evaluate(async () => {
+    const ctx = window.__GAME__.ctx, modes = new Set(), types = new Set(), atk = new Set(), states = new Set();
+    const seq = new Map();
+    const t0 = performance.now();
+    while (performance.now() - t0 < 9000) {
+      for (const e of ctx.enemies.list) {
+        types.add(e.typeId); states.add(e.anim.state);
+        if (e.anim.mode) modes.add(e.anim.mode);
+        const s = e.net?.atkSeq; if (seq.has(e.id) && seq.get(e.id) !== s) atk.add(e.typeId); seq.set(e.id, s);
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const domes = ctx.enemies.list.filter((e) => e.def.bubble && e.bubbleHp > 0).length;
+    return { types: [...types], modes: [...modes], atk: [...atk], states: [...states], domes, holo: ctx.enemies.list.filter((e) => e.holo).length,
+      placeholders: ctx.enemies.list.filter((e) => e.rig.placeholder).map((e) => e.typeId) };
+  });
+  console.log('     client', JSON.stringify({ types: seen.types.length, modes: seen.modes, attackers: seen.atk.length, states: seen.states, domes: seen.domes, holo: seen.holo }));
+  for (const id of ids) assert(seen.types.includes(id), `no puppet of ${id} on the client`);
+  assert(!seen.placeholders.length, `placeholder puppets: ${seen.placeholders.join(',')}`);
+  assert(seen.atk.length >= 10, `only ${seen.atk.length} robot types attacked on the client`);
+  assert(seen.domes >= 1, 'dome robots show no dome on the client');
+  await B.screenshot({ path: `${out}/client_roster.png` });
+  await A.evaluate(() => { const g = window.__GAME__; for (let i = 0; i < 4; i++) g.killAll(); const c = g.ctx.chokepoints.list[0]; c.hp = c.maxHp; });
+  await until(B, () => window.__GAME__.ctx.enemies.list.length === 0, null, 10000, 'client roster cleared');
+});
+
 await step('round, gates, economy, modifiers sync', async () => {
   await A.evaluate(() => {
     const { ctx } = window.__GAME__;

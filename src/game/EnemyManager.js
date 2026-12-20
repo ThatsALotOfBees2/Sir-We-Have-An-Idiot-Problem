@@ -251,7 +251,7 @@ export class EnemyManager {
     if (def.deathExplosion && info.source !== 'self') ctx.projectiles.explode(e.position.clone().setY(Math.max(0.5, e.position.y)), def.deathExplosion.radius, def.deathExplosion.damage, { team: 'player', source: 'player_safe' });
     const s = ctx.mods.stats;
     if (s.deathBlastChance && chance(s.deathBlastChance) && info.source !== 'self') ctx.projectiles.explode(e.position.clone().setY(0.6), 3, 60 * s.damageMult, { team: 'player', source: 'player_safe' });
-    if (def.split && !info.quiet) this._split(e);
+    if (def.split && !info.quiet && info.source !== 'debug') this._split(e);
     if (def.boss) ctx.events.emit('announce', { title: `${def.name} destroyed`, kind: 'good' });
   }
 
@@ -263,7 +263,7 @@ export class EnemyManager {
       const c = this.spawn(sp.type, { pathDist: e.pathDist, lateral: e.lateral, yaw: e.yaw });
       if (!c) continue;
       const ang = (i / sp.count) * Math.PI * 2 + rand(-0.4, 0.4);
-      if (c.def.leap || true) {
+      {
         // a short scatter hop (uses the leap mode; no landing damage)
         c.split0 = true;
         const md = c.md;
@@ -881,7 +881,6 @@ export class EnemyManager {
     const a = e.anim;
     a.hitFlash = e.hitFlash; a.cloak = e.cloakLook;
     if (a.mode === '' && (e.upX || e.upZ)) a.mode = 'climb';
-    if (e.mode === 'leap' || e.mode === 'burrow' || e.mode === 'emerge' || e.mode === 'deploy' || e.mode === 'charge') a.modeT = e.mode === 'charge' ? a.modeT : e.modeT = a.modeT;
     const root = e.rig.root;
     root.position.copy(e.position);
     // burrowing: sink into / rise out of the ground; hidden while underground

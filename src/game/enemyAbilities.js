@@ -252,7 +252,8 @@ export const AbilityMethods = {
     e.cooldown = Math.max(e.cooldown, 0.35);
     ctx.audio?.play('robot_step_heavy', { position: e.position, volume: 0.8 });
     ctx.effects.smoke(_a.copy(e.position).setY(0.2), { scale: 0.5 + e.radius, duration: 0.9 });
-    if (!cfg?.damage || e.holo || e.split0) return;
+    const scatter = e.split0; e.split0 = false;
+    if (!cfg?.damage || e.holo || scatter) return;
     if (cfg.splashRadius) ctx.projectiles.explode(_a.copy(e.position).setY(0.4), cfg.splashRadius, cfg.damage * this._dm(e), { team: 'enemy', color: 0xc09060, visual: false });
     else {
       const t = e.target;

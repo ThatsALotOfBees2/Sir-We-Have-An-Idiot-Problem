@@ -159,7 +159,7 @@ updateListener(camera)                    // per frame
 Sound names (all must exist; unknown names are a silent no-op + one console.warn):
 weapons `rifle, smg, shotgun, dmr, lmg, plasma, arc, grenade_launcher, railgun, railgun_charge, pistol, revolver, machine_pistol, sawedoff, rocket, dry_fire, reload_start, reload_end, shell_insert, pump, equip, heat_vent`;
 impacts `hit_metal, hit_head, hit_armor, hit_ground, kill_confirm, explosion_small, explosion, explosion_big, grenade_bounce`;
-robots `robot_step, robot_step_heavy, robot_laser, robot_cannon, robot_minigun, robot_melee, robot_death, robot_death_big, sniper_charge, robot_alert, drone_buzz (loop), tank_engine (loop), boss_roar, mortar_whistle, heal_beam, cloak`;
+robots `robot_step, robot_step_heavy, robot_laser, robot_cannon, robot_minigun, robot_melee, robot_death, robot_death_big, sniper_charge, robot_alert, drone_buzz (loop), tank_engine (loop), boss_roar, mortar_whistle, heal_beam, cloak, robot_flame, robot_emp_charge, robot_emp, robot_hack, robot_magnet, robot_burrow, robot_emerge, robot_leap, robot_blink, robot_smoke, robot_railgun, robot_arc, robot_charge, robot_drill, robot_split, robot_holo, dome_up, dome_hit, dome_break, jam_static`;
 player `player_hurt, player_death, footstep, jump, land, slide, low_health (loop), heartbeat`;
 stratagems `strat_open, strat_key, strat_error, strat_ready, beacon_throw, beacon_land, beacon_loop (loop), pod_incoming, pod_land, orbital_incoming, jet_flyby, turret_deploy, turret_fire_mg, turret_fire_mortar, turret_fire_tesla, mine_arm, mine_beep, shield_up, shield_hit, ems_blast, napalm, railcannon_charge, drone_weld (loop)`;
 game `gate_hit, gate_alarm, gate_destroyed, gate_rebuilt, round_start, round_end, intermission, boss_warning, purchase, ui_click, ui_hover, ui_back, ui_error, terminal_open, credits, xp_gain, victory, defeat, countdown_tick`.
@@ -505,7 +505,7 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | C→H | `setName` `setReady` `setLoadout` | lobby edits |
 | H→C | `start` | `{map, players}` — everyone starts the run with their own loadout |
 | both | `ping`/`pong`, `bye` | 1 Hz RTT; 15 s silence = disconnected |
-| H→C | `s` | robots @15 Hz `{tm, e:[[id,type,x,y,z,yaw,state,hp,maxHp,shield01,cloak,aimYaw,aimPitch,attackT,speed,atkSeq,flinchSeq,flags,lx,ly,lz]]}` (flags 1 boss, 2 sniper laser, 4 stunned) — clients interpolate 120 ms behind the host clock |
+| H→C | `s` | robots @15 Hz `{tm, e:[[id,type,x,y,z,yaw,state,hp,maxHp,shield01,cloak,aimYaw,aimPitch,attackT,speed,atkSeq,flinchSeq,flags,lx,ly,lz,mode,modeT,xflags,upX,upZ]], z?:[[acid pools]]}` (flags 1 boss, 2 laser, 4 stunned; mode = `NET_MODES` index; xflags 1 buffed, 2 green buff, 4 hologram; shield01 = dome hp for dome robots) — clients interpolate 120 ms behind the host clock |
 | H→C | `k` | robot killed `{id, by, hs}` |
 | H→C | `ps` | all player states @20 Hz `{l:[[pid,{x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out}]]}` |
 | C→H | `p` | own player state @20 Hz `{s}` (host keeps a `ctx.targets` proxy per client) |
@@ -655,3 +655,29 @@ the fallback trooper has rough versions.
 (inspect + cancel, fire breaks a sprint with a sprint-out delay and the buffered tap fires, ADS while sliding) and
 one load per preset (`auto` must resolve to `low` on SwiftShader, low/medium/high/ultra render without errors).
 `scripts/coop-smoke.mjs` checks slide / tac-sprint replication (`host_sees_client_{slide,tacsprint}.png`).
+
+## Robot expansion (owner: ROBOTS-EXPANSION)
+54 extra robot types in `src/data/enemiesExpansion.js` (merged into `ENEMIES` after the base 15 so their snapshot
+indices stay stable). Every mechanic is data-driven; the header of that file documents the schema (`pack`, `split`,
+`summonOnly`, `lifetime`, `static`, `targets: 'turret'|'trap'`, `targetMult`, `leap`, `burrow`, `climb`, `charge`,
+`dive`, `bombsGates`, `bubble`, `aura`, `jam`, `smoke`, `holo`, `summon`, `blink`, `phase`, `resist`, `regen`,
+`deploy`, `miniBossRound`; attack types `flame | sweep | hack | pull | emp | arc | bomb` + mortar `burst`/`pool`,
+projectile `pellets`, beam `pierceShield`, secondary `salvo`).
+* **Models** — `src/models/robots/expansion/<family>.js` export `BUILDERS` (merged in `models/robots.js`). Rigs follow
+  the RobotRig contract plus `anim.mode` ('' | leap | burrow | burrowed | emerge | charge | deploy | deployed | climb,
+  with `anim.modeT` 0..1) and an optional one-shot `rig.summon()`. Channelled attacks keep `state === 'attack'`.
+* **AI** — `game/enemyAbilities.js` (`AbilityMethods`, mixed into `EnemyManager.prototype`) runs modes, channels,
+  specials, zones (fire / acid / smoke areas; `e.cloak > 0.7` hides robots in smoke or underground from sentries and
+  the minimap) and the group pass (auras, domes, jammers). `game/enemyFx.js` draws domes (per-dome shader), instanced
+  aura / jam rings, buff markers and acid pools, and the shared hologram material for Mirage decoys (decoys pay
+  nothing: `enemy:killed` with `source: 'self'`).
+* **Hooks** — `Chokepoints.shieldDown(i, s)` (EMP / hack: gate shield off, `shieldBlock` passes, replicated in `w.g`);
+  turrets are offline while their target has `disabledT > 0` (ticked by EnemyManager); `ctx.enemies.jammedAt(pos)`
+  stalls pending call-ins; `target.pull(dx, dz)` drags a player (displacement; remote players get `push {x,z}`);
+  `HIT_PARTS` gains `bubble` (dome hit). Mini-bosses are queued as `'*id'` on their `miniBossRound` and spawn with a
+  boss bar; a `pack` pick spawns n side by side; new types debut at ~35 % weight and ramp over 3 rounds.
+* **Perf** — animation LOD (every 2nd / 4th frame beyond 55 / 100 m, every 6th off screen), shadows off beyond 45 m,
+  `m_decal` meshes hidden beyond 30 m. `node scripts/perf-robots.mjs <url> [n] [ids]` measures enemy-update ms and
+  draw calls with n robots.
+* **Tests** — `node scripts/robots-smoke.mjs <url> [ids]` spawns every type in front of gate 0 (with an MG sentry),
+  checks a real model is built and that it attacks; `coop-smoke.mjs` checks every type mirrors on the client.
