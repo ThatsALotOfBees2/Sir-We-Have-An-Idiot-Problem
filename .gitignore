@@ -3,3 +3,7 @@ dist/
 shots/
 *.log
 .DS_Store
+
+# dev-only bake inputs (never shipped)
+public/__bake/
+src/models/player/tools/node_modules
