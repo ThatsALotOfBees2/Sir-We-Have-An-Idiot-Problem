@@ -20,6 +20,7 @@
 import { SOUNDS, RENDER_ORDER } from './audio/sfx.js';
 import { DRUM_RECIPES, createMusic, TRACK_NAMES } from './audio/music.js';
 import { createLibrary, postMode } from './audio/render.js';
+import { createSampleBank } from './audio/samples.js';
 import { envReverbIR, ENV_REVERB_PRESETS } from './audio/dsp.js';
 
 const ALL = { ...SOUNDS, ...DRUM_RECIPES };
@@ -41,6 +42,7 @@ function softClipCurve() {
 const fin = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
 
 export function createAudio() {
+  const samples = createSampleBank();
   const library = createLibrary(ALL, ORDER, { onError: (n, e) => console.warn('[audio] render failed', n, e?.message || e) });
   const vols = { master: 0.8, music: 0.5, sfx: 0.9 };
   const L = { x: 0, y: 0, z: 0 }; // listener position (for culling / priorities)
@@ -147,7 +149,8 @@ export function createAudio() {
     const def = ALL[name];
     if (!def) { warnOnce('sound', name); return; }
     if (!running()) return;
-    const buf = library.get(name);
+    const isSample = samples.has(name);
+    const buf = isSample ? samples.get(name) : library.get(name);
     if (!buf) return;
     const now = ac.currentTime;
     if (now - (lastPlay.get(name) ?? -9) < (def.gap || 0)) return;
@@ -172,7 +175,7 @@ export function createAudio() {
     lastPlay.set(name, now);
     const jitter = def.jitter ? 1 + (Math.random() * 2 - 1) * def.jitter : 1;
     const rate = Math.max(0.1, Math.min(4, fin(opts.pitch, 1) * jitter));
-    const gainVar = (def.cat === 'weapon' || def.cat === 'step' || def.cat === 'impact') ? (0.94 + Math.random() * 0.12) : 1;
+    const gainVar = (def.cat === 'weapon' || def.cat === 'step' || def.cat === 'impact') ? (0.96 + Math.random() * 0.08) : 1;
     const src = ac.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
     const g = ac.createGain(); g.gain.value = vol * gainVar;
     src.connect(g);
@@ -180,8 +183,8 @@ export function createAudio() {
     if (def.cat === 'weapon') {
       shelf = ac.createBiquadFilter();
       shelf.type = 'highshelf';
-      shelf.frequency.value = 2800;
-      shelf.gain.value = (Math.random() * 2 - 1) * 1.6;
+      shelf.frequency.value = 3200;
+      shelf.gain.value = (Math.random() * 2 - 1) * 1.1;
       tail.connect(shelf);
       tail = shelf;
     }
@@ -192,7 +195,8 @@ export function createAudio() {
     } else tail.connect(N.sfx);
     let send = null;
     const distBoost = (positional && dist > 22 && (def.cat === 'boom' || def.cat === 'weapon')) ? (1 + Math.min(0.65, (dist - 22) / 60)) : 1;
-    const wet = (def.verb || 0) * (positional ? Math.min(1, 0.15 + a * 1.4) * (1 + Math.min(1, dist / 40)) * 0.75 * distBoost : 0.45);
+    const closeScale = (!positional && def.cat === 'weapon') ? 0.26 : 0.45;
+    const wet = (def.verb || 0) * (positional ? Math.min(1, 0.15 + a * 1.4) * (1 + Math.min(1, dist / 40)) * 0.75 * distBoost : closeScale);
     if (wet > 0.01) { send = ac.createGain(); send.gain.value = wet; g.connect(send); send.connect(N.verbIn); }
     const v = { name, src, g, t0: now, pri };
     voices.push(v); nameCount.set(name, (nameCount.get(name) || 0) + 1);
@@ -278,7 +282,8 @@ export function createAudio() {
   return {
     names: PUBLIC_NAMES,
     library,
-    ready: library.ready,
+    samples,
+    ready: Promise.all([samples.ready, library.ready]),
     hasSound: (n) => n in SOUNDS,
     unlock() {
       if (!ensure()) return;
@@ -324,7 +329,7 @@ export function createAudio() {
       if (loops.size) for (const h of loops) serviceLoop(h);
     },
     stats() {
-      return { voices: voices.length, loops: loops.size, realLoops, rendered: library.buffers.size, total: ORDER.length, progress: library.progress(), post: postMode(), state: ac?.state || 'none', track: music?.track || null, env: currentEnv };
+      return { voices: voices.length, loops: loops.size, realLoops, rendered: library.buffers.size, total: ORDER.length, progress: library.progress(), post: postMode(), state: ac?.state || 'none', track: music?.track || null, env: currentEnv, samples: samples.stats() };
     },
   };
 }

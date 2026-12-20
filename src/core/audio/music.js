@@ -77,21 +77,55 @@ const SCALES = {
 // Lead phrases: [[step, absolute scale degree, length in steps, vel?], ...] over `bars`.
 const TRACKS = {
   menu: {
-    bpm: 86, root: 38, scale: 'minor', swing: 0.04,
-    mix: { drums: 0.55, bass: 0.35, pad: 0.2, arp: 0.11, lead: 0.12, stab: 0 },
-    send: { delay: 0.35, verb: 0.55 }, delayBeats: 0.75, feedback: 0.42,
-    bassP: { cut: 180, env: 500, q: 2, drive: 0, sub: 0.7, decay: 1 },
-    padP: { cut: 1100, attack: 1.2, release: 1.6, detune: 9, seventh: true, oct: 1 },
-    arpP: { type: 'triangle', oct: 3, cut: 3000, decay: 0.22 },
-    leadP: { type: 'sine', oct: 3, cut: 2400, vib: 5, glide: 0 },
+    bpm: 94, root: 36, scale: 'phrygian', swing: 0,
+    mix: { drums: 0.62, bass: 0.52, pad: 0.24, arp: 0.16, lead: 0.14, stab: 0.18 },
+    send: { delay: 0.34, verb: 0.58 }, delayBeats: 0.75, feedback: 0.38,
+    bassP: { cut: 175, env: 420, q: 2.2, drive: 2.4, sub: 0.88, decay: 0.9, reese: true },
+    padP: { cut: 980, attack: 1.4, release: 2.2, detune: 11, seventh: false, oct: 1 },
+    arpP: { type: 'sawtooth', oct: 1, cut: 820, decay: 0.13 },
+    leadP: { type: 'sawtooth', oct: 2, cut: 1250, vib: 4.2, glide: 0.06 },
+    stabP: { cut: 1650, decay: 0.65, oct: 1 },
     sections: {
-      A: { bars: 8, prog: [0, 0, 5, 5, 2, 2, 6, 6], pad: 1, bass: '0---------------', arp: '0.4.7.4.2.4.9.4.', k: 'x...............', h: '..g...g...g...g.', p: ['................', '..............g.'] },
+      intro: {
+        bars: 4, prog: [0, 0, 5, 6], pad: 1,
+        I: ['x...............', '................', '................', '................'],
+        t: 'x.......o.......',
+        bass: '0---------------',
+        arp: '0...0...0..0....',
+      },
+      A: {
+        bars: 8, prog: [0, 0, 5, 5, 1, 1, 6, 4], pad: 1,
+        K: 'x.........o.....',
+        t: ['..o.....g.......', '............o...'],
+        r: '....g.......g...',
+        h: '..g...g...g...g.',
+        bass: '0---------------',
+        arp: '0...0...0..0..4.',
+        stab: ['x...............', '................', '................', '................', 'x...............', '................', '................', '................'],
+      },
       B: {
-        bars: 8, prog: [0, 0, 5, 5, 2, 2, 6, 6], pad: 1, bass: '0-------0---4---', arp: '0.4.7.4.2.4.9.4.', k: 'x.........x.....', c: '........x.......', h: '..g...g...g...g.', z: 'g.g.g.g.g.g.g.g.',
-        lead: { bars: 8, notes: [[0, 7, 8], [8, 9, 4], [12, 8, 4], [16, 7, 12], [32, 5, 8], [40, 4, 4], [44, 5, 4], [48, 4, 14], [64, 7, 8], [72, 9, 4], [76, 11, 4], [80, 12, 12], [96, 11, 6], [102, 9, 2], [104, 8, 8], [112, 6, 14]] },
+        bars: 8, prog: [0, 0, 5, 5, 1, 1, 6, 4], pad: 1,
+        I: ['x...............', '................', '................', '................', '................', '................', '................', '................'],
+        K: 'x.........o.....',
+        t: ['..o.....g...o...', '......o.....g...'],
+        r: '....g.......g...',
+        h: '..g...g...g...g.',
+        z: 'g.g.g.g.g.g.g.g.',
+        bass: '0-------0---0---',
+        arp: '0..0..0.0..0..4.',
+        stab: ['x...............', '................', '................', '................', 'x...............', '................', '................', '................'],
+        lead: {
+          bars: 8,
+          notes: [
+            [0, 7, 14], [16, 8, 12], [28, 7, 4],
+            [32, 5, 14], [48, 4, 12], [60, 1, 4],
+            [64, 8, 14], [80, 7, 12], [92, 5, 4],
+            [96, 6, 12], [112, 4, 16],
+          ],
+        },
       },
     },
-    order: ['A', 'B'], loopFrom: 0,
+    order: ['intro', 'A', 'B'], loopFrom: 1,
   },
   combat: {
     bpm: 128, root: 40, scale: 'minor', swing: 0,
@@ -217,31 +251,53 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h =
 // ------------------------------------------------------------------ instruments (live voices)
 function bassNote(c, out, t, f, dur, vel, P, curve) {
   const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = f;
+  const o1b = P.reese ? c.createOscillator() : null;
+  if (o1b) { o1.detune.value = -11; o1b.type = 'sawtooth'; o1b.frequency.value = f; o1b.detune.value = 11; }
   const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 0.5;
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = P.q;
-  lp.frequency.setValueAtTime(P.cut + P.env * vel, t);
-  lp.frequency.setTargetAtTime(P.cut, t + 0.005, Math.max(0.02, Math.min(dur, P.decay) * 0.35));
+  if (P.reese) {
+    lp.frequency.setValueAtTime(P.cut * 0.8, t);
+    lp.frequency.linearRampToValueAtTime(P.cut + P.env * vel * 0.65, t + Math.min(dur * 0.55, 1.4));
+    lp.frequency.setTargetAtTime(P.cut * 0.85, t + Math.min(dur * 0.55, 1.4), 0.5);
+  } else {
+    lp.frequency.setValueAtTime(P.cut + P.env * vel, t);
+    lp.frequency.setTargetAtTime(P.cut, t + 0.005, Math.max(0.02, Math.min(dur, P.decay) * 0.35));
+  }
   const g = c.createGain(); const sg = c.createGain(); sg.gain.value = P.sub;
-  const peak = 0.5 * vel, rel = Math.min(0.08, dur * 0.3);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.006);
+  const peak = (P.reese ? 0.38 : 0.5) * vel, rel = Math.min(0.08, dur * 0.3);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + (P.reese ? 0.04 : 0.006));
   g.gain.setValueAtTime(peak, t + Math.max(0.01, dur - rel)); g.gain.linearRampToValueAtTime(0, t + dur);
   o1.connect(lp);
+  if (o1b) o1b.connect(lp);
   let last = lp;
   if (curve) { const w = c.createWaveShaper(); w.curve = curve; lp.connect(w); last = w; }
   last.connect(g); o2.connect(sg); sg.connect(g); g.connect(out);
-  o1.start(t); o2.start(t); o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  o1.start(t); if (o1b) o1b.start(t); o2.start(t);
+  o1.stop(t + dur + 0.05); if (o1b) o1b.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
 }
 function padChord(c, out, t, freqs, dur, vel, P) {
-  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8;
-  lp.frequency.setValueAtTime(P.cut * 0.6, t); lp.frequency.linearRampToValueAtTime(P.cut, t + Math.min(dur, P.attack * 2));
+  const lpL = c.createBiquadFilter(); lpL.type = 'lowpass'; lpL.Q.value = 0.8;
+  lpL.frequency.setValueAtTime(P.cut * 0.6, t); lpL.frequency.linearRampToValueAtTime(P.cut, t + Math.min(dur, P.attack * 2));
+  const lpR = c.createBiquadFilter(); lpR.type = 'lowpass'; lpR.Q.value = 0.8;
+  lpR.frequency.setValueAtTime(P.cut * 0.55, t); lpR.frequency.linearRampToValueAtTime(P.cut * 1.05, t + Math.min(dur, P.attack * 2));
   const g = c.createGain(); const a = Math.min(P.attack, dur * 0.4);
   const peak = vel * 0.16 / Math.sqrt(freqs.length);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a);
   g.gain.setValueAtTime(peak, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + P.release);
-  lp.connect(g); g.connect(out);
-  for (const f of freqs) for (const dt of [-P.detune, P.detune]) {
-    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt;
-    o.connect(lp); o.start(t); o.stop(t + dur + P.release + 0.05);
+  g.connect(out);
+  if (c.createStereoPanner) {
+    const pL = c.createStereoPanner(); pL.pan.value = -0.55;
+    const pR = c.createStereoPanner(); pR.pan.value = 0.55;
+    lpL.connect(pL); pL.connect(g);
+    lpR.connect(pR); pR.connect(g);
+  } else {
+    lpL.connect(g); lpR.connect(g);
+  }
+  for (const f of freqs) {
+    const oL = c.createOscillator(); oL.type = 'sawtooth'; oL.frequency.value = f; oL.detune.value = -P.detune;
+    oL.connect(lpL); oL.start(t); oL.stop(t + dur + P.release + 0.05);
+    const oR = c.createOscillator(); oR.type = 'sawtooth'; oR.frequency.value = f; oR.detune.value = P.detune;
+    oR.connect(lpR); oR.start(t); oR.stop(t + dur + P.release + 0.05);
   }
 }
 function pluck(c, out, t, f, vel, P) {

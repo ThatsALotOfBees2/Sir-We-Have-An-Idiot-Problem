@@ -12,13 +12,13 @@
 //   cat        category -> defaults below (gap, max voices, ref distance, priority, reverb send)
 
 export const CATS = {
-  weapon: { level: 0.96, variants: 4, gap: 0.016, max: 8, ref: 7.5, pri: 3, verb: 0.18, jitter: 0.032 },
-  gunmech: { level: 0.46, variants: 2, gap: 0.024, max: 4, ref: 3, pri: 2, verb: 0.06, jitter: 0.04 },
-  impact: { level: 0.64, variants: 4, gap: 0.022, max: 6, ref: 4.5, pri: 2, verb: 0.14, jitter: 0.055 },
-  boom: { level: 1.0, variants: 3, gap: 0.045, max: 5, ref: 15, pri: 4, verb: 0.36, jitter: 0.05, duck: 1 },
-  robot: { level: 0.72, variants: 3, gap: 0.032, max: 6, ref: 6.5, pri: 2, verb: 0.18, jitter: 0.055 },
-  step: { level: 0.42, variants: 5, gap: 0.042, max: 5, ref: 3.5, pri: 1, verb: 0.07, jitter: 0.07 },
-  player: { level: 0.62, variants: 3, gap: 0.048, max: 3, ref: 3, pri: 3, verb: 0.06, jitter: 0.04 },
+  weapon: { level: 0.96, variants: 2, gap: 0.016, max: 8, ref: 7.5, pri: 3, verb: 0.18, jitter: 0.024 },
+  gunmech: { level: 0.46, variants: 1, gap: 0.024, max: 4, ref: 3, pri: 2, verb: 0.06, jitter: 0.04 },
+  impact: { level: 0.64, variants: 3, gap: 0.022, max: 6, ref: 4.5, pri: 2, verb: 0.14, jitter: 0.055 },
+  boom: { level: 1.0, variants: 2, gap: 0.045, max: 5, ref: 15, pri: 4, verb: 0.36, jitter: 0.05, duck: 1 },
+  robot: { level: 0.72, variants: 2, gap: 0.032, max: 6, ref: 6.5, pri: 2, verb: 0.18, jitter: 0.055 },
+  step: { level: 0.42, variants: 4, gap: 0.042, max: 5, ref: 3.5, pri: 1, verb: 0.07, jitter: 0.07 },
+  player: { level: 0.62, variants: 2, gap: 0.048, max: 3, ref: 3, pri: 3, verb: 0.06, jitter: 0.04 },
   strat: { level: 0.62, variants: 2, gap: 0.04, max: 4, ref: 9, pri: 3, verb: 0.22, jitter: 0.025 },
   ui: { level: 0.42, variants: 1, gap: 0.025, max: 3, ref: 2, pri: 5, verb: 0.0, jitter: 0 },
   stinger: { level: 0.78, variants: 1, gap: 0.3, max: 2, ref: 10, pri: 5, verb: 0.16, jitter: 0, duck: 0.5 },
@@ -179,14 +179,6 @@ function firearm(s, out, P) {
     q: 0.65, a: 0.002, d: (P.bodyD ?? 0.085) * 1.45, v: (P.body ?? 0.95) * 0.52,
   });
   chamber.connect(core);
-  if (P.barrelMs) {
-    s.barrelComb(chamber, core, {
-      delayMs: P.barrelMs * s.j(0.04),
-      feedback: P.barrelFb ?? 0.48,
-      dampHz: P.barrelDamp ?? 3800,
-      wet: P.barrelWet ?? 0.45,
-    });
-  }
 
   // 3. Chest pressure wave (sub + tight punch)
   const punchBus = s.gain(1);
@@ -244,7 +236,7 @@ const WEAPONS = {
       barrelMs: 2.1, barrelFb: 0.5, barrelDamp: 3900, barrelWet: 0.48,
       thumpF0: 175, thumpF1: 52, thumpD: 0.11, thump: 0.95, sub: 0.35,
       mech: 0.22, pinF: 4100, mechF: 2650, boltBackT: 0.024, boltFwdT: 0.056,
-      tailF: 1850, tailD: 0.56, tail: 0.36, drive: 2.5, verb: 0.38, verbT: 1.6,
+      tailF: 1850, tailD: 0.56, tail: 0.36, drive: 2.5, verb: 0.38, verbT: 1.6, taps: false,
     }),
   },
   // SMG-40 Hornet — fast dry 9mm blowback submachine gun
@@ -257,7 +249,7 @@ const WEAPONS = {
       thumpF0: 215, thumpF1: 86, thumpD: 0.065, thump: 0.68, sub: 0.15,
       mech: 0.26, pinF: 4600, mechF: 3250, boltBackT: 0.015, boltFwdT: 0.032,
       tailF: 2200, tailD: 0.24, tail: 0.24, drive: 2.2, verb: 0.24, verbT: 1.1,
-      taps: [[31, 0.15, 3400, -0.4], [58, 0.09, 2300, 0.45]],
+      taps: false,
     }),
   },
   // SG-12 Breaker — heavy 12-gauge pump-action shotgun
@@ -302,7 +294,7 @@ const WEAPONS = {
         barrelMs: 2.4, barrelFb: 0.52, barrelDamp: 3500, barrelWet: 0.48,
         thumpF0: 148, thumpF1: 44, thumpD: 0.14, thump: 1.18, sub: 0.46, subF1: 30,
         mech: 0.3, pinF: 3500, mechF: 1850, boltBackT: 0.022, boltFwdT: 0.052,
-        tailF: 1600, tailD: 0.52, tail: 0.42, drive: 2.9, asym: 0.2, verb: 0.4, verbT: 1.65,
+        tailF: 1600, tailD: 0.52, tail: 0.42, drive: 2.9, asym: 0.2, verb: 0.4, verbT: 1.65, taps: false,
       });
       // metallic belt-link & feed-tray rattle
       for (let i = 0; i < 3; i++) {
@@ -321,7 +313,7 @@ const WEAPONS = {
       thumpF0: 205, thumpF1: 78, thumpD: 0.075, thump: 0.74, sub: 0.18,
       mech: 0.28, pinF: 4900, mechF: 3500, boltBackT: 0.014, boltFwdT: 0.036,
       tailF: 2000, tailD: 0.32, tail: 0.28, drive: 2.3, verb: 0.3, verbT: 1.25,
-      taps: [[33, 0.18, 3400, -0.45], [64, 0.11, 2200, 0.5]],
+      taps: false,
     }),
   },
   // RV-44 Magnum — raw un-baffled cylinder-gap bark + heavy steel frame resonance
@@ -351,7 +343,7 @@ const WEAPONS = {
       thumpF0: 255, thumpF1: 112, thumpD: 0.048, thump: 0.52, sub: 0,
       mech: 0.26, pinF: 5200, mechF: 3900, boltBackT: 0.011, boltFwdT: 0.025,
       tailF: 2400, tailD: 0.2, tail: 0.18, drive: 2.1, verb: 0.2, verbT: 0.95,
-      taps: [[28, 0.12, 3600, -0.35], [52, 0.07, 2400, 0.4]],
+      taps: false,
     }),
   },
   // SO-2 Hacksaw — brutal unburned-powder sawed-off double barrel
@@ -634,7 +626,7 @@ const GUNMECH = {
   },
   // NEW: empty brass casing bouncing on concrete/gravel (2-3 micro-bounces)
   shell_brass: {
-    dur: 0.48, cat: 'gunmech', level: 0.34, variants: 4, gap: 0.06, max: 5, ref: 2.5,
+    dur: 0.48, cat: 'gunmech', level: 0.34, variants: 3, gap: 0.06, max: 5, ref: 2.5,
     build(s, o) {
       const b = bus(s, o, 0, 0.08, 0.35, 8);
       const bounces = s.rand() < 0.5 ? 2 : 3;
@@ -652,7 +644,7 @@ const GUNMECH = {
   },
   // NEW: hollow plastic shotgun hull + brass base tick
   shell_shotgun: {
-    dur: 0.48, cat: 'gunmech', level: 0.36, variants: 3, gap: 0.08, max: 4, ref: 2.8,
+    dur: 0.48, cat: 'gunmech', level: 0.36, variants: 2, gap: 0.08, max: 4, ref: 2.8,
     build(s, o) {
       const b = bus(s, o, 0, 0.08, 0.35, 8);
       const hullF = s.r(1250, 1750);
@@ -1278,7 +1270,7 @@ const STRATS = {
       barrelMs: 1.9, barrelFb: 0.46, barrelDamp: 4100, barrelWet: 0.42,
       thumpF0: 192, thumpF1: 68, thumpD: 0.078, thump: 0.78, sub: 0.2,
       mech: 0.2, mechF: 2850, boltBackT: 0.018, boltFwdT: 0.04,
-      tailD: 0.3, tail: 0.28, drive: 2.9, verb: 0.26, verbT: 1.3,
+      tailD: 0.3, tail: 0.28, drive: 2.9, verb: 0.26, verbT: 1.3, taps: false,
     }),
   },
   turret_fire_mortar: {
