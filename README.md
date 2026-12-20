@@ -10,8 +10,9 @@ turrets and orbital strikes, and upgrade your run.
 - **5 chokepoints** per map, each closed by a gate. Robots attack the first
   standing gate; when it falls, fall back to the next. Lose the core (gate 5) and the run ends.
 - **Rounds** — every 5 rounds there's an **intermission** to spend Credits
-  (press **B**): repair/rebuild gates, ammo, grenades, extra lives.
-- **Credits** (from kills) pay for **call-ins**: hold **Q**, type the arrow code
+  (press **B**): repair standing gates, ammo, grenades, extra lives. Fallen gates stay fallen.
+- **Sentries** you call in stay until robots destroy them. Every round is tougher than the last.
+- **Credits** (from kills) pay for **call-ins** (bring up to 8): hold **Q**, type the arrow code
   with **WASD**, release, then click to throw the beacon.
 - **XP** (from kills) buys run **modifiers** at the upgrade terminals behind
   chokepoint 3 and the core — press **E**.

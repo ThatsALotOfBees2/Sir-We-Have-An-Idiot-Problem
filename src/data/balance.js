@@ -15,25 +15,27 @@ export const BALANCE = {
   bossEvery: 10,               // boss joins rounds 10, 20, 30...
   spawnInterval: [1.4, 0.35],  // seconds between spawns, round 1 -> late rounds
   maxAliveBase: 18,            // concurrent robots cap, grows per round
-  maxAlivePerRound: 1.2,
-  maxAliveCap: 60,
+  maxAlivePerRound: 1.5,
+  maxAliveCap: 70,
 
-  // ---- wave budget: threat points per round
+  // ---- wave budget: threat points per round. Every round is harder than the
+  // last: more robots (budget grows faster than linear) and each robot is
+  // tougher and hits harder (compounding per round).
   waveBudget(round, difficulty) {
     const d = 0.85 + difficulty * 0.15;
-    return Math.round((8 + round * 4.2 + Math.pow(round, 1.55) * 0.9) * d);
+    return Math.round((8 + round * 5 + Math.pow(round, 1.7) * 1.1) * d);
   },
-  // multiplier applied to enemy HP so late rounds stay dangerous
+  // HP multiplier: +6% compounding per round (r10 ~1.7x, r20 ~3.0x, r30 ~5.4x)
   enemyHpScale(round, difficulty) {
-    return (1 + Math.max(0, round - 5) * 0.045) * (0.9 + difficulty * 0.1);
+    return Math.pow(1.06, Math.max(0, round - 1)) * (0.9 + difficulty * 0.1);
   },
+  // Damage multiplier: +3.5% compounding per round (r10 ~1.4x, r20 ~1.9x, r30 ~2.7x)
   enemyDamageScale(round, difficulty) {
-    return (1 + Math.max(0, round - 5) * 0.025) * (0.92 + difficulty * 0.08);
+    return Math.pow(1.035, Math.max(0, round - 1)) * (0.92 + difficulty * 0.08);
   },
 
   // ---- gates
   gateHp: [2600, 2800, 3200, 3400, 5000],   // per chokepoint index; index 4 is the core
-  rebuildCost: [250, 300, 350, 400, 0],     // credits during intermission (core can't be rebuilt)
   repairCostPer10: 40,                       // credits per 10% repaired (intermission panel)
   roundEndGateRepair: 0.05,                  // free % repair to all standing gates per cleared round
 

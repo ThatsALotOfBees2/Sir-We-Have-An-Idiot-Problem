@@ -29,6 +29,7 @@ import { ShopUI } from '../ui/ShopUI.js';
 import { IntermissionUI } from '../ui/IntermissionUI.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
 import { ResultsUI } from '../ui/ResultsUI.js';
+import { Minimap } from '../ui/Minimap.js';
 
 const QUALITY = {
   low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  bloom: false },
@@ -130,6 +131,7 @@ export class Game {
     ctx.ui.intermission = new IntermissionUI(ctx, uiRoot);
     ctx.ui.pause = new PauseMenu(ctx, uiRoot);
     ctx.ui.results = new ResultsUI(ctx, uiRoot);
+    ctx.ui.minimap = new Minimap(ctx, uiRoot);
 
     this._wireEvents(ctx);
 

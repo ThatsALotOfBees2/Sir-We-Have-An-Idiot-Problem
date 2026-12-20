@@ -89,9 +89,9 @@
 .hint { position: absolute; left: 24px; top: 50%; font-size: 12px; color: var(--dim); text-shadow: 0 1px 2px #000; }
 
 /* ---------- stratagem panel */
-.strat { position: absolute; left: 24px; top: 34%; display: flex; flex-direction: column; gap: 6px; min-width: 260px; transition: opacity .1s; }
+.strat { position: absolute; left: 24px; top: 96px; display: flex; flex-direction: column; gap: 4px; min-width: 260px; transition: opacity .1s; }
 .strat.closed { opacity: 0.55; }
-.strat .item { display: flex; gap: 10px; align-items: center; padding: 6px 10px; background: rgba(0,0,0,.55); border-left: 3px solid var(--c, #4da3ff); border-radius: 3px; }
+.strat .item { display: flex; gap: 10px; align-items: center; padding: 4px 10px; background: rgba(0,0,0,.55); border-left: 3px solid var(--c, #4da3ff); border-radius: 3px; }
 .strat .item.dim { opacity: .35; } .strat .item.cd .code { opacity: .4; }
 .strat .name { font-size: 13px; font-weight: 700; } .strat .meta { font-size: 11px; color: var(--dim); }
 .strat .code { font-size: 16px; letter-spacing: 3px; color: #cfd8dc; } .strat .code .on { color: var(--accent); }

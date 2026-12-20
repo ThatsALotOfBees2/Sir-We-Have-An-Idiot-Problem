@@ -28,7 +28,8 @@ scripts/                     shot.mjs (screenshots), smoke.mjs (automated playte
   they block robots, not the player.
 * **Rounds**: pregame (20s) → round 1 → short break → ... After every **5
   rounds** an **intermission** (45s or ready-up) where credits are spent at the
-  supply panel (B): repair / rebuild gates, ammo, grenades, reinforcements.
+  supply panel (B): repair standing gates, ammo, grenades, reinforcements.
+  Destroyed gates can **not** be rebuilt — a fallen gate means falling back for good.
   Boss joins every 10th round. Surviving `map.rounds` rounds = victory.
 * **Credits** (from kills) pay for **stratagems** (call-in items) — hold
   `Q`, type the arrow code with WASD/arrows, release, then click to
@@ -366,8 +367,8 @@ shop terminals at cp 2 and 4 (props.terminal at `terminalPos`), registers gates 
 ```js
 chokepoints.list = [{ index, cp (world cp), gate (rig), hp, maxHp, destroyed, target, terminal }]
 chokepoints.activeIndex, active() -> entry      // first standing gate
-chokepoints.damageGate(i, amount, info), repairGate(i, fraction), rebuildGate(i)
-chokepoints.repairCost(i, fraction) -> credits, rebuildCost(i)
+chokepoints.damageGate(i, amount, info), repairGate(i, fraction), rebuildGate(i) (disabled: always false)
+chokepoints.repairCost(i, fraction) -> credits, rebuildCost(i) (disabled: -1)
 chokepoints.nearestTerminal(pos) -> {index, distance, position} | null
 chokepoints.repairAll(fraction)
 ```
@@ -384,11 +385,11 @@ projectiles.explode, enemies.stun, chokepoints.repairGate, weapons.giveSupportWe
 etc. Deployables (turrets, mines, barricade, dome) are owned and updated here,
 registered as `ctx.targets` where robots can attack them.
 ```js
-stratagems.loadout [ids], menuOpen, sequence [], ready (id|null), cooldowns {id: secondsLeft}
+stratagems.loadout [ids] (up to LOADOUT_SLOTS = 8 per player), menuOpen, sequence [], ready (id|null), cooldowns {id: secondsLeft}
 stratagems.deployables []
 stratagems.debugCall(id, position)   // resolve immediately at position (testing)
 ```
-StratagemUI: left-side list of the 4 loadout items with icon, name, arrow code
+StratagemUI: left-side list of the (up to 8) loadout items with icon, name, arrow code
 (glyphs light up as typed), cost, cooldown/insufficient-credit state.
 
 ### game/Modifiers.js — `new Modifiers(ctx)` (owner: STRATAGEMS)
@@ -407,7 +408,7 @@ modals additionally `open(...args)`, `close()`, `isOpen`, optional
   Owns its own 3D backdrop scene rendered with `renderer` (robot army silhouettes /
   rotating preview). Screens: Main (Deploy, Armory, Loadout, Bestiary, Settings),
   **Armory** (tabs Weapons / Stratagems / Maps with silver prices, unlock buttons,
-  live 3D preview via models), **Loadout** (primary, secondary, 4 stratagems, map),
+  live 3D preview via models), **Loadout** (primary, secondary, up to 8 stratagems, map),
   **Bestiary** (robot previews + stats), Settings (sensitivity, FOV, volumes,
   quality), last-run summary banner. Silver balance always visible.
 * `ui/HUD.js` `new HUD(ctx, root)` — crosshair (spread-reactive), hitmarkers,
@@ -422,7 +423,7 @@ modals additionally `open(...args)`, `close()`, `isOpen`, optional
   `mods.offers` as cards (name, rarity colour, desc, stacks, XP cost), buy,
   reroll, owned-modifiers list, current stats summary.
 * `ui/IntermissionUI.js` modal (B during intermission/pregame): gate list with
-  repair (+10%/full) & rebuild buttons with credit costs, ammo refill, grenades,
+  repair (+10%/full) buttons with credit costs (destroyed gates show as lost), ammo refill, grenades,
   reinforcement purchase, "Ready" button (waves.ready()), timer.
 * `ui/PauseMenu.js` modal (pausesGame): resume, settings (sensitivity/FOV/volume),
   controls help, abandon run (game.abandon()).

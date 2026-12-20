@@ -6,7 +6,7 @@ export const CONTROLS = [
   ['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click', 'Fire / throw beacon'], ['Right click', 'Aim down sights'],
   ['Shift', 'Sprint'], ['Space', 'Jump'], ['C', 'Crouch'], ['R', 'Reload'], ['1 / 2 / 3', 'Primary / Secondary / Support'],
   ['G', 'Grenade'], ['Hold Q + W A S D', 'Call-in code (then click to throw)'], ['E', 'Use upgrade terminal'],
-  ['B', 'Supply panel (intermission)'], ['Esc', 'Pause'],
+  ['B', 'Supply panel (intermission)'], ['M', 'Minimap zoom'], ['Esc', 'Pause'],
 ];
 
 export class PauseMenu extends Modal {

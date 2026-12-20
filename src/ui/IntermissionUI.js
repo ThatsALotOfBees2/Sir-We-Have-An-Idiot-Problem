@@ -19,8 +19,9 @@ export class IntermissionUI extends Modal {
       const pct = Math.round((g.hp / g.maxHp) * 100);
       card.innerHTML = `<h3>${last ? 'Core' : 'Gate ' + (g.index + 1)}</h3><div class="tag">${g.destroyed ? 'DESTROYED' : pct + '%'}</div><div class="bar"><i style="width:${g.destroyed ? 0 : pct}%"></i></div>`;
       if (g.destroyed) {
-        const c = cps.rebuildCost(g.index);
-        card.appendChild(this.btn(last ? 'Lost' : `Rebuild ${c}¢`, 'good small', () => { if (eco.spendCredits(c, 'rebuild')) { cps.rebuildGate(g.index); this.render(); } }, last || eco.credits < c));
+        const lost = document.createElement('div'); lost.className = 'tag'; lost.style.color = 'var(--bad)';
+        lost.textContent = last ? 'Core lost' : 'Lost for good — fall back';
+        card.appendChild(lost);
       } else {
         const missing = 1 - g.hp / g.maxHp;
         const c10 = cps.repairCost(g.index, 0.1), cFull = cps.repairCost(g.index, missing);

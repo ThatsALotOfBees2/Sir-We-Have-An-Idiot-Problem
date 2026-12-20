@@ -58,7 +58,7 @@ export class HUD {
   }
   banner(title, sub = '', kind = 'info') {
     this.$.bt.textContent = title; this.$.bs.textContent = sub || '';
-    this.$.banner.className = 'banner ' + (kind || ''); this.$.banner.style.opacity = 1; this.bannerT = 3;
+    this.$.banner.className = 'banner ' + (kind || ''); this.$.banner.style.opacity = 1; this.$.banner._v_opacity = '1'; this.bannerT = 3;
   }
   pop(text, color) {
     const p = h(`<div class="pop"></div>`); p.textContent = text; p.style.color = color;
@@ -75,48 +75,62 @@ export class HUD {
     setTimeout(() => { i.style.opacity = 0; }, 400);
     setTimeout(() => i.remove(), 1000);
   }
+  /** Write to the DOM only when the value changed (avoids per-frame layout work). */
+  _set(el, prop, value) {
+    const key = '_v_' + prop;
+    if (el[key] === value) return;
+    el[key] = value;
+    if (prop === 'text') el.textContent = value;
+    else if (prop === 'html') el.innerHTML = value;
+    else if (prop === 'display') el.style.display = value;
+    else if (prop === 'opacity') el.style.opacity = value;
+    else if (prop === 'width') el.style.width = value;
+    else if (prop === 'top' || prop === 'left' || prop === 'background') el.style[prop] = value;
+    else if (prop === 'class') el.className = value;
+  }
   update(dt) {
-    const ctx = this.ctx, $ = this.$, p = ctx.player, w = ctx.weapons, wv = ctx.waves;
+    const ctx = this.ctx, $ = this.$, p = ctx.player, w = ctx.weapons, wv = ctx.waves, S = this._set;
     // crosshair spread
     const def = w.current.def;
     const gap = 6 + (def.spread * (1 - w.adsAmount) + p.moveSpeed01 * 0.02 + w.bloom) * 400;
     const [t, b, l, r] = $.cross.children;
-    t.style.top = `${-gap - 8}px`; b.style.top = `${gap}px`; l.style.left = `${-gap - 8}px`; r.style.left = `${gap}px`;
-    $.cross.style.opacity = w.scopeActive ? 0 : w.adsAmount > 0.8 ? 0.3 : 1;
-    $.scope.style.display = w.scopeActive ? 'block' : 'none';
-    this.hitT -= dt; if (this.hitT <= 0) $.hit.style.opacity = 0;
+    const gp = Math.round(gap);
+    S(t, 'top', `${-gp - 8}px`); S(b, 'top', `${gp}px`); S(l, 'left', `${-gp - 8}px`); S(r, 'left', `${gp}px`);
+    S($.cross, 'opacity', String(w.scopeActive ? 0 : w.adsAmount > 0.8 ? 0.3 : 1));
+    S($.scope, 'display', w.scopeActive ? 'block' : 'none');
+    this.hitT -= dt; if (this.hitT <= 0 && $.hit.style.opacity !== '0') $.hit.style.opacity = 0;
     // top
     const stateText = { pregame: 'Prepare', combat: `${wv.toSpawn + wv.aliveCount} robots remaining`, between: 'Next round', intermission: 'Intermission', victory: 'Victory' }[wv.state];
-    $.round.textContent = wv.round ? `Round ${wv.round} / ${wv.totalRounds}` : `Round 0 / ${wv.totalRounds}`;
-    $.state.textContent = wv.state === 'combat' ? stateText : `${stateText} — ${Math.max(0, Math.ceil(wv.timer))}s`;
+    S($.round, 'text', `Round ${wv.round || 0} / ${wv.totalRounds}`);
+    S($.state, 'text', wv.state === 'combat' ? stateText : `${stateText} — ${Math.max(0, Math.ceil(wv.timer))}s`);
     ctx.chokepoints.list.forEach((g, i) => {
       const pip = this.gatePips[i];
-      pip.className = 'gate-pip' + (g.destroyed ? ' dead' : '') + (i === ctx.chokepoints.activeIndex ? ' active' : '');
-      const fill = pip.querySelector('i');
-      fill.style.width = `${(g.hp / g.maxHp) * 100}%`;
-      fill.style.background = g.hp / g.maxHp < 0.35 ? 'var(--bad)' : '';
+      S(pip, 'class', 'gate-pip' + (g.destroyed ? ' dead' : '') + (i === ctx.chokepoints.activeIndex ? ' active' : ''));
+      const fill = pip._fill || (pip._fill = pip.querySelector('i'));
+      S(fill, 'width', `${Math.round((g.hp / g.maxHp) * 200) / 2}%`);
+      S(fill, 'background', g.hp / g.maxHp < 0.35 ? 'var(--bad)' : '');
     });
     const boss = ctx.enemies.bossAlive;
-    $.boss.style.display = boss ? 'block' : 'none';
-    if (boss) { $.bossName.textContent = boss.def.name; $.bossFill.style.width = `${(boss.hp / boss.maxHp) * 100}%`; }
+    S($.boss, 'display', boss ? 'block' : 'none');
+    if (boss) { S($.bossName, 'text', boss.def.name); S($.bossFill, 'width', `${Math.round((boss.hp / boss.maxHp) * 400) / 4}%`); }
     // economy
-    $.credits.textContent = ctx.economy.credits;
-    $.xp.textContent = ctx.economy.xp;
+    S($.credits, 'text', String(ctx.economy.credits));
+    S($.xp, 'text', String(ctx.economy.xp));
     // health
     const hp01 = p.health / p.maxHealth;
-    $.hpText.textContent = `${Math.ceil(p.health)} / ${Math.round(p.maxHealth)}`;
-    $.hpFill.style.width = `${hp01 * 100}%`;
-    $.hpBar.classList.toggle('low', hp01 < 0.3);
-    $.lives.textContent = `Reinforcements: ${p.lives}`;
-    $.vignette.style.opacity = p.alive ? Math.max(0, (0.35 - hp01) / 0.35) : 0;
+    S($.hpText, 'text', `${Math.ceil(p.health)} / ${Math.round(p.maxHealth)}`);
+    S($.hpFill, 'width', `${Math.round(hp01 * 200) / 2}%`);
+    S($.hpBar, 'class', hp01 < 0.3 ? 'hp-bar low' : 'hp-bar');
+    S($.lives, 'text', `Reinforcements: ${p.lives}`);
+    S($.vignette, 'opacity', String(p.alive ? Math.round(Math.max(0, (0.35 - hp01) / 0.35) * 50) / 50 : 0));
     // weapon
     const s = w.current;
-    $.wname.textContent = s.def.name + (w.reloading ? ' — reloading' : '');
-    if (s.def.usesHeat) { $.ammo.innerHTML = s.overheated ? '<small>OVERHEAT</small>' : `${Math.round((1 - s.heat) * 100)}<small>%</small>`; $.heat.style.display = 'block'; $.heatFill.style.width = `${s.heat * 100}%`; $.heatFill.style.background = s.overheated ? 'var(--bad)' : 'var(--accent)'; }
-    else { $.ammo.innerHTML = `${s.ammo}<small> / ${s.reserve}</small>`; $.heat.style.display = s.charge > 0 ? 'block' : 'none'; $.heatFill.style.width = `${s.charge * 100}%`; $.heatFill.style.background = 'var(--blue)'; }
-    $.nades.textContent = `Grenades ${w.grenades} [G]`;
+    S($.wname, 'text', s.def.name + (w.reloading ? ' — reloading' : ''));
+    if (s.def.usesHeat) { S($.ammo, 'html', s.overheated ? '<small>OVERHEAT</small>' : `${Math.round((1 - s.heat) * 100)}<small>%</small>`); S($.heat, 'display', 'block'); S($.heatFill, 'width', `${Math.round(s.heat * 100)}%`); S($.heatFill, 'background', s.overheated ? 'var(--bad)' : 'var(--accent)'); }
+    else { S($.ammo, 'html', `${s.ammo}<small> / ${s.reserve}</small>`); S($.heat, 'display', s.charge > 0 ? 'block' : 'none'); S($.heatFill, 'width', `${Math.round(s.charge * 100)}%`); S($.heatFill, 'background', 'var(--blue)'); }
+    S($.nades, 'text', `Grenades ${w.grenades} [G]`);
     // banner
-    this.bannerT -= dt; if (this.bannerT <= 0) $.banner.style.opacity = 0;
+    this.bannerT -= dt; if (this.bannerT <= 0) S($.banner, 'opacity', '0');
     // prompts
     let prompt = '';
     if (!ctx.uiOpen && p.alive) {
@@ -125,11 +139,11 @@ export class HUD {
       else if (wv.state === 'intermission' || wv.state === 'pregame') prompt = '<b>[B]</b> Supply panel &nbsp; · &nbsp; <b>[Q]</b> hold for call-ins';
       else if (ctx.stratagems.ready) prompt = '<b>[LMB]</b> throw beacon &nbsp; <b>[RMB]</b> cancel';
     }
-    $.prompt.innerHTML = prompt; $.prompt.style.display = prompt ? 'block' : 'none';
+    S($.prompt, 'html', prompt); S($.prompt, 'display', prompt ? 'block' : 'none');
     // death
-    $.death.style.display = p.alive || ctx.game.over ? 'none' : 'flex';
-    if (!p.alive) $.deathS.textContent = p.lives > 0 ? `Reinforcing in ${Math.max(0, Math.ceil(p.respawnTimer))}s — ${p.lives} left` : 'No reinforcements left';
-    $.click.style.display = !ctx.input.locked && !ctx.uiOpen && !ctx.game.over ? 'flex' : 'none';
+    S($.death, 'display', p.alive || ctx.game.over ? 'none' : 'flex');
+    if (!p.alive) S($.deathS, 'text', p.lives > 0 ? `Reinforcing in ${Math.max(0, Math.ceil(p.respawnTimer))}s — ${p.lives} left` : 'No reinforcements left');
+    S($.click, 'display', !ctx.input.locked && !ctx.uiOpen && !ctx.game.over ? 'flex' : 'none');
   }
   dispose() { this.offs.forEach((f) => f()); this.el.remove(); }
 }

@@ -75,18 +75,11 @@ export class Chokepoints {
     return g.hp - before;
   }
   repairAll(fraction) { for (const g of this.list) this.repairGate(g.index, fraction); }
-  rebuildGate(i) {
-    const g = this.list[i];
-    if (!g || !g.destroyed || i === this.list.length - 1) return false;
-    g.destroyed = false; g.hp = g.maxHp * 0.6;
-    g.gate.rebuild?.();
-    this.ctx.audio?.play('gate_rebuilt');
-    this.ctx.events.emit('gate:rebuilt', { index: i, hp: g.hp, maxHp: g.maxHp });
-    this._updateActive();
-    return true;
-  }
+  /** Gates can't be rebuilt: a fallen gate means falling back for good. */
+  rebuildGate() { return false; }
+
   repairCost(i, fraction) { return Math.ceil((fraction * 10)) * BALANCE.repairCostPer10; }
-  rebuildCost(i) { return BALANCE.rebuildCost[i] ?? 400; }
+  rebuildCost() { return -1; } // rebuilding is disabled
   _updateActive() {
     const idx = this.list.findIndex((g) => !g.destroyed);
     const n = idx < 0 ? this.list.length - 1 : idx;

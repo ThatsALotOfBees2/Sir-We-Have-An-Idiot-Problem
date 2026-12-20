@@ -39,13 +39,28 @@ export class Input {
     this._ku = (e) => { this.down.delete(e.code); this.justReleased.add(e.code); };
     this._md = (e) => { const c = 'Mouse' + e.button; this.down.add(c); this.justPressed.add(c); };
     this._mu = (e) => { const c = 'Mouse' + e.button; this.down.delete(c); this.justReleased.add(c); };
-    this._mm = (e) => { if (this.locked) { this.mouseDX += e.movementX || 0; this.mouseDY += e.movementY || 0; } };
+    // Mouse look. Chrome's pointer lock sometimes reports a huge bogus delta
+    // (notably the first events after locking, or when the OS cursor warps);
+    // those cause the "camera snaps/stutters" feel, so drop them.
+    this._recent = 0;          // running average of |delta| for spike detection
+    this._skipEvents = 0;      // events to ignore right after the lock engages
+    this._mm = (e) => {
+      if (!this.locked) return;
+      if (this._skipEvents > 0) { this._skipEvents--; return; }
+      const dx = e.movementX || 0, dy = e.movementY || 0;
+      const mag = Math.max(Math.abs(dx), Math.abs(dy));
+      const spike = mag > 400 && mag > this._recent * 10 + 100;
+      this._recent = this._recent * 0.8 + Math.min(mag, 2000) * 0.2; // track even spikes, so a real fast flick only loses one event
+      if (spike) return;
+      this.mouseDX += dx; this.mouseDY += dy;
+    };
     this._wh = (e) => { this.wheel += Math.sign(e.deltaY); };
     this._blur = () => { this.down.clear(); };
     this._ctx = (e) => e.preventDefault();
     this._plc = () => {
       this.locked = document.pointerLockElement === this.canvas;
-      if (!this.locked) this.down.clear();
+      this.mouseDX = 0; this.mouseDY = 0; this._recent = 0;
+      if (this.locked) this._skipEvents = 2; else this.down.clear();
       this.onLockChange?.(this.locked);
     };
     window.addEventListener('keydown', this._kd);
@@ -61,10 +76,21 @@ export class Input {
 
   requestLock() {
     if (document.pointerLockElement === this.canvas) return;
-    try {
-      const p = this.canvas.requestPointerLock?.();
-      if (p && p.catch) p.catch(() => { /* needs a user gesture; HUD shows "click to resume" */ });
-    } catch { /* ignore */ }
+    // Prefer raw (unaccelerated) mouse input where supported; fall back to the
+    // plain request if the browser/OS rejects the option.
+    let p;
+    try { p = this.canvas.requestPointerLock?.({ unadjustedMovement: true }); }
+    catch { p = null; }
+    if (p && p.catch) {
+      p.catch((err) => {
+        if (err?.name === 'NotSupportedError') {
+          try { this.canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ignore */ }
+        }
+        // other errors (no user gesture yet): HUD shows "click to resume"
+      });
+    } else if (!p) {
+      try { this.canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* ignore */ }
+    }
   }
   exitLock() { if (document.pointerLockElement) document.exitPointerLock(); }
 

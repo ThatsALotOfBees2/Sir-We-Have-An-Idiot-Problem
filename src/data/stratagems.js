@@ -21,8 +21,8 @@ export const STRATAGEMS = {
     id: 'sentry_mg', name: 'MG Sentry', category: 'defense', kind: 'turret', turret: 'mg',
     code: ['D', 'U', 'R', 'R', 'U'], creditCost: 150, cooldown: 60, callInDelay: 3,
     silverCost: 0, unlockedByDefault: true, color: 0x4dd17a,
-    desc: 'Autonomous machine-gun turret. 600 HP, 90s battery.',
-    params: { hp: 600, lifetime: 90, damage: 18, fireRate: 9, range: 45, damageType: 'ballistic' },
+    desc: 'Autonomous machine-gun turret. 600 HP. Stays until destroyed.',
+    params: { hp: 600, lifetime: Infinity, damage: 18, fireRate: 9, range: 45, damageType: 'ballistic' },
   },
   resupply: {
     id: 'resupply', name: 'Resupply Pod', category: 'supply', kind: 'supply',
@@ -77,15 +77,15 @@ export const STRATAGEMS = {
     id: 'sentry_mortar', name: 'Mortar Sentry', category: 'defense', kind: 'turret', turret: 'mortar',
     code: ['D', 'U', 'R', 'R', 'D'], creditCost: 260, cooldown: 110, callInDelay: 3,
     silverCost: 1500, unlockedByDefault: false, color: 0x4dd17a,
-    desc: 'Lobs explosive shells at distant robots. 500 HP, 100s battery.',
-    params: { hp: 500, lifetime: 100, damage: 160, splashRadius: 5, fireRate: 0.5, range: 90, minRange: 12, damageType: 'explosive' },
+    desc: 'Lobs explosive shells at distant robots. 500 HP. Stays until destroyed.',
+    params: { hp: 500, lifetime: Infinity, damage: 160, splashRadius: 5, fireRate: 0.5, range: 90, minRange: 12, damageType: 'explosive' },
   },
   tesla_tower: {
     id: 'tesla_tower', name: 'Tesla Tower', category: 'defense', kind: 'turret', turret: 'tesla',
     code: ['D', 'U', 'R', 'U', 'L', 'R'], creditCost: 230, cooldown: 90, callInDelay: 3,
     silverCost: 1800, unlockedByDefault: false, color: 0x4dd17a,
-    desc: 'Arcs lightning to 5 robots at once. Short range, very hungry.',
-    params: { hp: 700, lifetime: 80, damage: 55, fireRate: 1.6, range: 16, chains: 5, damageType: 'energy' },
+    desc: 'Arcs lightning to 5 robots at once. 700 HP. Stays until destroyed.',
+    params: { hp: 700, lifetime: Infinity, damage: 55, fireRate: 1.6, range: 16, chains: 5, damageType: 'energy' },
   },
   shield_dome: {
     id: 'shield_dome', name: 'Bulwark Dome', category: 'defense', kind: 'shield',
@@ -118,7 +118,7 @@ export const STRATAGEMS = {
 };
 
 export const STRATAGEM_IDS = Object.keys(STRATAGEMS);
-export const LOADOUT_SLOTS = 4;
+export const LOADOUT_SLOTS = 8;
 export const ARROW_GLYPH = { U: '▲', D: '▼', L: '◀', R: '▶' };
 
 // Sanity: no code may be a prefix of another.

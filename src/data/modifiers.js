@@ -42,7 +42,7 @@ export const MODIFIERS = {
   nanite_weave:    { id: 'nanite_weave', name: 'Nanite Weave', rarity: 'rare', xpCost: 110, maxStacks: 3, icon: 'heart', desc: 'Regenerate 3 HP/s after 5s without damage.', stats: { healthRegen: 3 } },
   scavenger:       { id: 'scavenger', name: 'Scavenger', rarity: 'rare', xpCost: 100, maxStacks: 3, icon: 'heart', desc: 'Heal 4 HP on every kill.', stats: { healOnKill: 4 } },
   bulk_discount:   { id: 'bulk_discount', name: 'Bulk Discount', rarity: 'rare', xpCost: 120, maxStacks: 3, icon: 'credit', desc: 'Stratagems cost 15% fewer Credits.', stats: { stratagemCostMult: -0.15 } },
-  turret_overclock:{ id: 'turret_overclock', name: 'Turret Overclock', rarity: 'rare', xpCost: 120, maxStacks: 3, icon: 'turret', desc: 'Turrets deal +30% damage and last 25% longer.', stats: { turretDamageMult: 0.30, turretLifetimeMult: 0.25 } },
+  turret_overclock:{ id: 'turret_overclock', name: 'Turret Overclock', rarity: 'rare', xpCost: 120, maxStacks: 3, icon: 'turret', desc: 'Turrets deal +35% damage.', stats: { turretDamageMult: 0.35 } },
   auto_welders:    { id: 'auto_welders', name: 'Auto-Welders', rarity: 'rare', xpCost: 130, maxStacks: 3, icon: 'gate', desc: 'Gates regenerate 6 HP/s.', stats: { gateRegen: 6 } },
   demolitions:     { id: 'demolitions', name: 'Demolitions Expert', rarity: 'rare', xpCost: 110, maxStacks: 3, icon: 'bomb', desc: '+30% explosive damage, +1 grenade capacity.', stats: { explosiveDamageMult: 0.30, grenadeCapacity: 1, grenadeDamageMult: 0.3 } },
   scholar:         { id: 'scholar', name: 'Field Study', rarity: 'rare', xpCost: 90, maxStacks: 2, icon: 'book', desc: '+25% XP from kills.', stats: { xpGainMult: 0.25 } },
