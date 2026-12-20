@@ -43,10 +43,15 @@ export class NetSession {
     s._wire();
     await s.t.join(s.code);
     // handshake
+    // a host busy loading (shader compiles, texture uploads) can miss a single hello:
+    // resend it every 2.5 s for up to 25 s (the host answers a repeated hello idempotently)
     await new Promise((res, rej) => {
-      const to = setTimeout(() => rej(new Error('Host did not answer')), 8000);
-      s._handshake = { res: () => { clearTimeout(to); res(); }, rej: (e) => { clearTimeout(to); rej(e); } };
-      s.t.send(null, msg('hello', { proto: PROTO_VERSION, name: s.wantName, loadout: summarizeLoadout(profile?.loadout) }));
+      const hello = () => s.t.send(null, msg('hello', { proto: PROTO_VERSION, name: s.wantName, loadout: summarizeLoadout(profile?.loadout) }));
+      const iv = setInterval(hello, 2500);
+      const to = setTimeout(() => { clearInterval(iv); rej(new Error('Host did not answer')); }, 25000);
+      const done = () => { clearTimeout(to); clearInterval(iv); };
+      s._handshake = { res: () => { done(); res(); }, rej: (e) => { done(); rej(e); } };
+      hello();
     }).catch((e) => { s.t.close(); throw e; });
     s._handshake = null;
     s.lastHeard = performance.now();

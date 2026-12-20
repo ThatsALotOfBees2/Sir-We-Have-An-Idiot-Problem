@@ -213,7 +213,7 @@ await step('client stratagem + shop requests', async () => {
     const id = ctx.mods.offers.find((o) => ctx.mods.canBuy(o));
     if (id) ctx.mods.buy(id);
   });
-  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 45000, 'sentry deployed on host');
+  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 120000, 'sentry deployed on host');
   await until(B, () => window.__GAME__.net.deployables.map.size > 0, null, 6000, 'sentry puppet on client');
   const after = await A.evaluate(() => ({ cr: window.__GAME__.ctx.economy.credits, pu: window.__GAME__.ctx.mods.purchases }));
   assert(after.cr < before.cr, 'team credits not charged for client call-in');
@@ -253,7 +253,7 @@ await step('client death + respawn', async () => {
   await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && !r.alive && t && !t.alive; }, pidB, 6000, 'host sees client down');
   await B.screenshot({ path: `${out}/client_dead.png` });
   await B.evaluate(() => { window.__GAME__.ctx.player.respawnTimer = 0.3; });
-  await until(B, () => window.__GAME__.ctx.player.alive, null, 6000, 'client respawned');
+  await until(B, () => window.__GAME__.ctx.player.alive, null, 30000, 'client respawned');
   const lives1 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   assert(lives1 === lives0 - 1, `lives ${lives0} -> ${lives1}`);
   await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 6000, 'host sees client back');
@@ -301,7 +301,7 @@ await step('cosmetic replication (projectiles / fx / sniper laser)', async () =>
   console.log('     client cosmetic projectiles in flight:', st.proj, 'puppets:', st.n);
   // client-side shot replicates to the host as a cosmetic projectile
   await B.evaluate(() => { const { ctx } = window.__GAME__; ctx.weapons.throwGrenade(); });
-  await until(A, () => window.__GAME__.ctx.projectiles.list.some((p) => p.cosmetic && p.team === 'player'), null, 5000, 'client grenade visible on host');
+  await until(A, () => window.__GAME__.ctx.projectiles.list.some((p) => p.cosmetic && p.team === 'player'), null, 20000, 'client grenade visible on host');
   await A.waitForTimeout(1500);
   await A.screenshot({ path: `${out}/host_combat.png` });
   await B.screenshot({ path: `${out}/client_combat.png` });

@@ -97,7 +97,14 @@ export class LocalTransport extends BaseTransport {
       return;
     }
     if (type === 'welcome') { if (!this.isHost && this._welcomed) this._welcomed(from); return; }
-    if (this.isHost) { if (!this.peers.has(from)) return; } else if (from !== this.hostId) return;
+    if (this.isHost) {
+      if (!this.peers.has(from)) {
+        // a joiner whose tab was busy loading can be timed out before its hello lands:
+        // a hello from an unknown peer starts a fresh connection instead of being dropped
+        if (type === 'd' && env.data?.t === 'hello') { this.peers.set(from, performance.now()); this.onConnect?.(from); }
+        else return;
+      }
+    } else if (from !== this.hostId) return;
     this.peers.set(from, performance.now());
     if (type === 'bye') { this.peers.delete(from); this._lost(from); return; }
     if (type === 'hb') return;
