@@ -45,7 +45,7 @@ export class WaveDirector {
     const q = [];
     const counts = {};
     let guard = 0;
-    while (budget > 0 && guard++ < 6000) {
+    while (budget > 0 && guard++ < 20000) {
       const id = weightedPick(pool, (i) => {
         const d = ENEMIES[i];
         if (d.threat > budget + 1) return 0;

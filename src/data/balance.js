@@ -19,6 +19,8 @@ export const BALANCE = {
   maxAliveCap: 100,            // concurrent robots (perf: ~1 ms CPU per 8 robots + their draw calls)
   waveSizeMult: 2.5,           // every wave spawns 2.5x the robots of the base budget curve
   enemiesPerExtraPlayer: 0.3,  // co-op: each player past the first adds +30% robots (2p 1.3x, 3p 1.6x, 4p 1.9x)
+  waveCountGrowth: 1.05,       // extra +5% robots per wave, compounding (on top of the budget curve)
+  waveDamageGrowth: 1.03,      // extra +3% robot damage per wave, compounding (on top of enemyDamageScale's base)
   playerMult(players) { return 1 + this.enemiesPerExtraPlayer * (Math.max(1, players || 1) - 1); },
 
   // ---- wave budget: threat points per round. Every round is harder than the
@@ -26,15 +28,17 @@ export const BALANCE = {
   // tougher and hits harder (compounding per round).
   waveBudget(round, difficulty) {
     const d = 0.85 + difficulty * 0.15;
-    return Math.round((8 + round * 5 + Math.pow(round, 1.7) * 1.1) * d * this.waveSizeMult);
+    const growth = Math.pow(this.waveCountGrowth, Math.max(0, round - 1));
+    return Math.round((8 + round * 5 + Math.pow(round, 1.7) * 1.1) * d * this.waveSizeMult * growth);
   },
   // HP multiplier: +6% compounding per round (r10 ~1.7x, r20 ~3.0x, r30 ~5.4x)
   enemyHpScale(round, difficulty) {
     return Math.pow(1.06, Math.max(0, round - 1)) * (0.9 + difficulty * 0.1);
   },
-  // Damage multiplier: +3.5% compounding per round (r10 ~1.4x, r20 ~1.9x, r30 ~2.7x)
+  // Damage multiplier: +3.5% base and an extra +3% (waveDamageGrowth), compounding per round
+  // (r10 ~1.8x, r20 ~3.3x, r30 ~6.3x)
   enemyDamageScale(round, difficulty) {
-    return Math.pow(1.035, Math.max(0, round - 1)) * (0.92 + difficulty * 0.08);
+    return Math.pow(1.035 * this.waveDamageGrowth, Math.max(0, round - 1)) * (0.92 + difficulty * 0.08);
   },
 
   // ---- gates
