@@ -959,6 +959,26 @@ const ROBOTS = {
       metal(s, b, 0, 1950, 0.03, 0.22, [1, 1.8], 0.04, 24);
     },
   },
+  // TODO(@aduracak): audio pass — boss telegraph warning (a big ground attack is about to land: circle / line / wave on the floor)
+  boss_telegraph: {
+    dur: 0.9, cat: 'robot', level: 0.6, variants: 1, ref: 18, build(s, o) {
+      const b = bus(s, o, 1.2, 0.3, 1.0, 2.4);
+      tone(s, b, 0, { type: 'sawtooth', f: 220, f1: 440, pd: 0.6, a: 0.02, hold: 0.45, d: 0.25, v: 0.35 });
+      tone(s, b, 0, { type: 'square', f: 110, f1: 220, pd: 0.6, a: 0.02, hold: 0.45, d: 0.25, v: 0.2 });
+      nz(s, b, 0, { type: 'bandpass', f: 600, f1: 2400, q: 2, a: 0.3, hold: 0.2, d: 0.3, v: 0.25, sweep: 0.6 });
+    },
+  },
+  // TODO(@aduracak): audio pass — boss phase change stinger (armour breaking off, systems overloading)
+  boss_phase: {
+    dur: 2.2, cat: 'stinger', level: 0.9, ref: 30, build(s, o) {
+      const b = bus(s, o, 2.4, 0.5, 2.4, 2.2, 0.5);
+      thump(s, b, 0, 90, 30, 0.9, 1.2, 0.3);
+      metal(s, b, 0.02, 420, 0.5, 0.8, [1, 1.72, 2.68, 4.12], 0.05, 18);
+      metal(s, b, 0.18, 610, 0.4, 0.5);
+      nz(s, b, 0, { kind: 'brown', type: 'lowpass', f: 300, a: 0.01, hold: 0.4, d: 0.9, v: 1.0 });
+      tone(s, b, 0.3, { type: 'sawtooth', f: 70, f1: 140, pd: 1.2, a: 0.1, hold: 0.8, d: 0.5, v: 0.35 });
+    },
+  },
   boss_roar: {
     dur: 3.6, cat: 'stinger', level: 1.0, ref: 30, duck: 1,
     build(s, o) {
