@@ -4,6 +4,8 @@ import { BALANCE } from '../data/balance.js';
 import { PROP_FACTORIES } from '../models/props.js';
 import { disposeObject } from '../core/utils.js';
 
+const GATE_SHIELD_TOP = 5.3; // top of the gate's energy shield (m); see models/props/gate.js
+
 export class Chokepoints {
   constructor(ctx) {
     this.ctx = ctx;
@@ -94,6 +96,29 @@ export class Chokepoints {
     return g.hp - before;
   }
   repairAll(fraction) { for (const g of this.list) this.repairGate(g.index, fraction); }
+  /**
+   * Does a standing gate's wall + energy shield block the segment from -> to?
+   * Robots' beams and bolts can't pass through it (lobbed mortars arc over it).
+   * Writes the crossing point into `out` (optional) and returns the gate entry, or null.
+   */
+  shieldBlock(from, to, out = null) {
+    for (const g of this.list) {
+      if (g.destroyed) continue;
+      const cp = g.cp, f = cp.forward, p = cp.position;
+      const d0 = (from.x - p.x) * f.x + (from.z - p.z) * f.z;
+      const d1 = (to.x - p.x) * f.x + (to.z - p.z) * f.z;
+      if ((d0 > 0) === (d1 > 0)) continue;
+      const t = d0 / (d0 - d1);
+      const x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t, z = from.z + (to.z - from.z) * t;
+      if (y > GATE_SHIELD_TOP) continue;
+      const lat = Math.abs((x - p.x) * cp.right.x + (z - p.z) * cp.right.z);
+      if (lat > cp.width / 2 + 0.6) continue;
+      if (out) out.set(x, y, z);
+      return g;
+    }
+    return null;
+  }
+
   /** Gates can't be rebuilt: a fallen gate means falling back for good. */
   rebuildGate() { return false; }
 

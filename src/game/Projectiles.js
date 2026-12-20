@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 const _a = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Vector3();
+const _g = new THREE.Vector3(), _gp = new THREE.Vector3();
 
 export class Projectiles {
   constructor(ctx) {
@@ -93,6 +94,11 @@ export class Projectiles {
             _c.copy(p.position).add(_d);
             const inside1 = _c.distanceTo(s.center) < s.radius;
             if (!inside0 && inside1) { hit = { point: _c.clone(), kind: 'shield' }; s.onHit?.(_c); break; }
+          }
+          // standing gates' energy shields stop robot bolts (lobbed mortar shells arc over them)
+          if (!hit && p.visual !== 'mortar') {
+            const g = ctx.chokepoints?.shieldBlock(p.position, _g.copy(p.position).add(_d), _gp);
+            if (g) hit = { point: _gp.clone(), kind: 'target', target: g.target };
           }
           if (!hit || hit.kind !== 'shield') {
             for (const t of ctx.targets.list) {

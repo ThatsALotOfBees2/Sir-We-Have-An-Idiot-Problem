@@ -7,6 +7,7 @@ import { raySphere, rand, clamp, chance, dampAngle } from '../core/utils.js';
 
 let NEXT_ID = 1;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _aim = new THREE.Vector3(), _dir = new THREE.Vector3(), _m = new THREE.Vector3();
+const _gp = new THREE.Vector3();   // gate-shield crossing point
 const _s = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), right: new THREE.Vector3(), width: 0 };
 const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _fl = new THREE.Vector3();
 // engine / rotor loops per robot type: [sound, volume, pitch]
@@ -441,16 +442,18 @@ export class EnemyManager {
     if (!target || e.cooldown > 0) return;
     const inRange = dist <= (atk.range ?? 2) && (atk.minRange == null || dist >= atk.minRange);
     if (!inRange) return;
-    if (['projectile', 'beam', 'mortar'].includes(atk.type) && target.kind === 'player' && !this._los(e, target)) return;
+    if (['projectile', 'beam', 'mortar'].includes(atk.type) && target.kind === 'player' && !this._los(e, target, atk.type !== 'mortar')) return;
     e.windup = atk.windup || 0.01;
     if (atk.type === 'beam') ctx.audio?.play('sniper_charge', { position: e.position });
     if (atk.type === 'explode') ctx.audio?.play('robot_alert', { position: e.position });
   }
 
-  _los(e, target) {
+  /** Line of sight to the target; `gates` = standing gate shields also block (beams, bolts — not lobbed mortars). */
+  _los(e, target, gates = true) {
     const ctx = this.ctx;
     const from = _v.copy(e.position); from.y += e.height * 0.8;
     const to = ctx.targets.aimPoint(target, _w);
+    if (gates && ctx.chokepoints?.shieldBlock(from, to)) return false;
     const dir = _dir.subVectors(to, from); const len = dir.length(); dir.divideScalar(len || 1);
     const hit = ctx.world.raycast(from, dir, len - 0.5);
     return !hit;
@@ -480,6 +483,15 @@ export class EnemyManager {
         if (e.laser) e.laser.visible = false;
         const from = this._muzzle(e);
         const to = ctx.targets.aimPoint(target, _w).clone();
+        // the gate shield soaks the shot (the player moved behind it during the windup)
+        const gate = ctx.chokepoints?.shieldBlock(from, to, _gp);
+        if (gate) {
+          ctx.effects.beam(from, _gp, { color: atk.color, duration: 0.2, width: 3 });
+          ctx.effects.sparks?.(_gp, 10, 0x60c0ff);
+          ctx.audio?.play('shield_hit', { position: _gp });
+          ctx.chokepoints.damageGate(gate.index, atk.damage * e.dmgScale * 0.5, { type: 'energy', source: 'enemy', attacker: e, point: _gp.clone() });
+          return;
+        }
         if (target.kind === 'player' && !this._los(e, target)) { ctx.effects.beam(from, to, { color: atk.color, duration: 0.15, width: 2 }); return; }
         ctx.effects.beam(from, to, { color: atk.color, duration: 0.2, width: 3 });
         ctx.audio?.play('robot_laser', { position: e.position });
@@ -539,6 +551,7 @@ export class EnemyManager {
       ctx.scene.add(e.laser);
     }
     const from = this._muzzle(e), to = ctx.targets.aimPoint(target, _w);
+    if (ctx.chokepoints?.shieldBlock(from, to, _gp)) to.copy(_gp);   // the telegraph stops on the gate shield
     const pos = e.laser.geometry.attributes.position;
     pos.setXYZ(0, from.x, from.y, from.z); pos.setXYZ(1, to.x, to.y, to.z); pos.needsUpdate = true;
     e.laser.material.opacity = 0.3 + t * 0.7 * (Math.sin(t * 40) * 0.3 + 0.7);
