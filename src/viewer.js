@@ -125,12 +125,33 @@ async function setup() {
     if (!f) { info.textContent = `unknown prop ${id}. available: ${Object.keys(PROP_FACTORIES).join(', ')}`; return; }
     const rig = f({});
     const root = rig.root || rig;
+    if (P.get('tier')) rig.setTier?.(parseInt(P.get('tier'), 10), false);
     shadows(root);
     scene.add(root);
     const st = { hp01: parseFloat(P.get('hp') || '1'), destroyed: state === 'destroyed', active: true, nearby: true, deployT: 1, aimYaw: 0.4, aimPitch: 0.05, firing: state === 'fire', landed: true, t: 0, time: 0 };
     updaters.push((dt) => { st.t += dt; st.time += dt; rig.update?.(dt, st); });
     frameObject(root, 1.5);
     info.textContent = `prop ${id}`;
+  } else if (kind === 'towers') {
+    // line-up of every tower model at one tier: viewer.html?kind=towers&tier=5[&ids=a,b]
+    const { PROP_FACTORIES } = await import('./models/props.js');
+    const ids = P.get('ids') ? P.get('ids').split(',').map((s) => (PROP_FACTORIES[s] ? s : 'tower_' + s)) : Object.keys(PROP_FACTORIES).filter((k) => k.startsWith('tower_'));
+    const tier = parseInt(P.get('tier') || '1', 10);
+    const cols = Math.ceil(Math.sqrt(ids.length * 1.6));
+    const all = new THREE.Group();
+    ids.forEach((id, i) => {
+      const rig = PROP_FACTORIES[id]?.({});
+      if (!rig) return;
+      rig.setTier?.(tier, false);
+      const root = rig.root; shadows(root);
+      root.position.set((i % cols - (cols - 1) / 2) * 3.4, 0, Math.floor(i / cols) * 3.6);
+      all.add(root);
+      const st = { hp01: 1, deployT: 1, aimYaw: 0.5, aimPitch: 0.1, firing: state === 'fire', time: 0, t: 0 };
+      updaters.push((dt) => { st.time += dt; st.t += dt; rig.update?.(dt, st); });
+    });
+    scene.add(all);
+    frameObject(all, 1.0);
+    info.textContent = `towers tier ${tier}: ${ids.length}`;
   } else if (kind === 'map') {
     const { buildWorld } = await import('./world/MapBuilder.js');
     const { MAPS } = await import('./data/maps.js');
