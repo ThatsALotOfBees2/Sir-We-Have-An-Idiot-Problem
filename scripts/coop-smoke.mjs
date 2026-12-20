@@ -320,10 +320,12 @@ await step('game over reaches both', async () => {
 });
 
 await step('back to lobby', async () => {
-  await A.click('.results .btn.primary');
-  await B.click('.results .btn.primary');
-  await until(A, () => document.querySelector('.coop-players'), null, 10000, 'host lobby');
-  await until(B, () => document.querySelector('.coop-players'), null, 10000, 'client lobby');
+  // dispatch directly: rebuilding the menu blocks the page for seconds under SwiftShader,
+  // and Playwright's post-click wait can then outlast its timeout with two pages rendering
+  await A.$eval('.results .btn.primary', (b) => b.click());
+  await B.$eval('.results .btn.primary', (b) => b.click());
+  await until(A, () => document.querySelector('.coop-players'), null, 30000, 'host lobby');
+  await until(B, () => document.querySelector('.coop-players'), null, 30000, 'client lobby');
   await A.screenshot({ path: `${out}/host_lobby.png` });
 });
 

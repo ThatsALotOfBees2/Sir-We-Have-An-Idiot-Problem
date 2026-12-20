@@ -92,7 +92,8 @@ export class LocalTransport extends BaseTransport {
     if (type === 'probe-ack') { this._probe?.(); return; }
     if (type === 'knock') {
       if (!this.isHost) return;
-      if (!this.peers.has(from)) { this.peers.set(from, performance.now()); this._post(from, null, 'welcome'); this.onConnect?.(from); }
+      // a joining tab is usually still booting (menu + shader compiles): give it 10 s before its silence counts
+      if (!this.peers.has(from)) { this.peers.set(from, performance.now() + 10000); this._post(from, null, 'welcome'); this.onConnect?.(from); }
       else this._post(from, null, 'welcome');
       return;
     }
