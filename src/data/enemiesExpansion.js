@@ -246,7 +246,7 @@ export const ENEMIES_EXPANSION = {
   tunneler: {
     id: 'tunneler', name: 'Tunneler', role: 'Heavy Burrower',
     desc: 'Segmented drill worm. Erupts under sentries, then dives again.',
-    hp: 1100, armor: 0.5, speed: 2.8, radius: 1.3, height: 1.6,
+    hp: 1100, armor: 0.5, speed: 2.8, radius: 1.5, height: 1.6,
     threat: 10, weight: 1.5, minRound: 19, xp: 45, credits: 50, maxAlive: 2,
     targets: 'turret', aggroRange: 14,
     attack: { type: 'melee', damage: 45, range: 2.4, cooldown: 1.4, windup: 0.4, splashRadius: 3 },
@@ -265,7 +265,7 @@ export const ENEMIES_EXPANSION = {
   magnet: {
     id: 'magnet', name: 'Lodestone', role: 'Magnetic',
     desc: 'Electromagnet torso that drags you towards its crushing arms. Break line of sight.',
-    hp: 420, armor: 0.4, speed: 2.6, radius: 0.8, height: 2.1,
+    hp: 420, armor: 0.4, speed: 2.6, radius: 0.9, height: 2.1,
     threat: 5, weight: 2, minRound: 13, xp: 18, credits: 22, maxAlive: 2,
     targets: 'player', aggroRange: 30, preferredRange: 4,
     attack: { type: 'pull', damage: 4, range: 24, strength: 9, duration: 2.0, tick: 0.25, cooldown: 6, windup: 0.6, color: C.violet },
@@ -282,7 +282,7 @@ export const ENEMIES_EXPANSION = {
   insulator: {
     id: 'insulator', name: 'Insulator', role: 'Energy-Proof',
     desc: 'Rubber-sheathed and earthed: shrugs off 80% of energy damage. Bring bullets.',
-    hp: 600, armor: 0.35, speed: 2.6, radius: 0.7, height: 2.1,
+    hp: 600, armor: 0.35, speed: 2.6, radius: 0.8, height: 2.1,
     threat: 6, weight: 2, minRound: 20, xp: 22, credits: 26,
     targets: 'any', aggroRange: 32, preferredRange: 16, resist: { energy: 0.2 },
     attack: { type: 'projectile', damage: 14, range: 32, cooldown: 2.0, windup: 0.4, burst: 3, burstGap: 0.12, projectileSpeed: 48, spread: 0.03, visual: 'bolt', color: C.amber },
