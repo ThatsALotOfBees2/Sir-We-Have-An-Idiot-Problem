@@ -179,6 +179,15 @@ export class Minimap {
       g.fillStyle = t.kind === 'turret' ? col.success : 'rgba(150,215,170,0.85)';
       g.fillRect(t.position.x - d, t.position.z - d, 2 * d, 2 * d); g.strokeRect(t.position.x - d, t.position.z - d, 2 * d, 2 * d);
     }
+    // call-in telegraphs / area zones (strike rings pulse; gas / smoke / fire / heal areas are filled)
+    for (const z of ctx.stratagems.zones || []) {
+      const c = '#' + (z.color >>> 0).toString(16).padStart(6, '0');
+      g.lineWidth = 1.2 * a * px; g.strokeStyle = c; g.fillStyle = c;
+      g.globalAlpha = z.type === 'strike' ? 0.5 + 0.4 * Math.abs(Math.sin(this.time * 7)) : 0.6;
+      g.beginPath(); g.arc(z.pos.x, z.pos.z, z.radius, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = z.type === 'strike' ? 0.12 : 0.22; g.fill();
+      g.globalAlpha = 1;
+    }
     // thrown beacons
     for (const b of ctx.stratagems.beacons || []) {
       const bp = b.rig.root.position;

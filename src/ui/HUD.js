@@ -244,7 +244,7 @@ export class HUD {
     const hp01 = Math.max(0, p.health / p.maxHealth);
     this.ghostHp = hp01 >= this.ghostHp ? hp01 : Math.max(hp01, this.ghostHp - dt * 0.35);
     S($.hpn, 'text', String(Math.max(0, Math.ceil(p.health))));
-    S($.hpm, 'text', '/ ' + Math.round(p.maxHealth));
+    S($.hpm, 'text', '/ ' + Math.round(p.maxHealth) + (p.overshield > 0 ? ` · +${Math.ceil(p.overshield)} shield` : '') + (p.speedBoostT > 0 ? ' · stim' : '') + (p.armorBuffT > 0 ? ' · armor' : ''));
     S($.hpFill, 'width', `${Math.round(hp01 * 200) / 2}%`);
     S($.hpGhost, 'width', `${Math.round(this.ghostHp * 200) / 2}%`);
     S($.vitals, 'class', hp01 < 0.3 && p.alive ? 'vitals low' : 'vitals');
