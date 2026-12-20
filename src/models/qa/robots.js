@@ -1,5 +1,7 @@
 // Robot QA page (dev only, not part of the build).
 //   /src/models/qa/robots.html?id=brute&state=walk&t=1&yaw=30&pitch=10&dist=8&hb=1&ref=1&bloom=1
+//   expansion modes: &mode=leap|burrow|burrowed|emerge|charge|deploy|deployed&modeT=0..1 (anim.mode / anim.modeT)
+//   &atkAt=0.5 fires rig.attack() at t=0.5 s; state=attack also sets attackT; state=die plays the death to t
 // hb=1 draws hitbox spheres (head red, core/rear yellow, shield cyan, body green, limb blue)
 // ref=1 adds a 1.8 m human reference (eye 1.65) and a 1.3 m cover wall.
 // Logs "QA coverage" = share of visible mesh vertices inside a hitbox sphere and the bbox vs def size.
@@ -52,7 +54,9 @@ if (P.get('ref') === '1') {
   wall.position.set(def.radius + 1.4, 0.65, 0); wall.castShadow = true; scene.add(wall);
 }
 
-const anim = { state, speed: state === 'walk' ? def.speed : state === 'run' ? def.speed * 1.6 : 0, moving: state === 'walk' || state === 'run', attackT: 0, aimYaw: parseFloat(P.get('aimYaw') || '0'), aimPitch: parseFloat(P.get('aimPitch') || '0'), hitFlash: 0, cloak: parseFloat(P.get('cloak') || '0'), time: 0, stunned: state === 'stunned' };
+const mode = P.get('mode') || '';
+const modeT = parseFloat(P.get('modeT') || '0.5');
+const anim = { mode, modeT, state, speed: state === 'walk' ? def.speed : state === 'run' ? def.speed * 1.6 : 0, moving: state === 'walk' || state === 'run', attackT: 0, aimYaw: parseFloat(P.get('aimYaw') || '0'), aimPitch: parseFloat(P.get('aimPitch') || '0'), hitFlash: 0, cloak: parseFloat(P.get('cloak') || '0'), time: 0, stunned: state === 'stunned' };
 if (anim.state === 'run') anim.state = 'walk';
 if (state === 'attack') rig.attack?.();
 if (state === 'die') rig.die?.(new THREE.Vector3(0, 0, -1));

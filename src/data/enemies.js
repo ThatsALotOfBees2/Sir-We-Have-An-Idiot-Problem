@@ -12,6 +12,8 @@
 //             'any' (nearest of player/turret/gate in aggroRange).
 // flying:     hovers at `hoverHeight`, ignores gates and barricades.
 
+import { ENEMIES_EXPANSION } from './enemiesExpansion.js';
+
 export const ENEMIES = {
   scrapper: {
     id: 'scrapper', name: 'Scrapper', role: 'Grunt',
@@ -143,6 +145,9 @@ export const ENEMIES = {
   },
 };
 
+// expansion roster (data/enemiesExpansion.js) appended after the originals: co-op type indices stay stable
+Object.assign(ENEMIES, ENEMIES_EXPANSION);
+
 export const ENEMY_IDS = Object.keys(ENEMIES);
-export const REGULAR_ENEMY_IDS = ENEMY_IDS.filter((id) => !ENEMIES[id].boss);
+export const REGULAR_ENEMY_IDS = ENEMY_IDS.filter((id) => !ENEMIES[id].boss && !ENEMIES[id].summonOnly);
 export const BOSS_IDS = ENEMY_IDS.filter((id) => ENEMIES[id].boss);

@@ -6,10 +6,11 @@ import { ENEMY_IDS } from '../data/enemies.js';
 import { createPlaceholderRobot } from './robots/placeholder.js';
 import { BUILDERS as INFANTRY } from './robots/infantry.js';
 import { BUILDERS as HEAVY } from './robots/heavy.js';
+import { BUILDERS as EXPANSION } from './robots/expansion/index.js';
 import { fitLimbHitboxes } from './robots/hitboxFit.js';
 
 export const ROBOT_IDS = ENEMY_IDS;
-const BUILDERS = { ...INFANTRY, ...HEAVY };
+const BUILDERS = { ...INFANTRY, ...HEAVY, ...EXPANSION };
 
 export function createRobot(typeId) {
   const b = BUILDERS[typeId];
