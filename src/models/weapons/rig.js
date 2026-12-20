@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { M, flashMaterial, kf, ease, cylZ, merge, xf, latheZ, box } from './kit.js';
 import { Hand, Arm, fitGrip, freePose, blendFit, makeFit, FOREARM_LEN } from './hands.js';
 import { Spring, Spring3, animProfile } from './anim.js';
+import { FPArms, prepareArms } from '../player/fpArms.js';
+import { loadArms, getArmsSync, playerModelsEnabled } from '../player/assets.js';
 
 const D2R = Math.PI / 180;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -127,16 +129,43 @@ export function createRig(def, gun, spec) {
     }
     anchors[side] = a;
   }
-  const fitR = fitGrip(spec.hands?.R?.opts || {}, 1);
-  const fitRoff = makeFit(); blendFit(fitRoff, fitR, fitR, 0); fitRoff.ang[0] = 4 * D2R; fitRoff.ang[1] = 8 * D2R; fitRoff.ang[2] = 4 * D2R; // trigger discipline
-  const fitL = fitGrip(spec.hands?.L?.opts || {}, -1);
-  const fitLre = fitGrip(spec.hands?.L?.reloadOpts || { a: 0.0125, b: 0.03, thumb: 'wrap', hint: [0.3, 0.2] }, -1);
+  // grip fits depend on the hand skeleton (procedural hands, or the measured skinned hand)
+  let fitR, fitL, fitLre;
+  const fitRoff = makeFit();
+  const solveFits = (skel) => {
+    fitR = fitGrip(spec.hands?.R?.opts || {}, 1, skel);
+    blendFit(fitRoff, fitR, fitR, 0); fitRoff.ang[0] = 4 * D2R; fitRoff.ang[1] = 8 * D2R; fitRoff.ang[2] = 4 * D2R; // trigger discipline
+    fitL = fitGrip(spec.hands?.L?.opts || {}, -1, skel);
+    fitLre = fitGrip(spec.hands?.L?.reloadOpts || { a: 0.0125, b: 0.03, thumb: 'wrap', hint: [0.3, 0.2] }, -1, skel);
+  };
   const fitFree = freePose('run'), fitRelax = freePose('relaxed');
-  const hands = { R: new Hand(1), L: new Hand(-1) };
+  // realistic skinned arms (player/fpArms.js) when loaded; procedural gloved hands until then / as fallback
+  const armsAsset = playerModelsEnabled() ? getArmsSync() : null;
+  let fp = null, disposed = false;
+  const skinPrep = armsAsset ? safePrep(armsAsset) : null;
+  solveFits(skinPrep ? skinPrep.skel : undefined);
+  const hands = { R: new Hand(1, skinPrep?.skel, !skinPrep), L: new Hand(-1, skinPrep?.skel, !skinPrep) };
   const arms = { R: new Arm(1), L: new Arm(-1) };
+  const useSkinned = (asset) => {
+    if (disposed || fp || !asset) return;
+    let f;
+    try { f = new FPArms(asset.scene); } catch (e) { console.warn('[viewmodel] skinned arms unavailable', e); return; }
+    fp = f;
+    const prep = fp.prep;
+    solveFits(prep.skel);
+    for (const s of ['R', 'L']) {
+      if (hands[s].meshes || hands[s].skel !== prep.skel) hands[s].build(prep.skel, false);
+      arms[s].lf = prep.foreLen; arms[s].lu = prep.upperLen;
+      arms[s].fore.visible = false; arms[s].upper.visible = false;
+    }
+    root.add(fp.root);
+    rig.skinned = true;
+    if (rig.state) rig.update(0, rig.state);
+  };
   for (const s of ['R', 'L']) { root.add(hands[s].group, arms[s].fore, arms[s].upper); }
   rig.handR = { hand: hands.R.group, model: hands.R, arm: arms.R };
   rig.handL = { hand: hands.L.group, model: hands.L, arm: arms.L };
+  rig.skinned = false;
   const lhParent = nodes[spec.hands?.L?.marker]?.parent || gun;
 
   // ---- muzzle flash
@@ -423,8 +452,15 @@ export function createRig(def, gun, spec) {
     const bobS = sp * sp * 0.012 * mv;
     shR.set(SHR[0] - 0.05 * ads, SHR[1] + 0.06 * ads - bobS, SHR[2]);
     shL.set(SHL[0] + (-0.2 - SHL[0]) * lf, SHL[1] + (-0.34 - SHL[1]) * lf - bobS, SHL[2] + (0.0 - SHL[2]) * lf);
+    if (fp) {
+      // the real sleeves are bulkier than the procedural ones: bring the elbows in lower so the
+      // forearms rise from the bottom edge instead of covering the hands (most visible when aiming)
+      const drop = fp.prep.elbowDrop * (0.45 + 0.55 * Math.min(1, ads)) * (prof.weight < 0.8 ? 1.4 : 1);
+      shR.y -= drop; shL.y -= drop * (1 - lf);
+    }
     solveArm(hands.R, arms.R, shR, BIAS_R);
     solveArm(hands.L, arms.L, shL, BIAS_L);
+    if (fp) fp.update(hands, arms);
   };
   // place a hand: group = grip frame (root space), wrist = fit inside it
   function placeHand(hand, grip, fit, arm) {
@@ -490,16 +526,23 @@ export function createRig(def, gun, spec) {
     rig.lh.w = w;
   };
   rig.dispose = () => {
+    disposed = true;
+    fp?.dispose(); fp = null;
     for (const m of Object.values(rig.glow)) m.dispose();
     if (disp) { disp.tex.dispose(); disp.mat.dispose(); disp.mesh.geometry.dispose(); }
     spec.onDispose?.(rig);
     root.removeFromParent();
   };
   spec.onInit?.(rig);
+  if (armsAsset) useSkinned(armsAsset);
+  else if (playerModelsEnabled()) loadArms().then(useSkinned);
   rig.update(0, { ads: 0, grounded: true });
   return rig;
 }
 
+function safePrep(asset) {
+  try { return prepareArms(asset.scene); } catch { return null; }
+}
 const BIAS_R = new THREE.Vector3(0.55, -1, 0.1).normalize();
 const BIAS_L = new THREE.Vector3(-0.5, -1, 0.25).normalize();
 const _v3 = new THREE.Vector3();
