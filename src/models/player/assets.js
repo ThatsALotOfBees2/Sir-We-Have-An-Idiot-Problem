@@ -73,13 +73,17 @@ export function loadSoldier(variant = 'a') {
   });
 }
 
+let armsReady = null;
+/** The loaded first-person arms template, or null while loading / disabled / failed. */
+export function getArmsSync() { return armsReady; }
 export function loadArms() {
   if (!playerModelsEnabled()) return Promise.resolve(null);
   return once('arms', async () => {
     const g = await gltfLoader().loadAsync(modelUrl('arms.glb'));
     tuneMaterials(g.scene, 8);
     markShared(g.scene);
-    return { scene: g.scene };
+    armsReady = { scene: g.scene };
+    return armsReady;
   });
 }
 
