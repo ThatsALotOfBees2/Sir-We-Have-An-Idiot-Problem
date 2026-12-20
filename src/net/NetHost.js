@@ -2,15 +2,16 @@
 // streams it to clients and applies their requests.
 //
 // Out (host -> clients):
-//   's'  enemies snapshot @15Hz   {tm, e:[[...EnemyManager.netEncode]]}
+//   's'  enemies snapshot @15Hz   {tm, e:[[...EnemyManager.netSnapshot]], z?:[[acid pools]]}
 //   'ps' player states @20Hz      {l:[[pid, state]]}
-//   'w'  world/round/economy @5Hz {st, r, tr, tm, ts, ac, g:[[hp,max,dead]], ai, cr, xp, of, pu, rdy, ro}
+//   'w'  world/round/economy @5Hz {st, r, tr, tm, ts, ac, g:[[hp,max,dead,shieldDownT]], ai, cr, xp, of, pu, rdy, ro}
 //   'd'  deployables @10Hz        {l:[[...]]}
 //   'fx' cosmetic batch @20Hz     {l:[...]}            (see NetFx)
 //   'ev' forwarded event          {n, p}
 //   'k'  enemy killed             {id, by, dx, dz, hs}
 //   'mod' modifier bought (team)  {id}
 //   'hurt' damage to that client  {a, x,y,z, ty}
+//   'push' robot tractor-beam displacement for that client {x, z}
 //   'grant' personal item         {k, ...}
 //   'sack' stratagem answer       {id, ok, reason}
 //   'rq'  request answer          {ok, text}
@@ -57,11 +58,12 @@ export class NetHost extends NetGame {
     let r = this.remotes.get(pid);
     if (r) return r;
     const self = this;
-    r = { pid, st: null, out: false, loaded: false, position: new THREE.Vector3(0, -50, 0), velocity: new THREE.Vector3(), proxy: null };
+    r = { pid, st: null, out: false, loaded: false, pullX: 0, pullZ: 0, position: new THREE.Vector3(0, -50, 0), velocity: new THREE.Vector3(), proxy: null };
     r.proxy = this.ctx.targets.add({
       kind: 'player', remote: pid, position: r.position, velocity: r.velocity, radius: 0.45, height: 1.8, priority: 2,
       get alive() { return !!(r.st && r.st.a) && !self.disposed; },
       takeDamage: (amount, info) => this._hurtRemote(pid, amount, info),
+      pull: (dx, dz) => { r.pullX += dx; r.pullZ += dz; },
     });
     this.remotes.set(pid, r);
     return r;
@@ -210,7 +212,12 @@ export class NetHost extends NetGame {
     const ctx = this.ctx, S = this.session;
     if (ctx.waves.state !== this.lastWaveState) { this.lastWaveState = ctx.waves.state; this.readySet.clear(); }
     const tm = q2(performance.now() / 1000);
-    if (this.every('e', RATE.enemies, dt)) S.broadcast(msg('s', { tm, e: ctx.enemies.netSnapshot() }));
+    if (this.every('e', RATE.enemies, dt)) {
+      const z = ctx.enemies.netZones?.();
+      S.broadcast(msg('s', z?.length ? { tm, e: ctx.enemies.netSnapshot(), z } : { tm, e: ctx.enemies.netSnapshot() }));
+      // robot tractor beams on remote players: accumulated displacement, sent with the snapshot
+      for (const r of this.remotes.values()) if (r.pullX || r.pullZ) { S.sendTo(r.pid, msg('push', { x: q2(r.pullX), z: q2(r.pullZ) })); r.pullX = r.pullZ = 0; }
+    }
     if (this.every('p', RATE.players, dt)) {
       const l = [[this.selfPid, this.ownState()]];
       for (const r of this.remotes.values()) if (r.st) l.push([r.pid, r.st]);
@@ -239,7 +246,7 @@ export class NetHost extends NetGame {
     const ctx = this.ctx, wv = ctx.waves, cps = ctx.chokepoints, mods = ctx.mods;
     return {
       st: wv.state, r: wv.round, tr: wv.totalRounds, tm: q2(wv.timer), ts: wv.toSpawn, ac: wv.aliveCount, boss: wv.isBossRound ? 1 : 0,
-      g: cps.list.map((g) => [Math.round(g.hp), Math.round(g.maxHp), g.destroyed ? 1 : 0]), ai: cps.activeIndex,
+      g: cps.list.map((g) => [Math.round(g.hp), Math.round(g.maxHp), g.destroyed ? 1 : 0, Math.round((g.shieldDownT || 0) * 10) / 10]), ai: cps.activeIndex,
       cr: ctx.economy.credits, xp: ctx.economy.xp, of: [...mods.offers], pu: mods.purchases,
       rdy: [...this.readySet], ro: this.roster.map((r) => [r.pid, r.name, r.hp, r.maxHp, r.alive ? 1 : 0, r.out ? 1 : 0, r.ping, r.lives]),
     };

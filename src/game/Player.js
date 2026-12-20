@@ -82,6 +82,7 @@ export class Player {
       kind: 'player', position: this.position, velocity: this.velocity, radius: 0.45, height: 1.8, priority: 2,
       get alive() { return self.alive; },
       takeDamage: (a, info) => this.takeDamage(a, info?.point || null, info),
+      pull: (dx, dz) => this.pull(dx, dz),
     });
     const cp = ctx.chokepoints.list[0].cp;
     this.teleport(this._spawnPoint(cp), cp.lookYaw);
@@ -119,6 +120,15 @@ export class Player {
     const was = this.tacSprinting ? 'tacsprint' : this.sprinting ? 'sprint' : null;
     if (was) { this._setSprint(false, false); this._sprintBroken = true; }
     return was;
+  }
+
+  /** Robot tractor beams (Lodestone etc.): drag the player by a displacement in metres (collides with the world). */
+  pull(dx, dz) {
+    if (!this.alive || this.god || !Number.isFinite(dx) || !Number.isFinite(dz)) return;
+    const m = Math.hypot(dx, dz), max = 1.5;
+    if (m > max) { dx *= max / m; dz *= max / m; }
+    this.position.x += dx; this.position.z += dz;
+    this.ctx.world.collide(this.position, this.radius, 1.8);
   }
 
   takeDamage(amount, fromPos = null, info = {}) {

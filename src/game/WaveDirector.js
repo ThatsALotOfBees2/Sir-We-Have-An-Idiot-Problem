@@ -49,12 +49,17 @@ export class WaveDirector {
       const id = weightedPick(pool, (i) => {
         const d = ENEMIES[i];
         if (d.threat > budget + 1) return 0;
+        const n = d.pack || 1;
+        if (d.threat * n > budget + 1) return 0;
         const age = round - d.minRound;
-        return d.weight * (d.threat >= 4 ? 1 + age * 0.08 : Math.max(0.35, 1 - round * 0.02));
+        // a new type debuts in small numbers, then ramps up over ~3 rounds
+        const debut = Math.min(1, 0.35 + age * 0.22);
+        return d.weight * debut * (d.threat >= 4 ? 1 + age * 0.08 : Math.max(0.35, 1 - round * 0.02));
       });
       const d = ENEMIES[id];
-      if (d.threat > budget + 1) break;
-      q.push(id); budget -= d.threat; counts[id] = (counts[id] || 0) + 1;
+      const n = d.pack || 1;
+      if (d.threat * n > budget + 1) break;
+      q.push(id); budget -= d.threat * n; counts[id] = (counts[id] || 0) + n;
     }
     // shuffle a bit, heavies later
     q.sort((a, b) => ENEMIES[a].threat - ENEMIES[b].threat + (Math.random() - 0.5) * 6);
@@ -63,6 +68,8 @@ export class WaveDirector {
       const bosses = round >= 20 && round === this.totalRounds ? ['titan', 'overseer'] : round >= 20 ? ['overseer'] : ['titan'];
       q.splice(Math.floor(q.length * 0.4), 0, ...bosses);
     }
+    // mini-bosses: guaranteed on their round, with a boss bar ('*' = spawn as boss)
+    for (const id of REGULAR_ENEMY_IDS) if (ENEMIES[id].miniBossRound === round) q.splice(Math.floor(q.length * 0.55), 0, '*' + id);
     return q;
   }
 
@@ -73,8 +80,9 @@ export class WaveDirector {
     this.spawnT = 0;
     const ctx = this.ctx;
     ctx.audio?.play('round_start');
-    ctx.events.emit('round:start', { round: this.round, totalRounds: this.totalRounds, isBoss: this.isBossRound, budget: this.queue.length });
-    ctx.events.emit('announce', { title: `ROUND ${this.round}`, subtitle: this.isBossRound ? 'WARNING: BOSS INBOUND' : `${this.queue.length} robots detected`, kind: this.isBossRound ? 'boss' : 'info' });
+    const count = this.queue.reduce((n, q) => n + (ENEMIES[q[0] === '*' ? q.slice(1) : q]?.pack || 1), 0);
+    ctx.events.emit('round:start', { round: this.round, totalRounds: this.totalRounds, isBoss: this.isBossRound, budget: count });
+    ctx.events.emit('announce', { title: `ROUND ${this.round}`, subtitle: this.isBossRound ? 'WARNING: BOSS INBOUND' : `${count} robots detected`, kind: this.isBossRound ? 'boss' : 'info' });
     if (this.isBossRound) { ctx.audio?.play('boss_warning'); ctx.audio?.playMusic?.('boss'); }
   }
 
@@ -144,12 +152,22 @@ export class WaveDirector {
     const cap = Math.min(BALANCE.maxAliveCap, Math.round((BALANCE.maxAliveBase + this.round * BALANCE.maxAlivePerRound) * (this.playerMult || 1)));
     this.spawnT -= dt;
     if (this.queue.length && this.spawnT <= 0 && ctx.enemies.count() < cap) {
-      const id = this.queue[0];
+      const entry = this.queue[0];
+      const mini = entry[0] === '*', id = mini ? entry.slice(1) : entry;
       const d = ENEMIES[id];
       const alive = d.maxAlive ? ctx.enemies.list.filter((e) => e.typeId === id).length : 0;
       if (!d.maxAlive || alive < d.maxAlive) {
         this.queue.shift();
-        ctx.enemies.spawn(id, { isBoss: !!d.boss });
+        if (mini) {
+          ctx.events.emit('announce', { title: d.name.toUpperCase(), subtitle: `WARNING: ${d.role.toUpperCase()} INBOUND`, kind: 'boss' });
+          ctx.audio?.play('boss_warning');
+        }
+        const n = d.pack || 1;
+        if (n > 1) {
+          // a pack comes in as a loose formation
+          const w = ctx.world.lane.widthAt(2), lm = Math.max(0, w / 2 - d.radius - 1), c = (Math.random() * 2 - 1) * lm * 0.6;
+          for (let i = 0; i < n; i++) ctx.enemies.spawn(id, { pathDist: 1 + (i % 2) * 1.4 + Math.random() * 0.5, lateral: clamp(c + (i - (n - 1) / 2) * (d.radius * 2 + 0.6), -lm, lm) });
+        } else ctx.enemies.spawn(id, { isBoss: !!d.boss || mini });
       } else this.queue.push(this.queue.shift());
       const k = clamp((this.round - 1) / 25, 0, 1);
       this.spawnT = lerp(BALANCE.spawnInterval[0], BALANCE.spawnInterval[1], k) * (0.6 + Math.random() * 0.8);

@@ -145,6 +145,12 @@ export class Stratagems {
   _updatePending(dt) {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const p = this.pending[i];
+      // robot signal jammers (enemy def.jam) stall call-ins landing inside their field
+      const jam = this.ctx.enemies?.jammedAt?.(p.position);
+      if (jam) {
+        if (!p.jamNotified && !p.visualOnly) { p.jamNotified = true; this.ctx.events.emit('notify', { text: `${p.def.name} jammed! Destroy the Jammer`, kind: 'bad', duration: 2.5 }); this.ctx.audio?.play('jam_static', { position: p.position }); }
+        continue;
+      }
       p.t -= dt;
       // the gunship comes in low over the beacon and is overhead when the strike resolves
       if (!p.flyover && !p.visualOnly && (p.def.kind === 'airstrike' || p.def.kind === 'napalm') && p.t <= 1.6) { p.flyover = true; this._flyover(p.def, p.position, p.throwDir, Math.max(0, p.t)); }
@@ -418,6 +424,8 @@ export class Stratagems {
           ctx.events.emit('notify', { text: `${def.name} destroyed`, kind: 'warn', duration: 2 });
           return true;
         }
+        // EMP'd / hacked by robots (ctx.enemies ticks tgt.disabledT down): offline, no firing
+        if (tgt.disabledT > 0) { st.target = null; rig.update(dt, { aimYaw: st.aimYaw, aimPitch: (st.aimPitch = Math.max(-0.45, st.aimPitch - dt)), firing: false, deployT: Math.min(1, st.t * 2), hp01: st.hp / P.hp, time: st.t }); return true; }
         // acquire target
         let best = null, bd = Infinity;
         if (def.turret === 'mortar') {

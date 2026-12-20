@@ -41,6 +41,7 @@ export class NetClient extends NetGame {
         if (this.clockOff == null || Math.abs(est - this.clockOff) > 2) this.clockOff = est;
         else this.clockOff += (est - this.clockOff) * (est > this.clockOff ? 0.25 : 0.03);
         ctx.enemies.netApply?.(m.e, num(m.tm));
+        ctx.enemies.netApplyZones?.(Array.isArray(m.z) ? m.z : []);
         break;
       }
       case 'k': ctx.enemies.netKill?.(m.id, null);
@@ -70,6 +71,7 @@ export class NetClient extends NetGame {
         ctx.player.takeDamage(num(m.a), from, { type: m.ty, source: 'enemy' });
         break;
       }
+      case 'push': ctx.player.pull?.(num(m.x), num(m.z)); break;
       case 'grant': applyGrant(ctx, m); break;
       case 'sack':
         if (!m.ok) {

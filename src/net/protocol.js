@@ -15,7 +15,7 @@ export const INTERP_DELAY = 0.12;     // seconds puppets render behind the host 
 
 export const ANIM_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead'];
 export const DMG_TYPES = ['ballistic', 'energy', 'explosive', 'fire'];
-export const HIT_PARTS = ['body', 'head', 'core', 'rear', 'shield', 'limb'];
+export const HIT_PARTS = ['body', 'head', 'core', 'rear', 'shield', 'limb', 'bubble'];
 export const WAVE_STATES = ['pregame', 'combat', 'between', 'intermission', 'victory'];
 export const DEPLOY_KINDS = ['turret_mg', 'turret_mortar', 'turret_tesla', 'barricade', 'shield_dome', 'mine', 'drop_pod', 'repair_drone'];
 /** Player movement states (contract C), sent as index `ms` in player state messages (optional field: older peers omit it → 0). */

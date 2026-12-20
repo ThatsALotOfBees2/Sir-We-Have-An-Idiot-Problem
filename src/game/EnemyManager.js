@@ -1,21 +1,34 @@
 // Robot spawning, AI, hit detection and damage. Contract: ARCHITECTURE.md.
+// Expansion abilities (leap, burrow, climb, charge, blink, domes, auras, jamming, smoke, decoys,
+// channelled flame/sweep/hack/pull, emp, chain arcs, bombs, acid pools...) live in ./enemyAbilities.js
+// (mixed into this class) and are driven entirely by the ENEMIES data; overlays in ./enemyFx.js.
 import * as THREE from 'three';
 import { ENEMIES, ENEMY_IDS } from '../data/enemies.js';
 import { BALANCE } from '../data/balance.js';
 import { createRobot } from '../models/robots.js';
 import { raySphere, rand, clamp, chance, dampAngle } from '../core/utils.js';
+import { AbilityMethods, NET_MODES, smooth } from './enemyAbilities.js';
+import { EnemyFx } from './enemyFx.js';
 
 let NEXT_ID = 1;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _aim = new THREE.Vector3(), _dir = new THREE.Vector3(), _m = new THREE.Vector3();
 const _gp = new THREE.Vector3();   // gate-shield crossing point
 const _s = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), right: new THREE.Vector3(), width: 0 };
-const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _fl = new THREE.Vector3();
+const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _fl = new THREE.Vector3(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion();
+const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
 // engine / rotor loops per robot type: [sound, volume, pitch]
-const LOOP_SOUNDS = { drone: ['drone_buzz', 0.7, 1.05], mender: ['drone_buzz', 0.55, 0.8], overseer: ['drone_buzz', 1.4, 0.45], tank: ['tank_engine', 1, 1] };
+const LOOP_SOUNDS = {
+  drone: ['drone_buzz', 0.7, 1.05], mender: ['drone_buzz', 0.55, 0.8], overseer: ['drone_buzz', 1.4, 0.45], tank: ['tank_engine', 1, 1],
+  kamikaze: ['drone_buzz', 0.6, 1.3], gnat: ['drone_buzz', 0.35, 1.6], zeppelin: ['drone_buzz', 1.2, 0.35], breacher: ['tank_engine', 0.9, 1.2], dreadnought: ['tank_engine', 1.3, 0.6],
+};
 // co-op snapshot encoding (see src/net/): anim states by index
 const NET_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead'];
+const CHANNELS = new Set(['flame', 'sweep', 'hack', 'pull']);
+const LOS_TYPES = new Set(['projectile', 'beam', 'mortar', 'sweep', 'pull', 'arc']);
 const q2 = (v) => Math.round(v * 100) / 100;
 const nz = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+// animation LOD: rigs this far from the camera (or off screen) update every 2nd / 4th / 6th frame
+const LOD_NEAR2 = 55 * 55, LOD_FAR2 = 100 * 100, SHADOW_FAR2 = 45 * 45, DECAL_FAR2 = 30 * 30;
 
 export class EnemyManager {
   constructor(ctx) {
@@ -30,6 +43,12 @@ export class EnemyManager {
     // co-op client: robots are puppets driven by host snapshots (no AI here)
     this.puppet = !!ctx.net?.isClient;
     this._seen = new Set();
+    this.zones = [];          // fire / acid / smoke areas
+    this.jammers = []; this.domes = [];
+    this.fx = new EnemyFx(ctx, this.group);
+    this.frame = 0;
+    this.seenTypes = new Set();
+    this._arcT = 0;
   }
   count() { return this.list.length; }
 
@@ -44,46 +63,71 @@ export class EnemyManager {
     const pathDist = opts.pathDist ?? rand(0, 4);
     const w = world.lane.widthAt(pathDist);
     const lateral = opts.lateral ?? rand(-1, 1) * Math.max(0, w / 2 - def.radius - 1);
+    const holo = opts.holo || null;
     const e = {
-      id: opts.netId ?? NEXT_ID++, typeId, def, rig, position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0,
+      id: opts.netId ?? NEXT_ID++, typeId, def, rig, position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: opts.yaw ?? 0,
       hp: def.hp * hpScale, maxHp: def.hp * hpScale, alive: true, pathDist, lateral, state: 'walk',
       target: null, stunTimer: 0, flying: !!def.flying, radius: def.radius, height: def.height,
       shieldHp: def.shield ? def.shield.hp * hpScale : 0, shieldMax: def.shield ? def.shield.hp * hpScale : 0, shieldRegenT: 0,
-      isBoss: !!def.boss, cloak: def.cloak ? 1 : 0, revealT: 0,
-      cooldown: rand(0.5, 1.5), windup: 0, burstLeft: 0, burstT: 0, attackKind: null, secondaryCd: 4, summonCd: def.summon?.cooldown || 0,
-      dmgScale: BALANCE.enemyDamageScale(round, ctx.difficulty), hitFlash: 0, anim: { state: 'walk', speed: 0, moving: true, attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, stunned: false, time: rand(0, 10) },
+      isBoss: !!def.boss || !!opts.isBoss, cloak: def.cloak ? 1 : 0, cloakLook: def.cloak ? 1 : 0, revealT: 0,
+      cooldown: rand(0.5, 1.5), windup: 0, burstLeft: 0, burstT: 0, attackKind: null, secondaryCd: def.secondary ? rand(3, 5) : 4, summonCd: def.summon ? def.summon.cooldown * rand(0.4, 0.8) : 0,
+      dmgScale: BALANCE.enemyDamageScale(round, ctx.difficulty), hitFlash: 0,
+      anim: { state: 'walk', speed: 0, moving: true, attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, stunned: false, time: rand(0, 10), mode: '', modeT: 0 },
       hitCenters: rig.hitboxes.map(() => new THREE.Vector3()), laser: null, strafe: rand(-1, 1),
       atkSeq: 0, flinchSeq: 0, net: null,
+      // expansion state
+      mode: '', md: {}, modeT: 0, untargetable: false, hide: 0,
+      leapCd: def.leap ? rand(0.5, 2) : 0, chargeCd: def.charge ? rand(1, 3) : 0, burrowCd: 0, blinkCd: def.blink ? rand(1, 2) : 0,
+      smokeCd: def.smoke ? rand(1, 3) : 0, holoCd: def.holo ? rand(2, 4) : 0,
+      channelT: 0, chTarget: null, buffSpd: 0, buffDmg: 0, buffArmor: 0, buffColor: 0, protector: null,
+      bubbleHp: def.bubble ? def.bubble.hp * hpScale : 0, bubbleMax: def.bubble ? def.bubble.hp * hpScale : 0, bubbleRegenT: 0,
+      lifeT: holo ? holo.def.holo.life : def.lifetime || 0, holo: !!holo, ownerId: opts.owner?.id || 0, sinceHit: 99,
+      upX: 0, upZ: 0, climbY: 0, climbSide: 0, animAcc: 0, lodShadow: true, lodDecal: true,
     };
+    if (holo) { e.hp = e.maxHp = holo.def.holo.hp * Math.sqrt(hpScale); this.fx.makeHolo(rig); }
+    if (def.climb) e.climbSide = lateral === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(lateral);
     world.lane.pointAt(pathDist, lateral, e.position);
     if (e.flying) e.position.y = def.hoverHeight;
     rig.root.position.copy(e.position);
     this.group.add(rig.root);
+    // meshes for the distance LOD (shadows / decals)
+    e.meshes = []; e.decals = [];
+    rig.root.traverse((o) => { if (o.isMesh) { (o.name === 'm_decal' ? e.decals : e.meshes).push(o); } });
     // heavy rigs report footfalls / slams / crash impacts (camera shake + thuds)
     if ('onStep' in rig) { e.stepHook = true; rig.onStep = (i, heavy) => this._onRigStep(e, i, heavy); }
     const ls = LOOP_SOUNDS[typeId];
-    if (ls && ctx.audio?.loop) { e.loop = ctx.audio.loop(ls[0], { volume: ls[1], pitch: ls[2] * rand(0.94, 1.08), position: e.position }); e.loopPitch = ls[2]; }
+    if (ls && ctx.audio?.loop && !holo) { e.loop = ctx.audio.loop(ls[0], { volume: ls[1], pitch: ls[2] * rand(0.94, 1.08), position: e.position }); e.loopPitch = ls[2]; }
     this.list.push(e);
     this.byId.set(e.id, e);
-    if (e.isBoss) { this.bossAlive = e; ctx.audio?.play('boss_roar'); }
+    if (e.isBoss && !holo) { this.bossAlive = e; ctx.audio?.play('boss_roar'); }
+    if (holo) ctx.audio?.play('robot_holo', { position: e.position, volume: 0.6 });
+    // first sighting of a type this run: tell the squad what it does
+    if (!this.puppet && !holo && !def.summonOnly && !this.seenTypes.has(typeId)) {
+      this.seenTypes.add(typeId);
+      if (def.minRound > 1 && ENEMY_IDS.indexOf(typeId) >= 15) ctx.events.emit('notify', { text: `New robot: ${def.name} (${def.role}) — ${def.desc}`, kind: 'warn', duration: 5, team: true });
+    }
     ctx.events.emit('enemy:spawned', { enemy: e });
     return e;
   }
 
   query(center, radius) {
     const out = [];
-    for (const e of this.list) if (e.position.distanceTo(center) - e.radius <= radius) out.push(e);
+    for (const e of this.list) if (!e.untargetable && e.position.distanceTo(center) - e.radius <= radius) out.push(e);
     return out;
   }
   stun(center, radius, duration) {
     if (this.puppet) return;
-    for (const e of this.query(center, radius)) { e.stunTimer = Math.max(e.stunTimer, duration * (e.isBoss ? 0.3 : 1)); e.windup = 0; e.burstLeft = 0; }
+    for (const e of this.query(center, radius)) {
+      e.stunTimer = Math.max(e.stunTimer, duration * (e.isBoss ? 0.3 : 1)); e.windup = 0; e.burstLeft = 0;
+      if (e.channelT > 0) this._endChannel(e);
+      if (e.mode === 'chargeup' || e.mode === 'charge') { e.mode = ''; e.chargeCd = Math.max(e.chargeCd, 2); }
+    }
   }
 
   raycast(origin, dir, maxDist, { ignore = null, padding = 0 } = {}) {
     let best = null;
     for (const e of this.list) {
-      if (ignore?.has(e)) continue;
+      if (e.untargetable || ignore?.has(e)) continue;
       _v.copy(e.position); _v.y += e.height * 0.5;
       const br = Math.max(e.height * 0.6, e.radius * 1.5) + padding + 0.5;
       const tb = raySphere(origin, dir, _v, br);
@@ -98,14 +142,27 @@ export class EnemyManager {
         }
       }
     }
+    // energy domes are solid to shots fired from outside them
+    for (const e of this.list) {
+      if (!e.def.bubble || !(e.bubbleHp > 0) || e.holo || ignore?.has(e)) continue;
+      const R = e.def.bubble.radius;
+      _v.set(e.position.x, Math.max(0, e.position.y) - 0.2, e.position.z);
+      if (origin.distanceToSquared(_v) < R * R) continue;
+      const t = raySphere(origin, dir, _v, R);
+      if (t >= 0 && t <= maxDist && (!best || t < best.distance)) {
+        const pt = origin.clone().addScaledVector(dir, t);
+        if (pt.y >= -0.1) best = { enemy: e, distance: t, part: 'bubble', point: pt };
+      }
+    }
     return best;
   }
 
-  /** Returns damage dealt, or -1 if absorbed by a shield (stops piercing). */
+  /** Returns damage dealt, or -1 if absorbed by a shield / dome (stops piercing). */
   damage(e, amount, info = {}) {
     const ctx = this.ctx, def = e.def;
     if (!e.alive || amount <= 0) return 0;
     if (this.puppet) return this._puppetDamage(e, amount, info);
+    if (e.untargetable && info.source !== 'debug') return 0;
     if (info.part === 'shield' && e.shieldHp > 0) {
       const k = info.type === 'explosive' ? 1.5 : 1;
       e.shieldHp -= amount * k; e.shieldRegenT = def.shield.regenDelay;
@@ -116,13 +173,26 @@ export class EnemyManager {
       if (info.source === 'player') ctx.events.emit('hit:marker', { headshot: false, kill: false, crit: false, armor: true });
       return -1;
     }
+    // energy dome: the shot hit the dome itself, or a robot sheltering under one (shots from inside pass)
+    if (info.source !== 'debug' && info.source !== 'self') {
+      const g = info.part === 'bubble' ? e : e.protector;
+      if (g && g.alive && g.bubbleHp > 0 && (info.part === 'bubble' || !this._shooterInside(g, info))) { this._domeAbsorb(g, amount, info); return -1; }
+    }
     let dmg = amount;
-    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, def.armor - (info.armorPierce || 0));
+    const armor = Math.min(0.85, def.armor + (e.buffArmor || 0));
+    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, armor - (info.armorPierce || 0));
+    const res = def.resist?.[info.type];
+    if (res != null) dmg *= res;
     if (def.weakSpot && info.part === def.weakSpot.part) dmg *= def.weakSpot.mult;
     if (e.stunTimer > 0) dmg *= 1.15;
+    if (!(dmg > 0)) {
+      if (info.source === 'player' || info.source === 'player_safe') ctx.events.emit('hit:marker', { headshot: false, kill: false, crit: false, armor: true });
+      return 0;
+    }
     e.hp -= dmg;
-    e.hitFlash = 1;
+    e.hitFlash = 1; e.sinceHit = 0;
     if (def.cloak) e.revealT = def.cloak.revealOnHit;
+    if (def.blink?.onHit && dmg > e.maxHp * 0.12) e.dodge = true;
     if (dmg > e.maxHp * 0.08 && !e.isBoss) { e.rig.flinch?.(this._localDir(e, info.dir)); e.flinchSeq++; }
     const headshot = !!info.headshot || info.part === 'head';
     ctx.events.emit('enemy:damaged', { enemy: e, amount: dmg, headshot, crit: !!info.crit, point: info.point, type: info.type, source: info.source });
@@ -141,6 +211,7 @@ export class EnemyManager {
   /** Heavy rig footfall / slam / crash (rig.onStep): camera shake by distance + thud. */
   _onRigStep(e, index, heavy) {
     const ctx = this.ctx;
+    if (e.holo) return;
     const d = e.position.distanceTo(ctx.player.position);
     const size = Math.min(1, e.def.height / 9);          // titan = 1, brute ~0.33
     const impact = index >= 2;                            // 2 slam/stomp, 3/4 death/crash
@@ -161,17 +232,58 @@ export class EnemyManager {
     this._stopLoop(e);
     this.list.splice(this.list.indexOf(e), 1);
     this.byId.delete(e.id);
+    if (e.channelT > 0) this._endChannel(e);
     if (e.laser) { e.laser.visible = false; }
-    e.rig.die(info.dir || _v.set(0, 0, 1));
+    this._prepareDeath(e, info.dir || _v.set(0, 0, 1));
     this.dying.push(e);
     if (this.bossAlive === e) this.bossAlive = null;
-    ctx.audio?.play(def.height > 2.5 ? 'robot_death_big' : 'robot_death', { position: e.position });
-    ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
-    ctx.events.emit('enemy:killed', { enemy: e, def, position: e.position.clone(), headshot, source: info.source, pid: info.pid || 0 });
-    if (def.deathExplosion && info.source !== 'self') ctx.projectiles.explode(e.position.clone().setY(0.5), def.deathExplosion.radius, def.deathExplosion.damage, { team: 'player', source: 'player_safe' });
+    const quiet = e.holo || info.quiet;
+    if (!quiet) {
+      ctx.audio?.play(def.height > 2.5 ? 'robot_death_big' : 'robot_death', { position: e.position });
+      ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
+    } else if (e.holo) ctx.audio?.play('robot_holo', { position: e.position, volume: 0.4, pitch: 1.6 });
+    // decoys and self-destructs pay nothing (Game ignores source 'self')
+    const source = e.holo || info.quiet ? 'self' : info.source;
+    ctx.events.emit('enemy:killed', { enemy: e, def, position: e.position.clone(), headshot, source, pid: info.pid || 0 });
+    if (e.holo) return;
+    if (def.deathExplosion && info.source !== 'self') ctx.projectiles.explode(e.position.clone().setY(Math.max(0.5, e.position.y)), def.deathExplosion.radius, def.deathExplosion.damage, { team: 'player', source: 'player_safe' });
     const s = ctx.mods.stats;
-    if (s.deathBlastChance && chance(s.deathBlastChance)) ctx.projectiles.explode(e.position.clone().setY(0.6), 3, 60 * s.damageMult, { team: 'player', source: 'player_safe' });
+    if (s.deathBlastChance && chance(s.deathBlastChance) && info.source !== 'self') ctx.projectiles.explode(e.position.clone().setY(0.6), 3, 60 * s.damageMult, { team: 'player', source: 'player_safe' });
+    if (def.split && !info.quiet) this._split(e);
     if (def.boss) ctx.events.emit('announce', { title: `${def.name} destroyed`, kind: 'good' });
+  }
+
+  /** def.split: burst into smaller robots that hop outwards. */
+  _split(e) {
+    const ctx = this.ctx, sp = e.def.split, lane = ctx.world.lane;
+    ctx.audio?.play('robot_split', { position: e.position });
+    for (let i = 0; i < sp.count; i++) {
+      const c = this.spawn(sp.type, { pathDist: e.pathDist, lateral: e.lateral, yaw: e.yaw });
+      if (!c) continue;
+      const ang = (i / sp.count) * Math.PI * 2 + rand(-0.4, 0.4);
+      if (c.def.leap || true) {
+        // a short scatter hop (uses the leap mode; no landing damage)
+        c.split0 = true;
+        const md = c.md;
+        md.fromD = e.pathDist; md.fromL = e.lateral;
+        md.toD = clamp(e.pathDist + Math.cos(ang) * rand(1.5, 3), 0, lane.length - 1);
+        const w = lane.widthAt(md.toD), lm = Math.max(0, w / 2 - c.radius - 0.3);
+        md.toL = clamp(e.lateral + Math.sin(ang) * rand(1.5, 3), -lm, lm);
+        md.dur = 0.5; md.h = 1.2; md.t = 0; c.mode = 'leap'; c.leapCd = Math.max(c.leapCd, 1.5);
+        c.cooldown = 0.6;
+      }
+    }
+  }
+
+  /** Death: robots dying in the air (leapers, wall climbers) fall to the ground first. */
+  _prepareDeath(e, dir) {
+    if (e.mode === 'burrow' || e.mode === 'emerge') e.mode = '';
+    if (!e.flying && (e.position.y > 0.05 || e.upX || e.upZ)) {
+      e.pendingDie = dir.clone(); e.fallV = 0;
+      return;
+    }
+    e.mode = ''; e.anim.mode = '';
+    e.rig.die(dir);
   }
 
   /** World hit direction -> robot-local (rig.flinch expects local space). */
@@ -184,33 +296,51 @@ export class EnemyManager {
   _pickTarget(e, blocker) {
     const ctx = this.ctx, def = e.def;
     if (def.targets === 'none') return null;
-    if (def.targets === 'player') {
-      // nearest squad member (local player + co-op proxies) not hiding behind the blocker
+    const free = !blocker || e.flying;
+    const lane = ctx.world.lane;
+    if (def.targets === 'player' || def.targets === 'trap') {
+      // nearest squad member (local player + co-op proxies) not hiding behind the blocker; traps also take sentries
       let best = null, bd = def.aggroRange;
       for (const t of ctx.targets.list) {
-        if (t.kind !== 'player' || !t.alive) continue;
+        if (!t.alive || !(t.kind === 'player' || (def.targets === 'trap' && t.kind === 'turret'))) continue;
         const d = e.position.distanceTo(t.position);
         if (d >= bd) continue;
-        if (blocker && !e.flying && ctx.world.lane.project(t.position, e.pathDist).dist > blocker.pathDist + 1) continue;
+        if (!free && lane.project(t.position, e.pathDist).dist > blocker.pathDist + 1) continue;
         bd = d; best = t;
       }
-      return best || blocker || null;
+      return def.targets === 'trap' ? best : best || blocker || null;
+    }
+    if (def.targets === 'turret') {
+      // sentries first (hackers skip ones already offline), then whatever blocks the lane
+      let best = null, bd = def.aggroRange;
+      for (const t of ctx.targets.list) {
+        if (t.kind !== 'turret' || !t.alive) continue;
+        if (def.attack.type === 'hack' && t.disabledT > 2) continue;
+        const d = e.position.distanceTo(t.position);
+        if (d >= bd) continue;
+        if (!free && lane.project(t.position, e.pathDist).dist > blocker.pathDist + 0.5) continue;
+        bd = d; best = t;
+      }
+      if (best) return best;
+      if (blocker) return blocker;
+      return ctx.targets.nearest(e.position, Math.min(def.aggroRange, 25), (t) => t.kind === 'player' || t.kind === 'barricade') || null;
     }
     const near = ctx.targets.nearest(e.position, def.aggroRange, (t) => {
-      if (t.kind === 'gate' || t.kind === 'barricade') return !e.flying && t === blocker;
-      if (blocker && !e.flying) { const pd = t.pathDist ?? ctx.world.lane.project(t.position, e.pathDist).dist; if (pd > blocker.pathDist + 0.5) return false; }
+      if (t.kind === 'gate' || t.kind === 'barricade') return (!e.flying || def.bombsGates) && t === blocker;
+      if (blocker && !e.flying) { const pd = t.pathDist ?? lane.project(t.position, e.pathDist).dist; if (pd > blocker.pathDist + 0.5) return false; }
       return true;
     });
     if (def.targets === 'gate') {
-      if (blocker && blocker.pathDist - e.pathDist < (def.attack.range + e.radius + (def.preferredRange || 0) + 3)) return blocker;
-      if (near && near.kind !== 'gate' && e.position.distanceTo(near.position) < def.aggroRange) return near;
+      if (blocker && blocker.pathDist - e.pathDist < ((def.attack.range ?? 2) + e.radius + (def.preferredRange || 0) + 3)) return blocker;
+      if (near && near.kind !== 'gate' && e.position.distanceTo(near.position) < def.aggroRange && !def.bombsGates) return near;
+      if (near && def.bombsGates && near.kind === 'turret') return near;
       return blocker || null;
     }
     return near || blocker || null;
   }
 
   _cloakSound(e) {
-    const hidden = e.cloak > 0.5;
+    const hidden = e.cloakLook > 0.5;
     if (e.cloakHidden !== undefined && hidden !== e.cloakHidden && e.position.distanceTo(this.ctx.player.position) < 30) this.ctx.audio?.play('cloak', { position: e.position, volume: 0.8, pitch: hidden ? 1 : 0.8 });
     e.cloakHidden = hidden;
   }
@@ -221,7 +351,7 @@ export class EnemyManager {
    */
   _avoid(e, lane, speed, dt, wantForward) {
     const C = this.ctx.world.colliders;
-    if (!C?.resolve || e.flying || e.isBoss) return;
+    if (!C?.resolve || e.flying || e.isBoss || e.def.climb || e.def.static) return;
     // progress watchdog: a robot that wants to advance but hasn't for a while tries the
     // other side, and after that ghosts through for a moment (never stuck for good)
     e.stuckT = (e.stuckT || 0) + dt;
@@ -264,33 +394,71 @@ export class EnemyManager {
   update(dt) {
     const ctx = this.ctx, lane = ctx.world.lane;
     this.stepTimer -= dt; this.heavyStepT = (this.heavyStepT || 0) - dt;
-    if (this.puppet) { this._updatePuppets(dt); this._updateDying(dt); return; }
-    for (const e of this.list) this._updateEnemy(e, dt, lane);
+    this.frame++;
+    this._prepareLod();
+    if (this.puppet) { this._groupPass(dt); this._updatePuppets(dt); this._updateZones(dt); this._updateDying(dt); this.fx.update(dt, this.list, this.zones); return; }
+    this._groupPass(dt);
+    this._updateZones(dt);
+    for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e) this._updateEnemy(e, dt, lane); }
     // separation (lateral) for ground units
     const L = this.list;
     for (let i = 0; i < L.length; i++) {
-      const a = L[i]; if (a.flying) continue;
+      const a = L[i]; if (a.flying || a.mode === 'leap' || a.mode === 'burrowed' || a.climbY > 0.2 || (a.def.static && a.height < 0.5)) continue;
       for (let j = i + 1; j < L.length; j++) {
-        const b = L[j]; if (b.flying) continue;
+        const b = L[j]; if (b.flying || b.mode === 'leap' || b.mode === 'burrowed' || b.climbY > 0.2 || (b.def.static && b.height < 0.5)) continue;
         const dd = a.pathDist - b.pathDist;
         if (Math.abs(dd) > a.radius + b.radius) continue;
         const dl = a.lateral - b.lateral, min = (a.radius + b.radius) * 0.9;
         if (Math.abs(dl) < min) {
           const push = (min - Math.abs(dl)) * 0.5 * Math.min(1, dt * 8);
           const sgn = dl === 0 ? (a.id > b.id ? 1 : -1) : Math.sign(dl);
-          a.lateral += sgn * push; b.lateral -= sgn * push;
-          if (Math.abs(dd) < min * 0.5) { const back = (min * 0.5 - Math.abs(dd)) * 0.3; if (dd < 0) a.pathDist -= back; else b.pathDist -= back; }
+          // static robots (sentry nests) don't get shoved; the other one goes round
+          const ka = a.def.static ? 0 : b.def.static ? 2 : 1, kb = b.def.static ? 0 : a.def.static ? 2 : 1;
+          a.lateral += sgn * push * ka; b.lateral -= sgn * push * kb;
+          if (Math.abs(dd) < min * 0.5) { const back = (min * 0.5 - Math.abs(dd)) * 0.3; if (dd < 0 && !a.def.static) a.pathDist -= back; else if (!b.def.static) b.pathDist -= back; }
         }
       }
     }
+    // EMP'd / hacked sentries: tick their timers here (works for any turret registered in ctx.targets) + sparks
+    this._arcT -= dt;
+    const arc = this._arcT <= 0;
+    if (arc) this._arcT = 0.45;
+    for (const t of ctx.targets.list) {
+      if (!(t.disabledT > 0)) continue;
+      if (!t.alive) { t.disabledT = 0; continue; }
+      if (t.disabledOwnTick !== false) t.disabledT = Math.max(0, t.disabledT - dt);
+      if (arc && t.position.distanceTo(ctx.player.position) < 70) {
+        _v.copy(t.position).setY(t.position.y + (t.height || 1.4) * 0.7);
+        ctx.effects.beam(_v, _w.copy(_v).add(_m.set(rand(-0.7, 0.7), rand(-0.5, 0.6), rand(-0.7, 0.7))), { color: 0x80b8ff, duration: 0.12, width: 1.5, jagged: true });
+      }
+    }
     this._updateDying(dt);
+    this.fx.update(dt, this.list, this.zones);
   }
 
   _updateDying(dt) {
     const ctx = this.ctx;
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const e = this.dying[i];
-      e.anim.time += dt; e.anim.state = 'dead';
+      e.anim.time += dt;
+      if (e.pendingDie) {
+        // falling off a wall / out of a leap: drop, turn upright, then play the death on the ground
+        e.fallV -= 22 * dt;
+        e.position.y = Math.max(0, e.position.y + e.fallV * dt);
+        const root = e.rig.root;
+        root.position.copy(e.position);
+        _q.setFromAxisAngle(_v.set(0, 1, 0), e.yaw);
+        root.quaternion.slerp(_q, Math.min(1, dt * 8));
+        e.anim.state = 'idle'; e.anim.mode = 'leap'; e.anim.modeT = 0.5;
+        e.rig.update(dt, e.anim);
+        if (e.position.y <= 0) {
+          e.upX = e.upZ = 0; root.quaternion.copy(_q);
+          e.anim.mode = '';
+          e.rig.die(e.pendingDie); e.pendingDie = null;
+        }
+        continue;
+      }
+      e.anim.state = 'dead';
       e.rig.update(dt, e.anim);
       if (e.rig.deathDone) { this.group.remove(e.rig.root); e.rig.dispose(); if (e.laser) { e.laser.geometry.dispose(); ctx.scene.remove(e.laser); } this.dying.splice(i, 1); }
     }
@@ -301,41 +469,72 @@ export class EnemyManager {
     const a = e.anim;
     a.time += dt;
     e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
-    e.cooldown -= dt;
-    // shield regen
+    e.cooldown -= dt; e.leapCd -= dt; e.chargeCd -= dt; e.burrowCd -= dt; e.blinkCd -= dt; e.sinceHit += dt;
+    // decoys, mines, nests, gnats expire quietly
+    if (e.lifeT > 0) { e.lifeT -= dt; if (e.lifeT <= 0) { this._kill(e, { source: 'self', quiet: true }, false); return; } }
+    // shield / dome regen, self repair
     if (def.shield && e.shieldHp < e.shieldMax) { e.shieldRegenT -= dt; if (e.shieldRegenT <= 0) { e.shieldHp = Math.min(e.shieldMax, e.shieldHp + def.shield.regenRate * dt); e.rig.setShield?.(e.shieldHp / e.shieldMax); } }
-    // cloak
+    if (def.bubble && e.bubbleHp < e.bubbleMax) { e.bubbleRegenT -= dt; if (e.bubbleRegenT <= 0) e.bubbleHp = Math.min(e.bubbleMax, e.bubbleHp + def.bubble.regenRate * dt); }
+    if (def.regen && e.sinceHit > def.regen.delay && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + def.regen.rate * dt);
+    // cloak (look) + concealment (what sentries see: e.cloak > 0.7 = not a valid turret target)
     if (def.cloak) {
       e.revealT -= dt;
       const pd = this._nearestPlayerDist(e.position);
-      const vis = e.revealT > 0 || pd < def.cloak.revealRange || e.windup > 0;
-      e.cloak += ((vis ? 0 : 1) - e.cloak) * Math.min(1, dt * 4);
+      const vis = e.revealT > 0 || pd < def.cloak.revealRange || e.windup > 0 || e.channelT > 0;
+      e.cloakLook += ((vis ? 0 : 1) - e.cloakLook) * Math.min(1, dt * 4);
       this._cloakSound(e);
     }
+    e.hide = e.mode === 'burrowed' || (e.mode === 'burrow' && e.md.t > e.md.dur * 0.6) ? 1 : (this.zones.length && this._inSmoke(e.position) ? 0.85 : 0);
+    e.cloak = Math.max(e.cloakLook, e.hide);
+    a.mode = e.mode === 'chargeup' ? '' : e.mode; a.modeT = 0;
+
+    // airborne leaps finish even when stunned
+    if (e.mode === 'leap') { this._modeStep(e, dt, lane); this._finish(e, dt); return; }
     if (e.stunTimer > 0) {
       e.stunTimer -= dt;
       a.state = 'stunned'; a.stunned = true; a.moving = false; a.speed = 0;
       if (Math.random() < dt * 4) ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.7), 2, 0x9a7bff);
-      this._sync(e, dt);
+      this._finish(e, dt);
       return;
     }
     a.stunned = false;
+    if (e.mode && e.mode !== 'deployed' && this._modeStep(e, dt, lane)) { a.mode = e.mode === 'chargeup' ? '' : e.mode; this._finish(e, dt); return; }
 
-    const blocker = e.flying ? null : ctx.targets.nextBlocker(e.pathDist, e.lateral, 1.5);
+    // blockers: flyers (except bombers), wall climbers and phasing infiltrators ignore gates
+    const phasing = def.phase && e.cloakLook > 0.5;
+    const ignoreGates = (e.flying && !def.bombsGates) || def.climb || phasing;
+    const blocker = ignoreGates ? null : ctx.targets.nextBlocker(e.pathDist, e.lateral, def.phase ? 0 : 1.5);
     const target = this._pickTarget(e, blocker);
     e.target = target;
     let distToTarget = Infinity;
     if (target) { ctx.targets.aimPoint(target, _aim); distToTarget = Math.max(0, _v.copy(target.position).setY(e.position.y).distanceTo(e.position) - (target.radius || 0) - e.radius); }
     if (target?.kind === 'gate' || target?.kind === 'barricade') distToTarget = Math.max(0, target.pathDist - e.pathDist - e.radius - 0.6);
+    if (def.dive && target) distToTarget = Math.max(0, _aim.distanceTo(e.position) - (target.radius || 0) - e.radius);
+
+    // movement abilities
+    if (e.mode === '' && !def.static) {
+      if (def.burrow && this._tryBurrow(e, blocker)) { this._finish(e, dt); return; }
+      if (def.leap && this._tryLeap(e, target, blocker, distToTarget, lane)) { this._finish(e, dt); return; }
+      if (def.charge && this._tryCharge(e, target, distToTarget)) { this._finish(e, dt); return; }
+      if (def.blink && e.blinkCd <= 0 && (e.dodge || Math.random() < dt * 0.8)) { this._tryBlink(e, target, blocker, distToTarget, lane, !!e.dodge); e.dodge = false; }
+    }
+    // deploy: plant before firing, pack up when nothing is in range for a while
+    if (def.deploy) {
+      const inRange = target && distToTarget <= (atk.range ?? 2) && (atk.minRange == null || distToTarget >= atk.minRange);
+      if (e.mode === '' && inRange && e.cooldown <= 0.5) { this._startDeploy(e, 1); this._finish(e, dt); return; }
+      if (e.mode === 'deployed') { e.md.idle = inRange ? 0 : (e.md.idle || 0) + dt; if (e.md.idle > 2.5 && e.windup <= 0 && e.burstLeft <= 0) { this._startDeploy(e, -1); this._finish(e, dt); return; } }
+    }
+    const planted = def.static || e.mode === 'deployed' || e.channelT > 0 && atk.type !== 'pull';
 
     // --- movement intent in lane space
-    const speed = def.speed * (e.windup > 0 || e.burstLeft > 0 ? 0.15 : 1);
+    const speed = planted ? 0 : def.speed * (1 + e.buffSpd) * (e.windup > 0 || e.burstLeft > 0 || e.channelT > 0 ? 0.15 : 1);
     let wantDist = e.pathDist + 50, wantLat = e.lateral;
     const range = atk.range ?? 2;
     const stopRange = def.preferredRange ? Math.min(def.preferredRange, range * 0.9) : range * 0.8;
     if (target) {
       if (target.kind === 'gate' || target.kind === 'barricade') {
-        wantDist = target.pathDist - e.radius - 0.7 - (def.preferredRange ? Math.min(def.preferredRange, range * 0.8) : 0);
+        wantDist = def.bombsGates ? target.pathDist : target.pathDist - e.radius - 0.7 - (def.preferredRange ? Math.min(def.preferredRange, range * 0.8) : 0);
+        if (def.bombsGates) wantLat = target.lateral ?? 0;
       } else {
         const tp = lane.project(target.position, e.pathDist);
         if (distToTarget > stopRange) { wantDist = tp.dist; wantLat = tp.lateral; }
@@ -344,32 +543,34 @@ export class EnemyManager {
       }
     } else if (blocker) wantDist = blocker.pathDist - e.radius - 0.7;
     if (def.followsPack) {
-      // menders hover behind the nearest ally
+      // menders / support hover behind the nearest ally
       let ally = null, bd = Infinity;
-      for (const o of this.list) if (o !== e && !o.def.followsPack) { const d = Math.abs(o.pathDist - e.pathDist); if (d < bd) { bd = d; ally = o; } }
+      for (const o of this.list) if (o !== e && !o.def.followsPack && !o.holo && !o.def.static && o.mode !== 'burrowed') { const d = Math.abs(o.pathDist - e.pathDist); if (d < bd) { bd = d; ally = o; } }
       e.escortY = null;
-      if (ally?.def.escortHover != null) {
+      if (ally?.def.escortHover != null && e.flying) {
         // big walkers (Titan): hover dead centre of the body, between the legs, instead of clipping a thigh
         const slot = e.id % 3;
         wantDist = ally.pathDist + (slot === 1 ? 0.6 : slot === 2 ? -0.6 : 0); wantLat = ally.lateral;
         e.escortY = ally.def.escortHover - (slot ? 0.45 : 0);
-      } else if (ally) { wantDist = ally.pathDist - 3; wantLat = ally.lateral; }
+      } else if (ally) { wantDist = ally.pathDist - 3; wantLat = ally.lateral + (e.flying ? 0 : (e.id % 2 ? 1.5 : -1.5)); }
       else {
-        // nobody left to mend: hurry to the active gate and hover in plain sight there
-        // (a lone mender must not stall the end of a round at the far end of the lane)
+        // nobody left to support: hurry to the active gate and stand in plain sight there
+        // (a lone support robot must not stall the end of a round at the far end of the lane)
         const gate = ctx.chokepoints.active?.();
         if (gate) { wantDist = gate.cp.dist - 5; wantLat = e.strafe * 3; }
         e.lonely = true;
       }
+      if (!e.flying && blocker) wantDist = Math.min(wantDist, blocker.pathDist - e.radius - 0.7);
     }
     const step = speed * dt * (e.lonely ? 2.5 : 1);
     const dd = clamp(wantDist - e.pathDist, -step, step);
     e.lonely = false;
     e.pathDist += Math.abs(wantDist - e.pathDist) > 0.05 ? dd : 0;
     const w = lane.widthAt(e.pathDist);
-    const latMax = Math.max(0, w / 2 - e.radius - 0.3);
-    e.lateral += clamp(wantLat - e.lateral, -speed * 0.6 * dt, speed * 0.6 * dt);
-    this._avoid(e, lane, speed, dt, wantDist - e.pathDist > 0.3);
+    let latMax = Math.max(0, w / 2 - e.radius - 0.3);
+    if (def.climb) { wantLat = e.climbSide * (w / 2 - 0.1); latMax = w / 2 - 0.1; }
+    e.lateral += clamp(wantLat - e.lateral, -speed * 0.6 * dt, speed * 0.6 * dt) * (def.climb ? 2 : 1);
+    if (!planted) this._avoid(e, lane, speed, dt, wantDist - e.pathDist > 0.3);
     e.lateral = clamp(e.lateral, -latMax, latMax);
     if (Math.random() < dt * 0.3) e.strafe = rand(-1, 1);
     e.pathDist = clamp(e.pathDist, 0, lane.length - 1);
@@ -377,56 +578,149 @@ export class EnemyManager {
     lane.pointAt(e.pathDist, e.lateral, e.position);
     if (e.flying) {
       // escorts ease between their tucked-in height and normal hover; smaller bob so they stay clear of the legs
-      const baseY = e.escortY ?? def.hoverHeight;
-      e.hoverY = e.hoverY == null ? baseY : e.hoverY + (baseY - e.hoverY) * Math.min(1, dt * 2.5);
-      e.position.y = e.hoverY + Math.sin(a.time * 1.5 + e.id) * (e.escortY != null ? 0.12 : 0.4);
+      let baseY = e.escortY ?? def.hoverHeight;
+      if (def.dive && target) {
+        // kamikaze: descend onto the target as it closes in
+        const hd = Math.hypot(_aim.x - e.position.x, _aim.z - e.position.z);
+        baseY = THREE.MathUtils.lerp(_aim.y, def.hoverHeight, clamp((hd - 1) / 14, 0, 1));
+      }
+      e.hoverY = e.hoverY == null ? baseY : e.hoverY + (baseY - e.hoverY) * Math.min(1, dt * (def.dive ? 4 : 2.5));
+      e.position.y = e.hoverY + Math.sin(a.time * 1.5 + e.id) * (e.escortY != null || def.dive ? 0.12 : 0.4);
+    } else if (def.climb) {
+      // up the wall once at the edge of the lane
+      const atWall = Math.abs(e.lateral) > latMax - 0.6;
+      e.climbY = clamp(e.climbY + (atWall ? 2.5 : -4) * dt, 0, def.climb.height);
+      e.position.y = e.climbY;
+      if (e.climbY > 0.15) {
+        lane.sample(e.pathDist, _s);
+        const side = Math.sign(e.lateral) || 1;
+        e.upX = -_s.right.x * side; e.upZ = -_s.right.z * side;
+        // ease the wall-up vector in while climbing up
+        const k = clamp(e.climbY / 1.2, 0, 1);
+        if (k < 1) { e.upX *= k; e.upZ *= k; }
+      } else { e.upX = 0; e.upZ = 0; }
     } else e.position.y = 0;
     const moved = _w.subVectors(e.position, prev).setY(0);
     const groundSpeed = moved.length() / Math.max(dt, 1e-4);
     a.speed = groundSpeed; a.moving = groundSpeed > 0.2;
-    // facing: toward target if attacking/near, else travel direction
+    if (e.climbY > 0.3) a.mode = 'climb';
+    if (e.mode === 'deployed') { a.mode = 'deployed'; a.modeT = 1; }
+    // facing: toward target if attacking/near, else travel direction (locked while sweeping)
     let faceYaw = e.yaw;
-    if (target && (distToTarget < range * 1.3 || def.preferredRange)) { faceYaw = Math.atan2(_aim.x - e.position.x, _aim.z - e.position.z); }
+    if (atk.type === 'sweep' && e.channelT > 0) faceYaw = e.yaw;
+    else if (target && (distToTarget < range * 1.3 || def.preferredRange)) { faceYaw = Math.atan2(_aim.x - e.position.x, _aim.z - e.position.z); }
     else if (groundSpeed > 0.2) faceYaw = Math.atan2(moved.x, moved.z);
-    e.yaw = dampAngle(e.yaw, faceYaw, def.id === 'tank' || def.boss ? 2 : 8, dt);
-    if (target) {
-      const rel = Math.atan2(_aim.x - e.position.x, _aim.z - e.position.z) - e.yaw;
-      a.aimYaw = Math.atan2(Math.sin(rel), Math.cos(rel));
-      a.aimPitch = Math.atan2(_aim.y - (e.position.y + e.height * 0.7), Math.max(1, _v.copy(_aim).sub(e.position).setY(0).length()));
+    e.yaw = dampAngle(e.yaw, faceYaw, def.id === 'tank' || def.boss || def.miniBossRound || e.mode === 'deployed' ? 2 : 8, dt);
+    if (target && !(atk.type === 'sweep' && e.channelT > 0)) {
+      if (e.upX || e.upZ) {
+        // wall climber: aim in the rolled root's local frame
+        this._climbQuat(e, _q); _qi.copy(_q).invert();
+        _v.copy(_aim).sub(e.position).applyQuaternion(_qi);
+        a.aimYaw = Math.atan2(_v.x, _v.z); a.aimPitch = Math.atan2(_v.y - e.height * 0.5, Math.max(1, Math.hypot(_v.x, _v.z)));
+      } else {
+        const rel = Math.atan2(_aim.x - e.position.x, _aim.z - e.position.z) - e.yaw;
+        a.aimYaw = Math.atan2(Math.sin(rel), Math.cos(rel));
+        a.aimPitch = Math.atan2(_aim.y - (e.position.y + e.height * 0.7), Math.max(1, _v.copy(_aim).sub(e.position).setY(0).length()));
+      }
     }
 
     // --- attacks
-    this._attack(e, dt, target, distToTarget);
-    if (def.summon) {
-      e.summonCd -= dt;
-      if (e.summonCd <= 0) { e.summonCd = def.summon.cooldown; e.rig.summon?.(); for (let i = 0; i < def.summon.count; i++) { const s = this.spawn(def.summon.type, { pathDist: e.pathDist, lateral: e.lateral + rand(-3, 3) }); if (s) s.position.y = def.hoverHeight; } }
-    }
-    if (def.secondary) {
-      e.secondaryCd -= dt;
-      if (e.secondaryCd <= 0 && target && distToTarget < def.secondary.range) {
-        e.secondaryCd = def.secondary.cooldown;
-        e.rig.attack?.(); e.atkSeq++;
-        ctx.projectiles.explode(e.position.clone().addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), 3), def.secondary.splashRadius, def.secondary.damage * e.dmgScale, { team: 'enemy', color: 0xffa040 });
-        ctx.effects.shake(0.5, 0.4);
-      }
-    }
+    if (!def.deploy || e.mode === 'deployed') this._attack(e, dt, target, distToTarget);
+    else { a.state = a.moving ? 'walk' : 'idle'; if (e.laser) e.laser.visible = false; }
+    this._supportAbilities(e, dt, target, distToTarget);
     // footsteps (rate-limited, nearby only)
-    if (a.moving && !e.flying && !e.stepHook && this.stepTimer <= 0 && e.position.distanceTo(ctx.player.position) < 25) {
+    if (a.moving && !e.flying && !e.stepHook && this.stepTimer <= 0 && !e.holo && e.position.distanceTo(ctx.player.position) < 25) {
       this.stepTimer = 0.12;
       ctx.audio?.play(def.height > 2.5 ? 'robot_step_heavy' : 'robot_step', { position: e.position, volume: 0.6 });
     }
-    this._sync(e, dt);
+    this._finish(e, dt);
+  }
+
+  /** Summons, smoke, decoys, secondaries. */
+  _supportAbilities(e, dt, target, distToTarget) {
+    const ctx = this.ctx, def = e.def;
+    if (e.holo) return;
+    if (def.summon) {
+      e.summonCd -= dt;
+      const sm = def.summon;
+      if (e.summonCd <= 0) {
+        e.summonCd = sm.cooldown * rand(0.85, 1.15);
+        let alive = 0;
+        if (sm.max) for (const o of this.list) if (o.ownerId === e.id && o.typeId === sm.type) alive++;
+        const n = sm.max ? Math.min(sm.count, sm.max - alive) : sm.count;
+        if (n > 0) {
+          e.rig.summon?.(); e.atkSeq++;
+          const sd = ENEMIES[sm.type];
+          for (let i = 0; i < n; i++) {
+            const self = sm.where === 'self';
+            const s = this.spawn(sm.type, { owner: e, pathDist: Math.max(0, e.pathDist - (self ? e.radius + 0.6 : 0)), lateral: e.lateral + (self ? rand(-0.8, 0.8) : rand(-3, 3)), yaw: e.yaw });
+            if (s && sd.flying) { s.position.y = e.flying ? def.hoverHeight : Math.max(1, e.height * 0.8); s.hoverY = s.position.y; }
+          }
+          if (sm.type === 'mine') ctx.audio?.play('mine_arm', { position: e.position, volume: 0.7 });
+        }
+      }
+    }
+    if (def.smoke) {
+      e.smokeCd -= dt;
+      if (e.smokeCd <= 0 && (target || e.pathDist > 15)) {
+        const sm = def.smoke;
+        e.smokeCd = sm.cooldown * rand(0.85, 1.15);
+        this._addZone('smoke', e.position, sm.radius, sm.duration);
+        for (let i = 0; i < 7; i++) {
+          const ang = (i / 7) * Math.PI * 2;
+          ctx.effects.smoke(_v.set(e.position.x + Math.cos(ang) * sm.radius * 0.5, 1.2 + Math.random(), e.position.z + Math.sin(ang) * sm.radius * 0.5), { scale: sm.radius * 0.55, duration: sm.duration });
+        }
+        ctx.effects.smoke(_v.copy(e.position).setY(1.6), { scale: sm.radius * 0.6, duration: sm.duration });
+        ctx.audio?.play('robot_smoke', { position: e.position });
+        e.rig.attack?.(); e.atkSeq++;
+      }
+    }
+    if (def.holo) {
+      e.holoCd -= dt;
+      if (e.holoCd <= 0) {
+        const H = def.holo;
+        e.holoCd = H.cooldown * rand(0.85, 1.15);
+        const lane = ctx.world.lane;
+        e.rig.summon?.(); e.atkSeq++;
+        for (let i = 0; i < H.count; i++) {
+          const type = H.types[Math.floor(Math.random() * H.types.length)];
+          if (!ENEMIES[type]) continue;
+          const pd = Math.min(lane.length - 2, e.pathDist + rand(2, 7));
+          const lm = Math.max(0, lane.widthAt(pd) / 2 - ENEMIES[type].radius - 1);
+          const s = this.spawn(type, { holo: e, pathDist: pd, lateral: rand(-lm, lm), yaw: e.yaw });
+          if (s) ctx.effects.beam(_v.copy(e.position).setY(e.height * 0.8), _w.copy(s.position).setY(s.height * 0.5), { color: 0x50d8ff, duration: 0.3, width: 2 });
+        }
+      }
+    }
+    if (def.secondary) {
+      e.secondaryCd -= dt;
+      const sec = def.secondary;
+      if (e.secondaryCd <= 0 && target && distToTarget < sec.range && e.channelT <= 0) {
+        e.secondaryCd = sec.cooldown * rand(0.9, 1.1);
+        if (sec.type === 'salvo') {
+          if (target.kind === 'player' && !this._los(e, target, false)) { e.secondaryCd = 1; return; }
+          for (let i = 0; i < sec.count; i++) setTimeout(() => { if (e.alive && target.alive) this._lob(e, target, { damage: sec.damage, splashRadius: sec.splashRadius, projectileSpeed: 30, visual: 'rocket', color: 0xff8030 }, 3); }, i * 140);
+          ctx.audio?.play('robot_cannon', { position: e.position, pitch: 1.4 });
+        } else {
+          e.rig.attack?.(); e.atkSeq++;
+          ctx.projectiles.explode(e.position.clone().addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), Math.min(3, sec.range * 0.6)), sec.splashRadius, sec.damage * this._dm(e), { team: 'enemy', color: 0xffa040 });
+          ctx.effects.shake(0.5, 0.4);
+        }
+      }
+    }
   }
 
   _attack(e, dt, target, dist) {
     const ctx = this.ctx, def = e.def, atk = def.attack, a = e.anim;
     a.state = a.moving ? 'walk' : 'idle';
+    if (atk.type === 'none') return;
+    if (e.channelT > 0) { this._channelStep(e, dt); return; }
     if (atk.type === 'heal') {
       if (e.cooldown <= 0) {
         e.cooldown = atk.cooldown;
         let n = 0;
         for (const o of this.list) {
-          if (o === e || o.hp >= o.maxHp || o.position.distanceTo(e.position) > atk.range) continue;
+          if (o === e || o.holo || o.hp >= o.maxHp || o.position.distanceTo(e.position) > atk.range) continue;
           o.hp = Math.min(o.maxHp, o.hp + atk.heal);
           ctx.effects.beam(_v.copy(e.position), _w.copy(o.position).setY(o.position.y + o.height * 0.6), { color: 0x40ff90, duration: 0.25 });
           if (++n >= atk.maxTargets) break;
@@ -453,10 +747,12 @@ export class EnemyManager {
     if (!target || e.cooldown > 0) return;
     const inRange = dist <= (atk.range ?? 2) && (atk.minRange == null || dist >= atk.minRange);
     if (!inRange) return;
-    if (['projectile', 'beam', 'mortar'].includes(atk.type) && target.kind === 'player' && !this._los(e, target, atk.type !== 'mortar')) return;
+    if (LOS_TYPES.has(atk.type) && target.kind === 'player' && !this._los(e, target, atk.type !== 'mortar')) return;
+    if (atk.type === 'hack' && !(target.kind === 'turret' || target.kind === 'gate')) return;
     e.windup = atk.windup || 0.01;
     if (atk.type === 'beam') ctx.audio?.play('sniper_charge', { position: e.position });
     if (atk.type === 'explode') ctx.audio?.play('robot_alert', { position: e.position });
+    if (atk.type === 'emp') ctx.audio?.play('robot_emp_charge', { position: e.position });
   }
 
   /** Line of sight to the target; `gates` = standing gate shields also block (beams, bolts — not lobbed mortars). */
@@ -472,21 +768,27 @@ export class EnemyManager {
 
   _release(e, target, dist) {
     const ctx = this.ctx, def = e.def, atk = def.attack;
-    e.cooldown = atk.cooldown || 1;
+    e.cooldown = (atk.cooldown || 1) * (e.buffSpd ? 1 / (1 + e.buffSpd * 0.5) : 1);
     e.rig.attack?.(); e.atkSeq++;
     if (!target) return;
+    if (CHANNELS.has(atk.type)) { this._startChannel(e, target); return; }
+    if (this._releaseSpecial(e, target)) return;
     switch (atk.type) {
       case 'melee': {
-        if (dist > atk.range + 0.8) return;
-        ctx.audio?.play('robot_melee', { position: e.position });
+        if (dist > atk.range + 0.8 || e.holo) return;
+        ctx.audio?.play(def.id === 'breacher' ? 'robot_drill' : 'robot_melee', { position: e.position });
         if (atk.splashRadius) {
-          ctx.projectiles.explode(e.position.clone().addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), 1.5), atk.splashRadius, atk.damage * e.dmgScale, { team: 'enemy', color: 0xc0a080 });
-        } else target.takeDamage(atk.damage * e.dmgScale, { type: 'ballistic', source: 'enemy', attacker: e, point: e.position.clone() });
+          ctx.projectiles.explode(e.position.clone().addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), 1.5), atk.splashRadius, atk.damage * this._dm(e), { team: 'enemy', color: 0xc0a080 });
+          // splash does the base damage; target multipliers (siege rams vs gates) add the rest
+          const m = def.targetMult?.[target.kind];
+          if (m > 1) target.takeDamage(atk.damage * this._dm(e) * (m - 1), { type: 'ballistic', source: 'enemy', attacker: e, point: e.position.clone() });
+        } else this._dealTo(e, target, atk.damage * this._dm(e), 'ballistic', e.position.clone());
         if (atk.lunge) { e.pathDist += 0.5; }
         break;
       }
       case 'explode': {
-        ctx.projectiles.explode(e.position.clone().setY(0.6), atk.splashRadius, atk.damage * e.dmgScale, { team: 'enemy' });
+        if (e.holo) return;
+        ctx.projectiles.explode(e.position.clone().setY(Math.max(0.6, e.position.y)), atk.splashRadius, atk.damage * this._dm(e), { team: 'enemy' });
         this._kill(e, { source: 'self' }, false);
         break;
       }
@@ -494,30 +796,28 @@ export class EnemyManager {
         if (e.laser) e.laser.visible = false;
         const from = this._muzzle(e);
         const to = ctx.targets.aimPoint(target, _w).clone();
-        // the gate shield soaks the shot (the player moved behind it during the windup)
+        const dmg = atk.damage * this._dm(e);
+        if (atk.pierceShield) ctx.audio?.play('robot_railgun', { position: e.position });
+        // the gate shield soaks the shot (the player moved behind it during the windup); railguns punch through at a fraction
         const gate = ctx.chokepoints?.shieldBlock(from, to, _gp);
         if (gate) {
-          ctx.effects.beam(from, _gp, { color: atk.color, duration: 0.2, width: 3 });
+          ctx.effects.beam(from, atk.pierceShield ? to : _gp, { color: atk.color, duration: 0.2, width: 3 });
           ctx.effects.sparks?.(_gp, 10, 0x60c0ff);
           ctx.audio?.play('shield_hit', { position: _gp });
-          ctx.chokepoints.damageGate(gate.index, atk.damage * e.dmgScale * 0.5, { type: 'energy', source: 'enemy', attacker: e, point: _gp.clone() });
+          if (!e.holo) ctx.chokepoints.damageGate(gate.index, dmg * 0.5, { type: 'energy', source: 'enemy', attacker: e, point: _gp.clone() });
+          if (atk.pierceShield && (target.kind !== 'player' || this._los(e, target, false))) this._dealTo(e, target, dmg * atk.pierceShield, 'energy', from);
           return;
         }
         if (target.kind === 'player' && !this._los(e, target)) { ctx.effects.beam(from, to, { color: atk.color, duration: 0.15, width: 2 }); return; }
         ctx.effects.beam(from, to, { color: atk.color, duration: 0.2, width: 3 });
-        ctx.audio?.play('robot_laser', { position: e.position });
-        target.takeDamage(atk.damage * e.dmgScale, { type: 'energy', source: 'enemy', attacker: e, point: from });
+        if (!atk.pierceShield) ctx.audio?.play('robot_laser', { position: e.position });
+        this._dealTo(e, target, dmg, 'energy', from);
         break;
       }
       case 'mortar': {
-        const from = this._muzzle(e);
-        const to = ctx.targets.aimPoint(target, _w).clone().setY(0);
-        to.x += rand(-2, 2); to.z += rand(-2, 2);
-        const flight = clamp(from.distanceTo(to) / atk.projectileSpeed * 1.4, 1.2, 4);
-        const g = 16;
-        const vel = new THREE.Vector3((to.x - from.x) / flight, (to.y - from.y + 0.5 * g * flight * flight) / flight, (to.z - from.z) / flight);
-        ctx.projectiles.spawn({ team: 'enemy', position: from, velocity: vel, gravity: g, damage: 0, splashRadius: atk.splashRadius, splashDamage: atk.damage * e.dmgScale, type: 'explosive', visual: 'mortar', color: atk.color, life: flight + 1 });
-        ctx.audio?.play('robot_cannon', { position: e.position });
+        e.burstLeft = (atk.burst || 1) - 1; e.burstT = atk.burstGap || 0.15;
+        this._lob(e, target, atk);
+        ctx.audio?.play('robot_cannon', { position: e.position, pitch: atk.visual === 'rocket' ? 1.5 : 1 });
         break;
       }
       case 'projectile':
@@ -537,51 +837,88 @@ export class EnemyManager {
   _shoot(e, target) {
     const ctx = this.ctx, atk = e.def.attack;
     if (!target || !target.alive) { e.burstLeft = 0; return; }
+    if (atk.type === 'bomb') { this._dropBomb(e); return; }
+    if (atk.type === 'mortar') { this._lob(e, target, atk); return; }
     const from = this._muzzle(e);
     const to = ctx.targets.aimPoint(target, _w);
     // lead the player a little
     if (target.kind === 'player') to.addScaledVector(target.velocity || ctx.player.velocity, Math.min(0.5, from.distanceTo(to) / atk.projectileSpeed) * 0.5);
-    const dir = _dir.subVectors(to, from).normalize();
-    dir.x += rand(-1, 1) * (atk.spread || 0); dir.y += rand(-1, 1) * (atk.spread || 0) * 0.5; dir.z += rand(-1, 1) * (atk.spread || 0);
-    dir.normalize();
-    ctx.projectiles.spawn({
-      team: 'enemy', position: from, velocity: dir.clone().multiplyScalar(atk.projectileSpeed), damage: atk.damage * e.dmgScale,
-      splashRadius: atk.splashRadius || 0, splashDamage: atk.damage * e.dmgScale, type: atk.splashRadius ? 'explosive' : 'energy',
-      visual: atk.visual || 'bolt', color: atk.color, life: 3, radius: 0.12,
-    });
-    ctx.effects.muzzleFlash(from, dir, { scale: atk.visual === 'shell' ? 3 : 0.8, color: atk.color });
-    ctx.audio?.play(atk.visual === 'shell' ? 'robot_cannon' : e.def.id === 'gunner' ? 'robot_minigun' : 'robot_laser', { position: from, volume: 0.6 });
+    _aim.subVectors(to, from).normalize();
+    const n = atk.pellets || 1, dmg = atk.damage * this._dm(e);
+    for (let i = 0; i < n; i++) {
+      const dir = _dir.copy(_aim);
+      dir.x += rand(-1, 1) * (atk.spread || 0); dir.y += rand(-1, 1) * (atk.spread || 0) * 0.5; dir.z += rand(-1, 1) * (atk.spread || 0);
+      dir.normalize();
+      ctx.projectiles.spawn({
+        team: 'enemy', position: from, velocity: dir.clone().multiplyScalar(atk.projectileSpeed), damage: dmg,
+        splashRadius: atk.splashRadius || 0, splashDamage: dmg, type: atk.splashRadius ? 'explosive' : 'energy',
+        visual: atk.visual || 'bolt', color: atk.color, life: 3, radius: 0.12, cosmetic: !!e.holo,
+      });
+    }
+    ctx.effects.muzzleFlash(from, _aim, { scale: atk.visual === 'shell' ? 3 : n > 1 ? 1.6 : 0.8, color: atk.color });
+    ctx.audio?.play(atk.visual === 'shell' || n > 1 ? 'robot_cannon' : e.def.id === 'gunner' || e.def.id === 'tempest' ? 'robot_minigun' : 'robot_laser', { position: from, volume: 0.6 });
   }
 
   _drawLaser(e, target, t) {
     const ctx = this.ctx;
-    if (!e.laser) {
-      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
-      e.laser = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(e.def.attack.color).multiplyScalar(3), transparent: true, toneMapped: false }));
-      e.laser.frustumCulled = false;
-      ctx.scene.add(e.laser);
-    }
     const from = this._muzzle(e), to = ctx.targets.aimPoint(target, _w);
-    if (ctx.chokepoints?.shieldBlock(from, to, _gp)) to.copy(_gp);   // the telegraph stops on the gate shield
-    const pos = e.laser.geometry.attributes.position;
-    pos.setXYZ(0, from.x, from.y, from.z); pos.setXYZ(1, to.x, to.y, to.z); pos.needsUpdate = true;
+    if (ctx.chokepoints?.shieldBlock(from, to, _gp) && !e.def.attack.pierceShield) to.copy(_gp);   // the telegraph stops on the gate shield
+    this._drawLaserLine(e, from, to, 1);
     e.laser.material.opacity = 0.3 + t * 0.7 * (Math.sin(t * 40) * 0.3 + 0.7);
-    e.laser.visible = true;
   }
 
-  _sync(e, dt) {
+  /** Root transform + rig animation (shared by host robots and co-op puppets) with distance LOD. */
+  _finish(e, dt) {
     const a = e.anim;
-    a.hitFlash = e.hitFlash; a.cloak = e.cloak;
-    e.rig.root.position.copy(e.position);
-    e.rig.root.rotation.y = e.yaw;
+    a.hitFlash = e.hitFlash; a.cloak = e.cloakLook;
+    if (a.mode === '' && (e.upX || e.upZ)) a.mode = 'climb';
+    if (e.mode === 'leap' || e.mode === 'burrow' || e.mode === 'emerge' || e.mode === 'deploy' || e.mode === 'charge') a.modeT = e.mode === 'charge' ? a.modeT : e.modeT = a.modeT;
+    const root = e.rig.root;
+    root.position.copy(e.position);
+    // burrowing: sink into / rise out of the ground; hidden while underground
+    if (e.mode === 'burrow') root.position.y -= e.height * 1.05 * smooth(a.modeT);
+    else if (e.mode === 'emerge') root.position.y -= e.height * 1.05 * (1 - smooth(a.modeT));
+    root.visible = e.mode !== 'burrowed';
+    if (e.upX || e.upZ) { this._climbQuat(e, root.quaternion); e.rolled = true; }
+    else if (e.rolled) { e.rolled = false; root.quaternion.identity(); root.rotation.y = e.yaw; }
+    else root.rotation.y = e.yaw;
     if (e.loop) {
       e.loop.setPosition(e.position);
       if (e.typeId === 'tank') { const pt = 0.75 + Math.min(1, a.speed / 2) * 0.35; if (Math.abs(pt - (e.loopPitchNow || 0)) > 0.03) { e.loopPitchNow = pt; e.loop.setPitch(pt); } }
     }
-    e.rig.update(dt, a);
+    // LOD: far / off-screen rigs animate at a lower rate; shadows + decals only up close
+    e.animAcc += dt;
+    const lod = this._lodOf(e);
+    if (lod <= 1 || ((this.frame + e.id) % lod) === 0 || a.state === 'windup' || e.mode) { e.rig.update(e.animAcc, a); e.animAcc = 0; }
     // hit spheres are resolved lazily (hitCentersOf) — only robots a ray/shot actually
     // reaches pay for a matrix update; the renderer updates the rest once per frame anyway
     e.hitDirty = true;
+  }
+
+  _prepareLod() {
+    const cam = this.ctx.camera;
+    if (!cam) { this._camPos = null; return; }
+    cam.updateMatrixWorld();
+    _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_pm);
+    this._camPos = cam.getWorldPosition(this._camPosV || (this._camPosV = new THREE.Vector3()));
+    this._shadows = !!this.ctx.renderer?.shadowMap?.enabled;
+  }
+  _lodOf(e) {
+    const cp = this._camPos;
+    if (!cp) return 1;
+    const d2 = e.position.distanceToSquared(cp);
+    _sph.center.copy(e.position); _sph.center.y += e.height * 0.5; _sph.radius = Math.max(e.height, e.radius * 2) + 1;
+    const vis = _frustum.intersectsSphere(_sph);
+    // distance LOD for shadow casting + decals (toggled only on change)
+    if (this._shadows) {
+      const sh = d2 < SHADOW_FAR2 && !e.holo;
+      if (sh !== e.lodShadow) { e.lodShadow = sh; for (const m of e.meshes) m.castShadow = sh && !m.name.startsWith('m_g_'); }
+    }
+    const dc = d2 < DECAL_FAR2;
+    if (dc !== e.lodDecal) { e.lodDecal = dc; for (const m of e.decals) m.visible = dc; }
+    if (!vis) return 6;
+    return d2 > LOD_FAR2 ? 4 : d2 > LOD_NEAR2 ? 2 : 1;
   }
 
   /** World centres of e's hitboxes for this frame's pose (computed on demand). */
@@ -600,18 +937,41 @@ export class EnemyManager {
 
   // ================================================================ co-op
   // Host: compact per-robot snapshot rows (src/net/NetHost.js streams them ~15 Hz).
-  // [id, typeIdx, x, y, z, yaw, state, hp, maxHp, shield01, cloak, aimYaw, aimPitch, attackT, speed, atkSeq, flinchSeq, flags, lx, ly, lz]
-  // flags: 1 boss, 2 laser telegraph visible (lx,ly,lz = laser end point), 4 stunned
+  // [id, typeIdx, x, y, z, yaw, state, hp, maxHp, shield01, cloak, aimYaw, aimPitch, attackT, speed, atkSeq, flinchSeq, flags, lx, ly, lz,
+  //  mode, modeT, xflags, upX, upZ]
+  // flags: 1 boss, 2 laser visible (lx,ly,lz = laser end point), 4 stunned
+  // shield01 = dome hp for def.bubble robots; mode = NET_MODES index; xflags: 1 buffed, 4 hologram
   netSnapshot() {
     const out = [];
     for (const e of this.list) {
       const a = e.anim, laser = e.laser?.visible ? e.laser.geometry.attributes.position : null;
+      const sh = e.def.bubble ? e.bubbleHp / Math.max(1, e.bubbleMax) : e.shieldMax ? e.shieldHp / e.shieldMax : 0;
       out.push([e.id, ENEMY_IDS.indexOf(e.typeId), q2(e.position.x), q2(e.position.y), q2(e.position.z), q2(e.yaw), Math.max(0, NET_STATES.indexOf(a.state)),
-        Math.ceil(e.hp), Math.round(e.maxHp), e.shieldMax ? q2(e.shieldHp / e.shieldMax) : 0, q2(e.cloak), q2(a.aimYaw), q2(a.aimPitch), q2(a.attackT || 0), q2(a.speed || 0),
+        Math.ceil(e.hp), Math.round(e.maxHp), q2(sh), q2(e.cloakLook), q2(a.aimYaw), q2(a.aimPitch), q2(a.attackT || 0), q2(a.speed || 0),
         e.atkSeq, e.flinchSeq, (e.isBoss ? 1 : 0) | (laser ? 2 : 0) | (e.stunTimer > 0 ? 4 : 0),
-        laser ? q2(laser.getX(1)) : 0, laser ? q2(laser.getY(1)) : 0, laser ? q2(laser.getZ(1)) : 0]);
+        laser ? q2(laser.getX(1)) : 0, laser ? q2(laser.getY(1)) : 0, laser ? q2(laser.getZ(1)) : 0,
+        Math.max(0, NET_MODES.indexOf(a.mode || '')), q2(a.modeT || 0), (e.buffColor ? 1 : 0) | (e.holo ? 4 : 0) | (e.buffColor === 0x60ff40 ? 2 : 0), q2(e.upX), q2(e.upZ)]);
     }
     return out;
+  }
+  /** Host: replicated ground zones that have no Effects visual of their own (acid pools). */
+  netZones() {
+    const out = [];
+    for (const z of this.zones) if (z.kind === 'acid') out.push([z.id, q2(z.pos.x), q2(z.pos.y), q2(z.pos.z), q2(z.radius), q2(z.life - z.t)]);
+    return out;
+  }
+  /** Client: mirror the host's acid pools (visual only). */
+  netApplyZones(rows) {
+    if (!this.puppet || !Array.isArray(rows)) return;
+    const keep = new Set();
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 6) continue;
+      keep.add(r[0]);
+      let z = this.zones.find((q) => q.netId === r[0]);
+      if (!z) { z = this._addZone('acid', _v.set(nz(r[1]), nz(r[2]), nz(r[3])), nz(r[4], 3), nz(r[5], 5)); z.netId = r[0]; }
+      else z.life = z.t + nz(r[5], 1);
+    }
+    for (let i = this.zones.length - 1; i >= 0; i--) if (this.zones[i].netId != null && !keep.has(this.zones[i].netId)) this.zones.splice(i, 1);
   }
 
   /** Client: apply a host snapshot (tm = host clock seconds). */
@@ -639,15 +999,26 @@ export class EnemyManager {
       const hp = nz(r[7], e.hp);
       if (hp < e.hp - 0.5) e.hitFlash = Math.max(e.hitFlash, 0.6);
       e.hp = hp; e.maxHp = Math.max(1, nz(r[8], e.maxHp));
-      e.shieldHp = (e.shieldMax || 1) * nz(r[9]);
-      if (e.shieldMax) e.rig.setShield?.(nz(r[9]));
-      e.cloak = nz(r[10]);
+      if (e.def.bubble) { e.bubbleMax = 1; e.bubbleHp = nz(r[9]); }
+      else {
+        e.shieldHp = (e.shieldMax || 1) * nz(r[9]);
+        if (e.shieldMax) e.rig.setShield?.(nz(r[9]));
+      }
+      e.cloakLook = e.cloak = nz(r[10]);
       e.state = NET_STATES[r[6]] || 'walk';
       n.state = e.state; n.aimYaw = nz(r[11]); n.aimPitch = nz(r[12]); n.attackT = nz(r[13]); n.speed = nz(r[14]);
-      if (r[15] !== n.atkSeq) { n.atkSeq = r[15]; e.rig.attack?.(); }
+      if (r[15] !== n.atkSeq) { n.atkSeq = r[15]; if (e.def.summon || e.def.holo) e.rig.summon?.(); e.rig.attack?.(); }
       if (r[16] !== n.flinchSeq) { n.flinchSeq = r[16]; e.rig.flinch?.(_v.set(0, 0, -1)); }
       n.laser = !!(r[17] & 2); n.lx = nz(r[18]); n.ly = nz(r[19]); n.lz = nz(r[20]);
       e.stunTimer = r[17] & 4 ? 1 : 0;
+      if (r.length >= 26) {
+        const mode = NET_MODES[r[21]] || '';
+        n.mode = mode === 'climb' ? '' : mode; n.modeT = nz(r[22]);
+        const xf = r[23] | 0;
+        n.buffed = xf & 1 ? (xf & 2 ? 0x60ff40 : 0xffa020) : 0;
+        if (xf & 4 && !e.holo) { e.holo = true; this.fx.makeHolo(e.rig); }
+        n.upX = nz(r[24]); n.upZ = nz(r[25]);
+      }
       if (e.isBoss) this.bossAlive = e;
     }
     for (const e of [...this.list]) if (!seen.has(e.id)) this.netKill(e.id, null);
@@ -662,10 +1033,10 @@ export class EnemyManager {
     const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1);
     this.byId.delete(id);
     if (e.laser) e.laser.visible = false;
-    e.rig.die(dir || _v.set(Math.sin(e.yaw + Math.PI), 0, Math.cos(e.yaw + Math.PI)));
+    this._prepareDeath(e, dir || _v.set(Math.sin(e.yaw + Math.PI), 0, Math.cos(e.yaw + Math.PI)));
     this.dying.push(e);
     if (this.bossAlive === e) this.bossAlive = null;
-    this.ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
+    if (!e.holo) this.ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
   }
 
   _updatePuppets(dt) {
@@ -688,32 +1059,40 @@ export class EnemyManager {
         a.state = n.state || 'walk'; a.speed = n.speed || 0; a.moving = a.speed > 0.2;
         a.aimYaw = n.aimYaw || 0; a.aimPitch = n.aimPitch || 0; a.attackT = n.attackT || 0;
         a.stunned = a.state === 'stunned';
-        if (n.laser) this._drawLaserTo(e, _w.set(n.lx, n.ly, n.lz), a.attackT);
+        e.mode = n.mode || ''; a.mode = e.mode; a.modeT = n.modeT || 0;
+        e.untargetable = e.mode === 'burrowed';
+        e.upX = n.upX || 0; e.upZ = n.upZ || 0;
+        e.buffColor = n.buffed || 0;
+        if (n.laser) this._drawLaserTo(e, _w.set(n.lx, n.ly, n.lz), e.def.attack.type === 'beam' ? a.attackT : 1);
         else if (e.laser) e.laser.visible = false;
       }
       if (e.def.cloak) { this._cloakSound(e); }
-      if (a.moving && !e.flying && !e.stepHook && this.stepTimer <= 0 && e.position.distanceTo(ctx.player.position) < 25) {
+      if (a.moving && !e.flying && !e.stepHook && !e.holo && e.mode !== 'burrowed' && this.stepTimer <= 0 && e.position.distanceTo(ctx.player.position) < 25) {
         this.stepTimer = 0.12;
         ctx.audio?.play(e.def.height > 2.5 ? 'robot_step_heavy' : 'robot_step', { position: e.position, volume: 0.6 });
       }
       if (a.stunned && Math.random() < dt * 4) ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.7), 2, 0x9a7bff);
-      this._sync(e, dt);
+      this._finish(e, dt);
     }
   }
 
   /** Client hit on a puppet: local feedback now, real damage on the host. */
   _puppetDamage(e, amount, info) {
     const ctx = this.ctx, def = e.def;
+    if (e.untargetable) return 0;
     ctx.net.queueDamage?.(e, amount, info);
     const own = info.source === 'player' || info.source === 'player_safe';
-    if (info.part === 'shield' && e.shieldHp > 0) {
+    if ((info.part === 'shield' && e.shieldHp > 0) || (info.part === 'bubble' && e.bubbleHp > 0)) {
       ctx.effects.sparks(info.point || e.position, 4, 0x9ad0ff);
-      ctx.audio?.play('hit_armor', { position: e.position });
+      if (info.part === 'bubble') { e.domeHit = 1; ctx.audio?.play('dome_hit', { position: info.point || e.position, volume: 0.5 }); }
+      else ctx.audio?.play('hit_armor', { position: e.position });
       if (own) ctx.events.emit('hit:marker', { headshot: false, kill: false, crit: false, armor: true });
       return -1;
     }
     let dmg = amount;
     if (info.type === 'ballistic') dmg *= 1 - Math.max(0, def.armor - (info.armorPierce || 0));
+    const res = def.resist?.[info.type];
+    if (res != null) dmg *= res;
     if (def.weakSpot && info.part === def.weakSpot.part) dmg *= def.weakSpot.mult;
     const wasAlive = e.hp > 0;
     e.hp -= dmg;
@@ -731,22 +1110,17 @@ export class EnemyManager {
   }
 
   _drawLaserTo(e, to, t) {
-    if (!e.laser) {
-      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
-      e.laser = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(e.def.attack.color || 0xff2020).multiplyScalar(3), transparent: true, toneMapped: false }));
-      e.laser.frustumCulled = false;
-      this.ctx.scene.add(e.laser);
-    }
     const from = this._muzzle(e);
-    const pos = e.laser.geometry.attributes.position;
-    pos.setXYZ(0, from.x, from.y, from.z); pos.setXYZ(1, to.x, to.y, to.z); pos.needsUpdate = true;
+    this._drawLaserLine(e, from, to, 1);
     e.laser.material.opacity = 0.3 + t * 0.7 * (Math.sin(t * 40) * 0.3 + 0.7);
-    e.laser.visible = true;
   }
 
   dispose() {
     for (const e of [...this.list, ...this.dying]) { this._stopLoop(e, 0.1); e.rig.dispose(); if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); } }
+    this.fx.dispose();
     this.ctx.scene.remove(this.group);
-    this.list = []; this.dying = []; this.byId.clear();
+    this.list = []; this.dying = []; this.byId.clear(); this.zones = [];
   }
 }
+
+Object.assign(EnemyManager.prototype, AbilityMethods);
