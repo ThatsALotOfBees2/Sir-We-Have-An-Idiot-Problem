@@ -13,9 +13,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const codeStr = (code) => code.map((c) => ARROW_GLYPH[c]).join(' ');
 
 export class MainMenu {
-  constructor({ renderer, audio, profile, uiRoot, lastSummary, onPlay }) {
+  constructor({ renderer, audio, profile, uiRoot, lastSummary, onPlay, coop = null, notice = null, startScreen = null }) {
     this.renderer = renderer; this.audio = audio; this.profile = profile; this.onPlay = onPlay; this.lastSummary = lastSummary;
-    this.screen = 'deploy'; this.armoryTab = 'weapons';
+    this.screen = startScreen || 'deploy'; this.armoryTab = 'weapons';
+    this.coop = coop; this.notice = notice; this.coopStatus = ''; this.coopBusy = false;
+    this._sessOff = null;
+    this._watchSession();
     sanitizeLoadout(profile);
     this._build3D();
     this.el = document.createElement('div');
@@ -64,7 +67,7 @@ export class MainMenu {
 
   _renderDom() {
     const p = this.profile;
-    const nav = [['deploy', 'Deploy'], ['loadout', 'Loadout'], ['armory', 'Armory'], ['bestiary', 'Bestiary'], ['settings', 'Settings']];
+    const nav = [['deploy', 'Deploy'], ['coop', this.coop?.session ? `Co-op · ${this.coop.session.playerCount}/4` : 'Co-op'], ['loadout', 'Loadout'], ['armory', 'Armory'], ['bestiary', 'Bestiary'], ['settings', 'Settings']];
     this.el.innerHTML = `
       <div class="menu-side">
         <div class="menu-logo">Sir, We Have<br>An <span>Idiot</span><br>Problem</div>
@@ -78,6 +81,136 @@ export class MainMenu {
     this.el.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => this._go(b.dataset.nav)));
     const main = this.el.querySelector('.menu-main');
     this['_screen_' + this.screen](main);
+    if (this.notice) {
+      const n = document.createElement('div');
+      n.className = 'panel summary-banner loss coop-notice';
+      n.textContent = this.notice;
+      const x = document.createElement('button'); x.className = 'btn small'; x.textContent = '✕'; x.style.float = 'right';
+      x.addEventListener('click', () => { this.notice = null; n.remove(); });
+      n.prepend(x);
+      main.prepend(n);
+    }
+  }
+
+  // ---------------------------------------------------------------- co-op
+  /** Show a dismissable message (e.g. "host left"). */
+  showNotice(text) { this.notice = text; this._renderDom(); }
+  /** Re-render after the co-op session changed (called by main.js too). */
+  refreshCoop() { this._watchSession(); if (this.screen === 'coop') this._renderDom(); else this._renderNavOnly(); }
+  _renderNavOnly() { const b = this.el?.querySelector('[data-nav="coop"]'); if (b) b.textContent = this.coop?.session ? `Co-op · ${this.coop.session.playerCount}/4` : 'Co-op'; }
+  _watchSession() {
+    const s = this.coop?.session || null;
+    if (this._watched === s) return;
+    this._sessOff?.forEach((f) => f());
+    this._sessOff = null; this._watched = s;
+    if (!s) return;
+    this._sessOff = [
+      s.on('change', () => { if (this.screen === 'coop') this._coopUpdate(); this._renderNavOnly(); }),
+      s.on('closed', () => { this._watched = null; this._sessOff = null; if (this.screen === 'coop') this._renderDom(); else this._renderNavOnly(); }),
+      s.on('notice', ({ text }) => { this.coopStatus = text; if (this.screen === 'coop') { const st = this.el.querySelector('.coop-status'); if (st) st.textContent = text; } }),
+    ];
+  }
+
+  _screen_coop(main) {
+    const c = this.coop, s = c?.session, p = this.profile;
+    const name = p.netName || '';
+    const mode = c?.kind === 'local' ? 'Local test mode — BroadcastChannel between tabs of this browser (?net=local).' : 'Online — peer-to-peer over WebRTC (PeerJS). Share the room code with your squad.';
+    if (!c) { main.innerHTML = '<h2 class="title-font">Co-op</h2><p class="sub">Co-op is not available in this build.</p>'; return; }
+    if (!s) {
+      main.innerHTML = `<h2 class="title-font" style="margin:0 0 6px">Co-op</h2>
+        <div class="sub">Up to 4 troopers hold the line together. Credits, XP and upgrades are shared; everyone keeps their own loadout and earns their own Silver.</div>
+        <div class="coop-wrap">
+          <div class="panel coop-card"><div class="tag">Callsign</div><input class="coop-input coop-name" maxlength="18" placeholder="Trooper-07" value="${esc(name)}"></div>
+          <div class="panel coop-card"><h3>Host a squad</h3><p class="sub">You run the battle. Pick the map from your unlocked maps, then deploy when the squad is in.</p><button class="btn primary coop-host">Host</button></div>
+          <div class="panel coop-card"><h3>Join a squad</h3><p class="sub">Enter the room code your host shared.</p>
+            <div class="row"><input class="coop-input coop-code" maxlength="8" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.2em;width:150px" value="${esc(c.kind === 'local' ? 'LOCAL' : '')}"><button class="btn primary coop-join">Join</button></div></div>
+        </div>
+        <div class="tag coop-mode" style="margin-top:12px">${esc(mode)}</div>
+        <div class="coop-status">${esc(this.coopStatus || '')}</div>`;
+      const nameEl = main.querySelector('.coop-name'), codeEl = main.querySelector('.coop-code');
+      const saveName = () => { p.netName = nameEl.value.trim().slice(0, 18); saveProfile(); };
+      nameEl.addEventListener('change', saveName);
+      const run = async (fn) => {
+        if (this.coopBusy) return;
+        saveName();
+        this.coopBusy = true; this.coopStatus = 'Connecting…';
+        main.querySelector('.coop-status').textContent = this.coopStatus;
+        main.querySelectorAll('.coop-host, .coop-join').forEach((b) => { b.disabled = true; });
+        try { await fn(); this.coopStatus = ''; this.audio?.play('purchase'); }
+        catch (e) { this.coopStatus = `Could not connect: ${e.message}`; this.audio?.play('ui_error'); }
+        this.coopBusy = false;
+        this.refreshCoop();
+        if (this.screen === 'coop' && !this.coop.session) this._renderDom();
+      };
+      main.querySelector('.coop-host').addEventListener('click', () => run(() => c.host(p.netName || undefined)));
+      main.querySelector('.coop-join').addEventListener('click', () => run(() => c.join(codeEl.value, p.netName || undefined)));
+      codeEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') main.querySelector('.coop-join').click(); });
+      return;
+    }
+    // ---- lobby
+    const host = s.isHost;
+    main.innerHTML = `<h2 class="title-font" style="margin:0 0 6px">Co-op lobby</h2>
+      <div class="sub">${host ? 'Share the code. Everyone uses their own loadout — set it under Loadout.' : 'Waiting for the host to deploy. Set your loadout under Loadout.'}</div>
+      <div class="coop-wrap">
+        <div class="panel coop-card coop-room"><div class="tag">Room code</div><div class="coop-code-big">${esc(s.code)}</div>
+          <button class="btn small coop-copy">Copy</button><div class="tag" style="margin-top:6px">${esc(c.kind === 'local' ? 'Local test transport' : 'PeerJS / WebRTC')}</div></div>
+        <div class="panel coop-card coop-roster"><div class="row"><h3>Squad</h3><div class="spacer"></div><span class="tag coop-count"></span></div><div class="coop-players"></div>
+          <div class="row" style="margin-top:10px"><input class="coop-input coop-name" maxlength="18" value="${esc(s.self?.name || name)}"><button class="btn small coop-rename">Rename</button>
+          ${host ? '' : '<div class="spacer"></div><button class="btn good coop-ready"></button>'}</div></div>
+      </div>
+      <h3>${host ? 'Battlefield (your unlocked maps)' : 'Battlefield'}</h3><div class="grid items maps coop-maps"></div>
+      <div class="row" style="margin-top:16px"><button class="btn danger coop-leave">Leave squad</button><div class="spacer"></div>
+        <span class="tag coop-loadout"></span>${host ? '<button class="btn primary coop-deploy" style="font-size:18px;padding:14px 28px">Deploy squad ▶</button>' : ''}</div>
+      <div class="coop-status">${esc(this.coopStatus || '')}</div>`;
+    const l = p.loadout;
+    main.querySelector('.coop-loadout').textContent = `Your loadout: ${WEAPONS[l.primary]?.name} · ${WEAPONS[l.secondary]?.name} · ${l.stratagems.length} call-ins`;
+    main.querySelector('.coop-copy').addEventListener('click', () => { navigator.clipboard?.writeText(s.code).catch(() => {}); this.audio?.play('ui_click'); });
+    const nameEl = main.querySelector('.coop-name');
+    const rename = () => { const n = nameEl.value.trim(); if (!n) return; p.netName = n.slice(0, 18); saveProfile(); s.setName(n); this.audio?.play('ui_click'); };
+    main.querySelector('.coop-rename').addEventListener('click', rename);
+    nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') rename(); });
+    main.querySelector('.coop-ready')?.addEventListener('click', () => { s.setReady(!s.self?.ready); this.audio?.play('ui_click'); });
+    main.querySelector('.coop-leave').addEventListener('click', () => { c.leave(); this.coopStatus = ''; this.audio?.play('ui_back'); this._watchSession(); this._renderDom(); });
+    main.querySelector('.coop-deploy')?.addEventListener('click', () => { this.audio?.play('round_start'); s.setLoadout(l); s.deploy(); });
+    s.setLoadout?.(l);
+    this._coopUpdate();
+  }
+
+  /** Refresh the dynamic parts of the lobby without rebuilding inputs. */
+  _coopUpdate() {
+    const s = this.coop?.session, el = this.el.querySelector('.coop-players');
+    if (!s || !el) { if (this.screen === 'coop') this._renderDom(); return; }
+    const players = [...s.players.values()].sort((a, b) => a.pid - b.pid);
+    el.innerHTML = players.map((pl) => {
+      const lo = pl.loadout ? `${WEAPONS[pl.loadout.primary]?.name || '?'} · ${WEAPONS[pl.loadout.secondary]?.name || '?'}` : '';
+      const tag = pl.pid === 1 ? '<span class="coop-badge host">HOST</span>' : pl.ready ? '<span class="coop-badge ready">READY</span>' : '<span class="coop-badge wait">NOT READY</span>';
+      return `<div class="coop-player${pl.pid === s.selfPid ? ' me' : ''}"><b>${esc(pl.name)}</b>${pl.pid === s.selfPid ? ' <span class="tag">(you)</span>' : ''}<div class="spacer"></div><span class="tag">${esc(lo)}</span>${pl.pid !== 1 && pl.ping ? `<span class="tag">${pl.ping} ms</span>` : ''}${tag}</div>`;
+    }).join('');
+    for (let i = players.length; i < 4; i++) el.innerHTML += '<div class="coop-player empty"><span class="tag">Open slot</span></div>';
+    const cnt = this.el.querySelector('.coop-count'); if (cnt) cnt.textContent = `${players.length}/4`;
+    const rb = this.el.querySelector('.coop-ready');
+    if (rb) { const r = !!s.self?.ready; rb.textContent = r ? 'Ready ✔' : 'Ready up'; rb.className = 'btn ' + (r ? 'good' : 'primary') + ' coop-ready'; }
+    const dep = this.el.querySelector('.coop-deploy');
+    if (dep) { const notReady = players.filter((x) => x.pid !== 1 && !x.ready).length; dep.textContent = notReady ? `Deploy squad ▶ (${notReady} not ready)` : 'Deploy squad ▶'; }
+    // maps
+    const grid = this.el.querySelector('.coop-maps');
+    if (grid) {
+      const owned = s.isHost ? this.profile.unlocked.maps : [s.map];
+      const sig = owned.join() + '|' + s.map;
+      if (grid.dataset.sig !== sig) {
+        grid.dataset.sig = sig; grid.innerHTML = '';
+        for (const id of MAP_IDS) {
+          if (!owned.includes(id)) continue;
+          const m = MAPS[id];
+          const card = document.createElement('div');
+          card.className = 'card' + (s.map === id ? ' selected' : '');
+          card.style.cursor = s.isHost ? 'pointer' : 'default';
+          card.innerHTML = `<div class="tag">Difficulty ${'★'.repeat(m.difficulty)}${'☆'.repeat(5 - m.difficulty)} · ${m.rounds} rounds</div><h3>${m.name}</h3><p>${esc(m.desc)}</p>`;
+          if (s.isHost) card.addEventListener('click', () => { s.setMap(id); this.profile.loadout.map = id; saveProfile(); this.audio?.play('ui_click'); });
+          grid.appendChild(card);
+        }
+      }
+    }
   }
 
   _screen_deploy(main) {
@@ -230,6 +363,7 @@ export class MainMenu {
   }
 
   dispose() {
+    this._sessOff?.forEach((f) => f());
     window.removeEventListener('resize', this._resize);
     this.el.remove();
     for (const { r } of this.robots) r.dispose();

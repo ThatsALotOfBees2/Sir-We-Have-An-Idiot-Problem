@@ -6,13 +6,22 @@
 //   &round=<n>         start at round n        &god=1   invulnerable player
 //   &credits=<n>       bonus starting credits  &xp=<n>  bonus starting XP
 //   &quality=low|medium|high                   &nosave=1 don't record the run
+//
+// Co-op (src/net/, see ARCHITECTURE.md "Co-op multiplayer"):
+//   ?net=local          use a BroadcastChannel transport (two tabs of one browser) instead of PeerJS
+//   ?coop=host[&code=X][&autostart=<mapId>][&players=2]   host a room; autostart deploys once N players are in
+//   ?coop=join&code=X   join a room (auto-ready)          &name=<callsign>
+//   (with ?net=local the default code is 'LOCAL')
 import * as THREE from 'three';
 import './ui/ui.css';
 import { Input } from './core/input.js';
 import { createAudio } from './core/audio.js';
 import { loadProfile, saveProfile, sanitizeLoadout } from './core/save.js';
 import { MainMenu } from './ui/Menu.js';
+import { MAPS } from './data/maps.js';
 import { Game } from './game/Game.js';
+import { NetSession } from './net/NetSession.js';
+import { LOCAL_TEST_CODE } from './net/protocol.js';
 
 const params = new URLSearchParams(location.search);
 const canvasHost = document.getElementById('app');
@@ -35,8 +44,19 @@ const unlockAudio = () => { audio.unlock?.(); };
 window.addEventListener('pointerdown', unlockAudio, { once: false });
 window.addEventListener('keydown', unlockAudio, { once: false });
 
+// UI hover tick on buttons (menus and in-game panels)
+let hoverEl = null;
+uiRoot.addEventListener('mouseover', (e) => {
+  const b = e.target.closest?.('button, .btn, [data-nav]');
+  if (b === hoverEl) return;
+  hoverEl = b;
+  if (b && !b.disabled) audio.play?.('ui_hover', { volume: 0.6 });
+});
+
 let current = null; // MainMenu | Game
 let loading = false;
+let session = null;  // co-op NetSession (survives menu <-> game switches)
+const netKind = params.get('net') === 'local' ? 'local' : 'peer';
 
 function showLoading(text) {
   let el = document.getElementById('loading');
@@ -48,18 +68,19 @@ function hideLoading() { const el = document.getElementById('loading'); if (el) 
 
 function clearUI() { uiRoot.innerHTML = ''; }
 
-function goMenu(lastSummary = null) {
+function goMenu(lastSummary = null, notice = null) {
   current?.dispose?.();
   current = null;
   clearUI();
   input.exitLock();
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  current = new MainMenu({ renderer, audio, input, profile, uiRoot, lastSummary, onPlay: startGame });
+  if (session && !session.closed) session.backToLobby();
+  current = new MainMenu({ renderer, audio, input, profile, uiRoot, lastSummary, onPlay: startGame, coop, notice, startScreen: session && !session.closed ? 'coop' : null });
   hideLoading();
   audio.playMusic?.('menu');
 }
 
-async function startGame(loadout, debug = {}) {
+async function startGame(loadout, debug = {}, net = null) {
   if (loading) return;
   loading = true;
   saveProfile();
@@ -68,11 +89,12 @@ async function startGame(loadout, debug = {}) {
   clearUI();
   showLoading('Deploying to the front line…');
   // let the loading screen paint
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 120); }); // (rAF is paused in hidden tabs)
   try {
-    const game = new Game({ renderer, input, audio, profile, loadout: { ...loadout }, uiRoot, debug, onExit: (summary) => goMenu(summary) });
+    const game = new Game({ renderer, input, audio, profile, loadout: { ...loadout }, uiRoot, debug, net, onExit: (summary) => goMenu(summary) });
     await game.init();
     current = game;
+    if (net && net.closed) { loading = false; goMenu(null, 'The co-op session ended while loading.'); return; }
     // First click on the canvas captures the mouse (browser requires a gesture).
     input.requestLock();
   } catch (e) {
@@ -92,8 +114,9 @@ let fpsAcc = 0, fpsFrames = 0;
 window.__FPS__ = 0;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1);
-  fpsAcc += dt; fpsFrames++;
+  const raw = clock.getDelta();
+  const dt = Math.min(raw, 0.1);
+  fpsAcc += raw; fpsFrames++; // real elapsed time (the clamped dt would overstate the frame rate)
   if (fpsAcc >= 1) { window.__FPS__ = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
   if (!current) return;
   try {
@@ -106,18 +129,97 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
-// ---------------------------------------------------------------- boot
-window.__APP__ = { startGame, goMenu, profile, renderer, audio, input };
-const playMap = params.get('play');
-if (playMap) {
-  sanitizeLoadout(profile);
-  startGame({ ...profile.loadout, map: playMap }, {
+// Co-op: browsers stop requestAnimationFrame in hidden tabs. Keep a co-op
+// simulation (especially the host's) ticking from a timer while hidden.
+let hiddenLast = 0;
+setInterval(() => {
+  if (!document.hidden || !(current instanceof Game) || !current.ctx?.net) { hiddenLast = 0; return; }
+  const now = performance.now();
+  let el = hiddenLast ? Math.min((now - hiddenLast) / 1000, 1.5) : 0.05;
+  hiddenLast = now;
+  try { while (el > 0.001) { const s = Math.min(0.05, el); current.update(s); el -= s; } } catch (e) { console.error('[main] hidden tick', e); }
+  clock.getDelta();
+}, 50);
+
+// ---------------------------------------------------------------- co-op
+function debugFromParams() {
+  return {
     startRound: +params.get('round') || 1,
     god: params.has('god'),
     credits: +params.get('credits') || 0,
     xp: +params.get('xp') || 0,
     noSave: params.has('nosave'),
+  };
+}
+function adoptSession(s) {
+  session = s;
+  window.__NET__.session = s;
+  s.on('start', ({ map }) => {
+    sanitizeLoadout(profile);
+    startGame({ ...profile.loadout, map }, debugFromParams(), s);
   });
+  s.on('closed', ({ reason }) => {
+    if (session === s) { session = null; window.__NET__.session = null; }
+    if (reason === 'left') return;
+    const text = reason === 'host-left' ? 'The host left — the squad was disbanded.' : `Disconnected: ${reason}`;
+    if (current instanceof Game) goMenu(current.summary || null, text);
+    else current?.showNotice?.(text);
+  });
+  s.on('notice', ({ text, kind }) => { if (current instanceof Game) current.ctx?.events.emit('notify', { text, kind }); });
+  return s;
+}
+/** API the menu's Co-op screen uses. */
+const coop = {
+  kind: netKind,
+  get session() { return session && !session.closed ? session : null; },
+  async host(name, code = null) {
+    coop.leave();
+    return adoptSession(await NetSession.host({ transport: netKind, code: code || (netKind === 'local' ? LOCAL_TEST_CODE : null), name, profile }));
+  },
+  async join(code, name) {
+    coop.leave();
+    return adoptSession(await NetSession.join({ transport: netKind, code, name, profile }));
+  },
+  leave() { if (session) { const s = session; session = null; window.__NET__.session = null; s.leave(); } },
+};
+
+// ---------------------------------------------------------------- boot
+window.__APP__ = { startGame, goMenu, profile, renderer, audio, input, coop };
+window.__NET__ = { session: null, coop };
+const playMap = params.get('play');
+const coopMode = params.get('coop');
+if (coopMode === 'host' || coopMode === 'join') {
+  goMenu();
+  const name = params.get('name') || profile.netName || undefined;
+  const code = params.get('code') || (netKind === 'local' ? LOCAL_TEST_CODE : '');
+  const auto = params.get('autostart');
+  const want = Math.max(1, +params.get('players') || 2);
+  (async () => {
+    try {
+      if (coopMode === 'host') {
+        const s = await coop.host(name, code);
+        if (auto && MAPS_OK(auto)) s.setMap(auto);
+        current?.refreshCoop?.();
+        if (auto) {
+          const tryStart = () => { if (!s.closed && s.state === 'lobby' && s.playerCount >= want) { s.deploy(); return true; } return false; };
+          if (!tryStart()) { const off = s.on('change', () => { if (tryStart()) off(); }); }
+        }
+      } else {
+        const s = await coop.join(code, name);
+        s.setReady(true);
+        current?.refreshCoop?.();
+      }
+    } catch (e) {
+      console.warn('[coop] auto', coopMode, 'failed:', e.message);
+      current?.showNotice?.(`Co-op: ${e.message}`);
+      window.__NET__.error = e.message;
+    }
+  })();
+} else if (playMap) {
+  sanitizeLoadout(profile);
+  startGame({ ...profile.loadout, map: playMap }, debugFromParams());
 } else {
   goMenu();
 }
+
+function MAPS_OK(id) { return !!MAPS[id]; }

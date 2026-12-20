@@ -4,12 +4,12 @@ import { WEAPONS, THROWABLE } from '../data/weapons.js';
 import { createViewmodel } from '../models/weapons.js';
 import { coneDirection, damp, chance } from '../core/utils.js';
 
-const SOUND = {
+export const WEAPON_SOUND = {
   ar_warden: 'rifle', smg_hornet: 'smg', sg_breaker: 'shotgun', dmr_longbow: 'dmr', lmg_bulwark: 'lmg', plasma_ember: 'plasma',
   arc_tesla: 'arc', gl_thumper: 'grenade_launcher', rail_lance: 'railgun', p_sidekick: 'pistol', rv_magnum: 'revolver',
   mp_stinger: 'machine_pistol', sg_sawedoff: 'sawedoff', rl_hammer: 'rocket',
 };
-const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _dir = new THREE.Vector3(), _end = new THREE.Vector3(), _m = new THREE.Vector3();
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _dir = new THREE.Vector3(), _end = new THREE.Vector3(), _m = new THREE.Vector3(), _mv = new THREE.Vector3();
 
 export class WeaponSystem {
   constructor(ctx) {
@@ -120,7 +120,7 @@ export class WeaponSystem {
     this.scopeActive = !!def.scope && this.adsAmount > 0.9;
     this.viewmodelFov = 62 - this.adsAmount * 10;
     this.sensitivityMult = 1 / (1 + (this.zoom - 1) * 0.8);
-    slot.rig.root.visible = !this.scopeActive;
+    slot.rig.root.visible = !this.scopeActive && player.alive; // no floating gun on the death cam
 
     // fire
     const fireHeld = canAct && input.is('fire');
@@ -158,15 +158,15 @@ export class WeaponSystem {
     else slot.ammo--;
     ctx.runStats.shotsFired++;
     slot.rig.fire();
-    ctx.audio?.play(SOUND[def.id] || 'rifle');
+    ctx.audio?.play(WEAPON_SOUND[def.id] || 'rifle');
+    this.fireSeq = (this.fireSeq || 0) + 1;
     ctx.events.emit('weapon:fired', { weaponId: def.id });
     player.addRecoil(def.recoil.pitch * (1 - this.adsAmount * 0.4), (Math.random() * 2 - 1) * def.recoil.yaw);
     ctx.camera.getWorldPosition(_o);
     ctx.camera.getWorldDirection(_d);
-    // muzzle world position (approximate: viewmodel is in another scene) -> offset from eye
-    const right = _m.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-    const muzzle = _o.clone().addScaledVector(_d, 0.9).addScaledVector(right, 0.18 * (1 - this.adsAmount)).add(new THREE.Vector3(0, -0.12 * (1 - this.adsAmount), 0));
+    const muzzle = this._muzzleWorld(slot, _d, new THREE.Vector3());
     ctx.effects.muzzleFlash(muzzle, _d, { scale: def.pellets > 1 ? 1.4 : 1, color: def.damageType === 'energy' ? 0x60e0ff : 0xffb050 });
+    if (ctx.net?.isClient) ctx.net.localFx?.('muzzleFlash', muzzle, _d, { scale: def.pellets > 1 ? 1.4 : 1, color: def.damageType === 'energy' ? 0x60e0ff : 0xffb050 });
     const moveSpread = player.moveSpeed01 * 0.02 + (player.grounded ? 0 : 0.03);
     const spread = ((def.spread + moveSpread + this.bloom) * (1 - this.adsAmount) + def.adsSpread * this.adsAmount) * stats.spreadMult;
     this.bloom = Math.min(0.03, this.bloom + def.spread * 0.15);
@@ -186,6 +186,32 @@ export class WeaponSystem {
       coneDirection(_d, spread, _dir);
       this._hitscan(_o, _dir, def, muzzle, def.damage * (def.fireMode === 'charge' ? charge : 1));
     }
+  }
+
+  /**
+   * World-space point that lines up on screen with the viewmodel's muzzle. The
+   * gun lives in its own scene/camera (other FOV), so the muzzle is projected
+   * with the viewmodel camera and unprojected with the main camera at the same
+   * view depth. Falls back to an offset from the eye.
+   */
+  _muzzleWorld(slot, aimDir, out) {
+    const ctx = this.ctx, cam = ctx.camera, vm = ctx.vmCamera, m = slot.rig?.muzzle;
+    cam.updateMatrixWorld();
+    if (m && vm) {
+      m.updateWorldMatrix(true, false);
+      _mv.setFromMatrixPosition(m.matrixWorld).applyMatrix4(vm.matrixWorldInverse);
+      const depth = -_mv.z;
+      if (depth > 0.05 && depth < 3) {
+        _mv.applyMatrix4(vm.projectionMatrix); // -> NDC
+        const ty = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * depth, tx = ty * cam.aspect;
+        out.set(_mv.x * tx, _mv.y * ty, -depth);
+        if (Number.isFinite(out.x) && Number.isFinite(out.y)) return cam.localToWorld(out);
+      }
+    }
+    const player = ctx.player, ads = 1 - this.adsAmount;
+    cam.getWorldPosition(out).addScaledVector(aimDir, 0.9).addScaledVector(_m.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)), 0.18 * ads);
+    out.y -= 0.12 * ads;
+    return out;
   }
 
   _damageInfo(def, hit) {
@@ -226,14 +252,25 @@ export class WeaponSystem {
     if (hitAny) ctx.runStats.shotsHit++;
     _end.copy(origin).addScaledVector(dir, lastPoint && pierceLeft < 0 ? origin.distanceTo(lastPoint) : maxDist);
     if (!lastPoint && wh) ctx.effects.impact(wh.point, wh.normal, 'dirt');
-    if (Math.random() < (def.pellets > 1 ? 0.3 : 0.6) || def.id === 'rail_lance') ctx.effects.tracer(muzzle, _end, { color: def.tracerColor, width: def.id === 'rail_lance' ? 6 : 1 });
+    if (Math.random() < (def.pellets > 1 ? 0.3 : 0.6) || def.id === 'rail_lance') {
+      ctx.effects.tracer(muzzle, _end, { color: def.tracerColor, width: def.id === 'rail_lance' ? 6 : 1 });
+      if (this.ctx.net?.isClient) this.ctx.net.localFx?.('tracer', muzzle, _end, { color: def.tracerColor, width: def.id === 'rail_lance' ? 6 : 1 });
+    }
   }
 
   _arc(origin, dir, def, muzzle) {
     const ctx = this.ctx;
-    const eh = ctx.enemies.raycast(origin, dir, def.range);
-    if (!eh) { ctx.effects.beam(muzzle, _end.copy(origin).addScaledVector(dir, def.range * 0.5), { color: def.tracerColor, jagged: true, duration: 0.08 }); return; }
+    const wh = ctx.world.raycast(origin, dir, def.range);
+    const reach = wh ? wh.distance : def.range;
+    const eh = ctx.enemies.raycast(origin, dir, reach); // arcs don't pass through walls
+    const net = ctx.net?.isClient ? ctx.net : null;
+    if (!eh) {
+      ctx.effects.beam(muzzle, _end.copy(origin).addScaledVector(dir, Math.min(reach, def.range * 0.5)), { color: def.tracerColor, jagged: true, duration: 0.08 });
+      net?.localFx?.('beam', muzzle, _end, { color: def.tracerColor, jagged: true, duration: 0.08 });
+      return;
+    }
     ctx.effects.beam(muzzle, eh.point, { color: def.tracerColor, jagged: true, duration: 0.12 });
+    net?.localFx?.('beam', muzzle, eh.point, { color: def.tracerColor, jagged: true, duration: 0.12 });
     const { mult, crit } = this._damageInfo(def, { part: 'body' });
     ctx.enemies.damage(eh.enemy, def.damage * mult, { type: 'energy', crit, point: eh.point, source: 'player' });
     ctx.runStats.shotsHit++;
@@ -246,7 +283,9 @@ export class WeaponSystem {
       const next = ctx.enemies.query(from.position, radius).filter((e) => !hitSet.has(e)).sort((a, b) => a.position.distanceTo(from.position) - b.position.distanceTo(from.position))[0];
       if (!next) break;
       hitSet.add(next);
-      ctx.effects.beam(from.position.clone().setY(from.position.y + from.height * 0.6), next.position.clone().setY(next.position.y + next.height * 0.6), { color: 0x9fd8ff, jagged: true, duration: 0.12 });
+      const bf = from.position.clone().setY(from.position.y + from.height * 0.6), bt = next.position.clone().setY(next.position.y + next.height * 0.6);
+      ctx.effects.beam(bf, bt, { color: 0x9fd8ff, jagged: true, duration: 0.12 });
+      if (ctx.net?.isClient) ctx.net.localFx?.('beam', bf, bt, { color: 0x9fd8ff, jagged: true, duration: 0.12 });
       ctx.enemies.damage(next, damage, { type: 'energy', source: 'player', point: next.position });
       damage *= falloff; from = next;
     }

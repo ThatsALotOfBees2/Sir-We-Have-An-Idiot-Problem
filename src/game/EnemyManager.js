@@ -1,6 +1,6 @@
 // Robot spawning, AI, hit detection and damage. Contract: ARCHITECTURE.md.
 import * as THREE from 'three';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, ENEMY_IDS } from '../data/enemies.js';
 import { BALANCE } from '../data/balance.js';
 import { createRobot } from '../models/robots.js';
 import { raySphere, rand, clamp, chance, dampAngle } from '../core/utils.js';
@@ -8,6 +8,13 @@ import { raySphere, rand, clamp, chance, dampAngle } from '../core/utils.js';
 let NEXT_ID = 1;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _aim = new THREE.Vector3(), _dir = new THREE.Vector3(), _m = new THREE.Vector3();
 const _s = { pos: new THREE.Vector3(), dir: new THREE.Vector3(), right: new THREE.Vector3(), width: 0 };
+const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _fl = new THREE.Vector3();
+// engine / rotor loops per robot type: [sound, volume, pitch]
+const LOOP_SOUNDS = { drone: ['drone_buzz', 0.7, 1.05], mender: ['drone_buzz', 0.55, 0.8], overseer: ['drone_buzz', 1.4, 0.45], tank: ['tank_engine', 1, 1] };
+// co-op snapshot encoding (see src/net/): anim states by index
+const NET_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead'];
+const q2 = (v) => Math.round(v * 100) / 100;
+const nz = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 export class EnemyManager {
   constructor(ctx) {
@@ -18,21 +25,26 @@ export class EnemyManager {
     ctx.scene.add(this.group);
     this.bossAlive = null;
     this.stepTimer = 0;
+    this.byId = new Map();
+    // co-op client: robots are puppets driven by host snapshots (no AI here)
+    this.puppet = !!ctx.net?.isClient;
+    this._seen = new Set();
   }
   count() { return this.list.length; }
 
   spawn(typeId, opts = {}) {
     const ctx = this.ctx, def = ENEMIES[typeId];
     if (!def) { console.warn('[enemies] unknown type', typeId); return null; }
+    if (this.puppet && opts.netId == null) return null; // co-op client: only the host spawns robots
     const round = ctx.waves?.round || 1;
-    const hpScale = BALANCE.enemyHpScale(round, ctx.difficulty) * (def.boss ? 1 + (round / 30) : 1);
+    const hpScale = BALANCE.enemyHpScale(round, ctx.difficulty) * (def.boss ? 1 + Math.max(0, round - 10) / 30 : 1); // bosses: extra toughness only after the first boss round (r10 x1, r20 x1.33, r30 x1.67)
     const rig = createRobot(typeId);
     const world = ctx.world;
     const pathDist = opts.pathDist ?? rand(0, 4);
     const w = world.lane.widthAt(pathDist);
     const lateral = opts.lateral ?? rand(-1, 1) * Math.max(0, w / 2 - def.radius - 1);
     const e = {
-      id: NEXT_ID++, typeId, def, rig, position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0,
+      id: opts.netId ?? NEXT_ID++, typeId, def, rig, position: new THREE.Vector3(), velocity: new THREE.Vector3(), yaw: 0,
       hp: def.hp * hpScale, maxHp: def.hp * hpScale, alive: true, pathDist, lateral, state: 'walk',
       target: null, stunTimer: 0, flying: !!def.flying, radius: def.radius, height: def.height,
       shieldHp: def.shield ? def.shield.hp * hpScale : 0, shieldMax: def.shield ? def.shield.hp * hpScale : 0, shieldRegenT: 0,
@@ -40,12 +52,18 @@ export class EnemyManager {
       cooldown: rand(0.5, 1.5), windup: 0, burstLeft: 0, burstT: 0, attackKind: null, secondaryCd: 4, summonCd: def.summon?.cooldown || 0,
       dmgScale: BALANCE.enemyDamageScale(round, ctx.difficulty), hitFlash: 0, anim: { state: 'walk', speed: 0, moving: true, attackT: 0, aimYaw: 0, aimPitch: 0, hitFlash: 0, cloak: 0, stunned: false, time: rand(0, 10) },
       hitCenters: rig.hitboxes.map(() => new THREE.Vector3()), laser: null, strafe: rand(-1, 1),
+      atkSeq: 0, flinchSeq: 0, net: null,
     };
     world.lane.pointAt(pathDist, lateral, e.position);
     if (e.flying) e.position.y = def.hoverHeight;
     rig.root.position.copy(e.position);
     this.group.add(rig.root);
+    // heavy rigs report footfalls / slams / crash impacts (camera shake + thuds)
+    if ('onStep' in rig) { e.stepHook = true; rig.onStep = (i, heavy) => this._onRigStep(e, i, heavy); }
+    const ls = LOOP_SOUNDS[typeId];
+    if (ls && ctx.audio?.loop) { e.loop = ctx.audio.loop(ls[0], { volume: ls[1], pitch: ls[2] * rand(0.94, 1.08), position: e.position }); e.loopPitch = ls[2]; }
     this.list.push(e);
+    this.byId.set(e.id, e);
     if (e.isBoss) { this.bossAlive = e; ctx.audio?.play('boss_roar'); }
     ctx.events.emit('enemy:spawned', { enemy: e });
     return e;
@@ -57,6 +75,7 @@ export class EnemyManager {
     return out;
   }
   stun(center, radius, duration) {
+    if (this.puppet) return;
     for (const e of this.query(center, radius)) { e.stunTimer = Math.max(e.stunTimer, duration * (e.isBoss ? 0.3 : 1)); e.windup = 0; e.burstLeft = 0; }
   }
 
@@ -68,10 +87,11 @@ export class EnemyManager {
       const br = Math.max(e.height * 0.6, e.radius * 1.5) + padding + 0.5;
       const tb = raySphere(origin, dir, _v, br);
       if (tb < 0 || tb > maxDist + br) continue;
+      const centers = this.hitCentersOf(e);
       for (let i = 0; i < e.rig.hitboxes.length; i++) {
         const hb = e.rig.hitboxes[i];
         if (hb.part === 'shield' && e.shieldHp <= 0) continue;
-        const t = raySphere(origin, dir, e.hitCenters[i], hb.radius + padding);
+        const t = raySphere(origin, dir, centers[i], hb.radius + padding);
         if (t >= 0 && t <= maxDist && (!best || t < best.distance || (t < best.distance + 0.05 && hb.part === 'shield'))) {
           best = { enemy: e, distance: t, part: hb.part, point: origin.clone().addScaledVector(dir, t) };
         }
@@ -84,6 +104,7 @@ export class EnemyManager {
   damage(e, amount, info = {}) {
     const ctx = this.ctx, def = e.def;
     if (!e.alive || amount <= 0) return 0;
+    if (this.puppet) return this._puppetDamage(e, amount, info);
     if (info.part === 'shield' && e.shieldHp > 0) {
       const k = info.type === 'explosive' ? 1.5 : 1;
       e.shieldHp -= amount * k; e.shieldRegenT = def.shield.regenDelay;
@@ -101,7 +122,7 @@ export class EnemyManager {
     e.hp -= dmg;
     e.hitFlash = 1;
     if (def.cloak) e.revealT = def.cloak.revealOnHit;
-    if (dmg > e.maxHp * 0.08 && !e.isBoss) e.rig.flinch?.(_v.set(0, 0, -1));
+    if (dmg > e.maxHp * 0.08 && !e.isBoss) { e.rig.flinch?.(this._localDir(e, info.dir)); e.flinchSeq++; }
     const headshot = !!info.headshot || info.part === 'head';
     ctx.events.emit('enemy:damaged', { enemy: e, amount: dmg, headshot, crit: !!info.crit, point: info.point, type: info.type, source: info.source });
     if (info.point && !info.splash) ctx.effects.damageNumber(info.point, dmg, { crit: info.crit, headshot });
@@ -114,31 +135,65 @@ export class EnemyManager {
     return dmg;
   }
 
+  _stopLoop(e, fade = 0.6) { if (e.loop) { e.loop.stop(fade); e.loop = null; } }
+
+  /** Heavy rig footfall / slam / crash (rig.onStep): camera shake by distance + thud. */
+  _onRigStep(e, index, heavy) {
+    const ctx = this.ctx;
+    const d = e.position.distanceTo(ctx.player.position);
+    const size = Math.min(1, e.def.height / 9);          // titan = 1, brute ~0.33
+    const impact = index >= 2;                            // 2 slam/stomp, 3/4 death/crash
+    const range = 10 + size * 40 + (impact ? 10 : 0);
+    if (d < range && (heavy || impact)) {
+      const k = 1 - d / range;
+      ctx.effects.shake((impact ? 0.35 + size * 0.5 : 0.04 + size * 0.22) * k, impact ? 0.45 : 0.18);
+    }
+    if (d < 40 && (impact || this.heavyStepT <= 0)) {
+      this.heavyStepT = 0.07;
+      ctx.audio?.play('robot_step_heavy', { position: e.position, volume: impact ? 1 : 0.5 + size * 0.5, pitch: 1.1 - size * 0.35 });
+    }
+  }
+
   _kill(e, info, headshot) {
     const ctx = this.ctx, def = e.def;
     e.alive = false; e.hp = 0;
+    this._stopLoop(e);
     this.list.splice(this.list.indexOf(e), 1);
+    this.byId.delete(e.id);
     if (e.laser) { e.laser.visible = false; }
     e.rig.die(info.dir || _v.set(0, 0, 1));
     this.dying.push(e);
     if (this.bossAlive === e) this.bossAlive = null;
     ctx.audio?.play(def.height > 2.5 ? 'robot_death_big' : 'robot_death', { position: e.position });
     ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
-    ctx.events.emit('enemy:killed', { enemy: e, def, position: e.position.clone(), headshot, source: info.source });
-    if (def.deathExplosion) ctx.projectiles.explode(e.position.clone().setY(0.5), def.deathExplosion.radius, def.deathExplosion.damage, { team: 'player', source: 'player_safe' });
+    ctx.events.emit('enemy:killed', { enemy: e, def, position: e.position.clone(), headshot, source: info.source, pid: info.pid || 0 });
+    if (def.deathExplosion && info.source !== 'self') ctx.projectiles.explode(e.position.clone().setY(0.5), def.deathExplosion.radius, def.deathExplosion.damage, { team: 'player', source: 'player_safe' });
     const s = ctx.mods.stats;
     if (s.deathBlastChance && chance(s.deathBlastChance)) ctx.projectiles.explode(e.position.clone().setY(0.6), 3, 60 * s.damageMult, { team: 'player', source: 'player_safe' });
     if (def.boss) ctx.events.emit('announce', { title: `${def.name} destroyed`, kind: 'good' });
   }
 
+  /** World hit direction -> robot-local (rig.flinch expects local space). */
+  _localDir(e, dir) {
+    if (!dir) return _fl.set(0, 0, -1);
+    const c = Math.cos(-e.yaw), sn = Math.sin(-e.yaw);
+    return _fl.set(dir.x * c + dir.z * sn, 0, -dir.x * sn + dir.z * c).normalize();
+  }
+
   _pickTarget(e, blocker) {
     const ctx = this.ctx, def = e.def;
     if (def.targets === 'none') return null;
-    const player = ctx.player;
-    const playerBehindBlocker = blocker && !e.flying && ctx.world.lane.project(player.position, e.pathDist).dist > blocker.pathDist + 1;
     if (def.targets === 'player') {
-      if (player.alive && !playerBehindBlocker && e.position.distanceTo(player.position) < def.aggroRange) return player.target;
-      return blocker || null;
+      // nearest squad member (local player + co-op proxies) not hiding behind the blocker
+      let best = null, bd = def.aggroRange;
+      for (const t of ctx.targets.list) {
+        if (t.kind !== 'player' || !t.alive) continue;
+        const d = e.position.distanceTo(t.position);
+        if (d >= bd) continue;
+        if (blocker && !e.flying && ctx.world.lane.project(t.position, e.pathDist).dist > blocker.pathDist + 1) continue;
+        bd = d; best = t;
+      }
+      return best || blocker || null;
     }
     const near = ctx.targets.nearest(e.position, def.aggroRange, (t) => {
       if (t.kind === 'gate' || t.kind === 'barricade') return !e.flying && t === blocker;
@@ -153,9 +208,62 @@ export class EnemyManager {
     return near || blocker || null;
   }
 
+  _cloakSound(e) {
+    const hidden = e.cloak > 0.5;
+    if (e.cloakHidden !== undefined && hidden !== e.cloakHidden && e.position.distanceTo(this.ctx.player.position) < 30) this.ctx.audio?.play('cloak', { position: e.position, volume: 0.8, pitch: hidden ? 1 : 0.8 });
+    e.cloakHidden = hidden;
+  }
+
+  /**
+   * Steer ground robots around solid props / cover (world.colliders) instead of
+   * walking through them: look ahead and sidestep, then push out on contact.
+   */
+  _avoid(e, lane, speed, dt, wantForward) {
+    const C = this.ctx.world.colliders;
+    if (!C?.resolve || e.flying || e.isBoss) return;
+    // progress watchdog: a robot that wants to advance but hasn't for a while tries the
+    // other side, and after that ghosts through for a moment (never stuck for good)
+    e.stuckT = (e.stuckT || 0) + dt;
+    if (!wantForward || e.pathDist > (e.stuckFrom ?? -1e9) + 0.6) { e.stuckFrom = e.pathDist; e.stuckT = 0; }
+    if (e.ghostT > 0) { e.ghostT -= dt; return; }
+    if (e.stuckT > 3 && !e.stuckFlipped) { e.stuckFlipped = true; e.avoidSide = -(e.avoidSide || 1); e.avoidT = 2.5; }
+    if (e.stuckT > 6) { e.ghostT = 2.5; e.stuckT = 0; e.stuckFlipped = false; return; }
+    const r = Math.min(e.radius, 1.3) * 0.85;
+    const y = e.height > 2.5 ? 1.0 : 0;   // big robots step over low cover
+    const ahead = 1.5 + e.radius * 1.5;
+    lane.pointAt(e.pathDist + ahead, e.lateral, _p1); _p1.y = y;
+    _p2.copy(_p1); C.resolve(_p2, r + 0.35);
+    if (_p2.x !== _p1.x || _p2.z !== _p1.z) {
+      lane.sample(e.pathDist + ahead, _s);
+      const push = (_p2.x - _p1.x) * _s.right.x + (_p2.z - _p1.z) * _s.right.z;
+      if (!(e.avoidT > 0)) e.avoidSide = Math.abs(push) > 0.05 ? Math.sign(push) : (e.strafe >= 0 ? 1 : -1);
+      // pinned against the lane edge on that side: go round the other way
+      const latMax = Math.max(0, _s.width / 2 - e.radius - 0.3);
+      if (e.avoidSide * e.lateral >= latMax - 0.05) e.avoidSide = -e.avoidSide;
+      e.avoidT = 1.2;
+      e.lateral += e.avoidSide * speed * 1.1 * dt;
+    } else e.avoidT = (e.avoidT || 0) - dt;
+    lane.pointAt(e.pathDist, e.lateral, _p1); _p1.y = y;
+    _p2.copy(_p1); C.resolve(_p2, r);
+    if (_p2.x !== _p1.x || _p2.z !== _p1.z) {
+      lane.sample(e.pathDist, _s);
+      const dx = _p2.x - _p1.x, dz = _p2.z - _p1.z;
+      e.lateral += dx * _s.right.x + dz * _s.right.z;
+      e.pathDist += Math.min(0, dx * _s.dir.x + dz * _s.dir.z); // never pushed forward through it
+    }
+  }
+
+  /** Distance from pos to the nearest living squad member. */
+  _nearestPlayerDist(pos) {
+    let best = Infinity;
+    for (const t of this.ctx.targets.list) if (t.kind === 'player' && t.alive) best = Math.min(best, t.position.distanceTo(pos));
+    return best === Infinity ? this.ctx.player.position.distanceTo(pos) : best;
+  }
+
   update(dt) {
     const ctx = this.ctx, lane = ctx.world.lane;
-    this.stepTimer -= dt;
+    this.stepTimer -= dt; this.heavyStepT = (this.heavyStepT || 0) - dt;
+    if (this.puppet) { this._updatePuppets(dt); this._updateDying(dt); return; }
     for (const e of this.list) this._updateEnemy(e, dt, lane);
     // separation (lateral) for ground units
     const L = this.list;
@@ -174,6 +282,11 @@ export class EnemyManager {
         }
       }
     }
+    this._updateDying(dt);
+  }
+
+  _updateDying(dt) {
+    const ctx = this.ctx;
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const e = this.dying[i];
       e.anim.time += dt; e.anim.state = 'dead';
@@ -193,9 +306,10 @@ export class EnemyManager {
     // cloak
     if (def.cloak) {
       e.revealT -= dt;
-      const pd = e.position.distanceTo(ctx.player.position);
+      const pd = this._nearestPlayerDist(e.position);
       const vis = e.revealT > 0 || pd < def.cloak.revealRange || e.windup > 0;
       e.cloak += ((vis ? 0 : 1) - e.cloak) * Math.min(1, dt * 4);
+      this._cloakSound(e);
     }
     if (e.stunTimer > 0) {
       e.stunTimer -= dt;
@@ -233,12 +347,22 @@ export class EnemyManager {
       let ally = null, bd = Infinity;
       for (const o of this.list) if (o !== e && !o.def.followsPack) { const d = Math.abs(o.pathDist - e.pathDist); if (d < bd) { bd = d; ally = o; } }
       if (ally) { wantDist = ally.pathDist - 3; wantLat = ally.lateral; }
+      else {
+        // nobody left to mend: hurry to the active gate and hover in plain sight there
+        // (a lone mender must not stall the end of a round at the far end of the lane)
+        const gate = ctx.chokepoints.active?.();
+        if (gate) { wantDist = gate.cp.dist - 5; wantLat = e.strafe * 3; }
+        e.lonely = true;
+      }
     }
-    const dd = clamp(wantDist - e.pathDist, -speed * dt, speed * dt);
+    const step = speed * dt * (e.lonely ? 2.5 : 1);
+    const dd = clamp(wantDist - e.pathDist, -step, step);
+    e.lonely = false;
     e.pathDist += Math.abs(wantDist - e.pathDist) > 0.05 ? dd : 0;
     const w = lane.widthAt(e.pathDist);
     const latMax = Math.max(0, w / 2 - e.radius - 0.3);
     e.lateral += clamp(wantLat - e.lateral, -speed * 0.6 * dt, speed * 0.6 * dt);
+    this._avoid(e, lane, speed, dt, wantDist - e.pathDist > 0.3);
     e.lateral = clamp(e.lateral, -latMax, latMax);
     if (Math.random() < dt * 0.3) e.strafe = rand(-1, 1);
     e.pathDist = clamp(e.pathDist, 0, lane.length - 1);
@@ -263,19 +387,19 @@ export class EnemyManager {
     this._attack(e, dt, target, distToTarget);
     if (def.summon) {
       e.summonCd -= dt;
-      if (e.summonCd <= 0) { e.summonCd = def.summon.cooldown; for (let i = 0; i < def.summon.count; i++) { const s = this.spawn(def.summon.type, { pathDist: e.pathDist, lateral: e.lateral + rand(-3, 3) }); if (s) s.position.y = def.hoverHeight; } }
+      if (e.summonCd <= 0) { e.summonCd = def.summon.cooldown; e.rig.summon?.(); for (let i = 0; i < def.summon.count; i++) { const s = this.spawn(def.summon.type, { pathDist: e.pathDist, lateral: e.lateral + rand(-3, 3) }); if (s) s.position.y = def.hoverHeight; } }
     }
     if (def.secondary) {
       e.secondaryCd -= dt;
       if (e.secondaryCd <= 0 && target && distToTarget < def.secondary.range) {
         e.secondaryCd = def.secondary.cooldown;
-        e.rig.attack?.();
-        ctx.projectiles.explode(_v.copy(e.position).addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), 3), def.secondary.splashRadius, def.secondary.damage * e.dmgScale, { team: 'enemy', color: 0xffa040 });
+        e.rig.attack?.(); e.atkSeq++;
+        ctx.projectiles.explode(e.position.clone().addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), 3), def.secondary.splashRadius, def.secondary.damage * e.dmgScale, { team: 'enemy', color: 0xffa040 });
         ctx.effects.shake(0.5, 0.4);
       }
     }
     // footsteps (rate-limited, nearby only)
-    if (a.moving && !e.flying && this.stepTimer <= 0 && e.position.distanceTo(ctx.player.position) < 25) {
+    if (a.moving && !e.flying && !e.stepHook && this.stepTimer <= 0 && e.position.distanceTo(ctx.player.position) < 25) {
       this.stepTimer = 0.12;
       ctx.audio?.play(def.height > 2.5 ? 'robot_step_heavy' : 'robot_step', { position: e.position, volume: 0.6 });
     }
@@ -335,7 +459,7 @@ export class EnemyManager {
   _release(e, target, dist) {
     const ctx = this.ctx, def = e.def, atk = def.attack;
     e.cooldown = atk.cooldown || 1;
-    e.rig.attack?.();
+    e.rig.attack?.(); e.atkSeq++;
     if (!target) return;
     switch (atk.type) {
       case 'melee': {
@@ -393,7 +517,7 @@ export class EnemyManager {
     const from = this._muzzle(e);
     const to = ctx.targets.aimPoint(target, _w);
     // lead the player a little
-    if (target.kind === 'player') to.addScaledVector(ctx.player.velocity, Math.min(0.5, from.distanceTo(to) / atk.projectileSpeed) * 0.5);
+    if (target.kind === 'player') to.addScaledVector(target.velocity || ctx.player.velocity, Math.min(0.5, from.distanceTo(to) / atk.projectileSpeed) * 0.5);
     const dir = _dir.subVectors(to, from).normalize();
     dir.x += rand(-1, 1) * (atk.spread || 0); dir.y += rand(-1, 1) * (atk.spread || 0) * 0.5; dir.z += rand(-1, 1) * (atk.spread || 0);
     dir.normalize();
@@ -426,18 +550,179 @@ export class EnemyManager {
     a.hitFlash = e.hitFlash; a.cloak = e.cloak;
     e.rig.root.position.copy(e.position);
     e.rig.root.rotation.y = e.yaw;
+    if (e.loop) {
+      e.loop.setPosition(e.position);
+      if (e.typeId === 'tank') { const pt = 0.75 + Math.min(1, a.speed / 2) * 0.35; if (Math.abs(pt - (e.loopPitchNow || 0)) > 0.03) { e.loopPitchNow = pt; e.loop.setPitch(pt); } }
+    }
     e.rig.update(dt, a);
-    e.rig.root.updateMatrixWorld(true);
-    for (let i = 0; i < e.rig.hitboxes.length; i++) {
-      const hb = e.rig.hitboxes[i];
-      e.hitCenters[i].copy(hb.offset);
-      hb.node.localToWorld(e.hitCenters[i]);
+    // hit spheres are resolved lazily (hitCentersOf) — only robots a ray/shot actually
+    // reaches pay for a matrix update; the renderer updates the rest once per frame anyway
+    e.hitDirty = true;
+  }
+
+  /** World centres of e's hitboxes for this frame's pose (computed on demand). */
+  hitCentersOf(e) {
+    if (e.hitDirty !== false) {
+      e.hitDirty = false;
+      e.rig.root.updateMatrixWorld(true);
+      for (let i = 0; i < e.rig.hitboxes.length; i++) {
+        const hb = e.rig.hitboxes[i];
+        e.hitCenters[i].copy(hb.offset);
+        hb.node.localToWorld(e.hitCenters[i]);
+      }
+    }
+    return e.hitCenters;
+  }
+
+  // ================================================================ co-op
+  // Host: compact per-robot snapshot rows (src/net/NetHost.js streams them ~15 Hz).
+  // [id, typeIdx, x, y, z, yaw, state, hp, maxHp, shield01, cloak, aimYaw, aimPitch, attackT, speed, atkSeq, flinchSeq, flags, lx, ly, lz]
+  // flags: 1 boss, 2 laser telegraph visible (lx,ly,lz = laser end point), 4 stunned
+  netSnapshot() {
+    const out = [];
+    for (const e of this.list) {
+      const a = e.anim, laser = e.laser?.visible ? e.laser.geometry.attributes.position : null;
+      out.push([e.id, ENEMY_IDS.indexOf(e.typeId), q2(e.position.x), q2(e.position.y), q2(e.position.z), q2(e.yaw), Math.max(0, NET_STATES.indexOf(a.state)),
+        Math.ceil(e.hp), Math.round(e.maxHp), e.shieldMax ? q2(e.shieldHp / e.shieldMax) : 0, q2(e.cloak), q2(a.aimYaw), q2(a.aimPitch), q2(a.attackT || 0), q2(a.speed || 0),
+        e.atkSeq, e.flinchSeq, (e.isBoss ? 1 : 0) | (laser ? 2 : 0) | (e.stunTimer > 0 ? 4 : 0),
+        laser ? q2(laser.getX(1)) : 0, laser ? q2(laser.getY(1)) : 0, laser ? q2(laser.getZ(1)) : 0]);
+    }
+    return out;
+  }
+
+  /** Client: apply a host snapshot (tm = host clock seconds). */
+  netApply(rows, tm) {
+    if (!this.puppet || !Array.isArray(rows)) return;
+    const seen = this._seen; seen.clear();
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 18) continue;
+      const id = r[0];
+      seen.add(id);
+      let e = this.byId.get(id);
+      if (!e) {
+        const typeId = ENEMY_IDS[r[1]];
+        if (!typeId) continue;
+        e = this.spawn(typeId, { netId: id, pathDist: 0, lateral: 0, isBoss: !!(r[17] & 1) });
+        if (!e) continue;
+        e.net = { hist: [], atkSeq: r[15], flinchSeq: r[16], laser: false, lx: 0, ly: 0, lz: 0 };
+        e.position.set(nz(r[2]), nz(r[3]), nz(r[4])); e.yaw = nz(r[5]);
+        e.hp = nz(r[7], e.hp);
+        e.rig.root.position.copy(e.position);
+      }
+      const n = e.net;
+      n.hist.push({ t: tm, x: nz(r[2]), y: nz(r[3]), z: nz(r[4]), yaw: nz(r[5]) });
+      if (n.hist.length > 8) n.hist.shift();
+      const hp = nz(r[7], e.hp);
+      if (hp < e.hp - 0.5) e.hitFlash = Math.max(e.hitFlash, 0.6);
+      e.hp = hp; e.maxHp = Math.max(1, nz(r[8], e.maxHp));
+      e.shieldHp = (e.shieldMax || 1) * nz(r[9]);
+      if (e.shieldMax) e.rig.setShield?.(nz(r[9]));
+      e.cloak = nz(r[10]);
+      e.state = NET_STATES[r[6]] || 'walk';
+      n.state = e.state; n.aimYaw = nz(r[11]); n.aimPitch = nz(r[12]); n.attackT = nz(r[13]); n.speed = nz(r[14]);
+      if (r[15] !== n.atkSeq) { n.atkSeq = r[15]; e.rig.attack?.(); }
+      if (r[16] !== n.flinchSeq) { n.flinchSeq = r[16]; e.rig.flinch?.(_v.set(0, 0, -1)); }
+      n.laser = !!(r[17] & 2); n.lx = nz(r[18]); n.ly = nz(r[19]); n.lz = nz(r[20]);
+      e.stunTimer = r[17] & 4 ? 1 : 0;
+      if (e.isBoss) this.bossAlive = e;
+    }
+    for (const e of [...this.list]) if (!seen.has(e.id)) this.netKill(e.id, null);
+  }
+
+  /** Client: host says this robot died. */
+  netKill(id, dir) {
+    const e = this.byId.get(id);
+    if (!e || !e.alive) return;
+    e.alive = false; e.hp = 0;
+    this._stopLoop(e);
+    const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1);
+    this.byId.delete(id);
+    if (e.laser) e.laser.visible = false;
+    e.rig.die(dir || _v.set(Math.sin(e.yaw + Math.PI), 0, Math.cos(e.yaw + Math.PI)));
+    this.dying.push(e);
+    if (this.bossAlive === e) this.bossAlive = null;
+    this.ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.6), 10, 0xffa040);
+  }
+
+  _updatePuppets(dt) {
+    const ctx = this.ctx, rt = ctx.net.renderTime?.() ?? 0;
+    for (const e of this.list) {
+      const n = e.net, a = e.anim;
+      a.time += dt;
+      e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
+      if (n && n.hist.length) {
+        const h = n.hist;
+        let p0 = h[0], p1 = h[h.length - 1];
+        for (let i = h.length - 1; i > 0; i--) { if (h[i - 1].t <= rt) { p0 = h[i - 1]; p1 = h[i]; break; } }
+        const span = p1.t - p0.t;
+        const k = span > 1e-4 ? clamp((rt - p0.t) / span, 0, 1.15) : 1;
+        _m.set(p0.x + (p1.x - p0.x) * k, p0.y + (p1.y - p0.y) * k, p0.z + (p1.z - p0.z) * k);
+        e.velocity.subVectors(_m, e.position).divideScalar(Math.max(dt, 1e-4));
+        e.position.copy(_m);
+        let dy = p1.yaw - p0.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        e.yaw = p0.yaw + dy * k;
+        a.state = n.state || 'walk'; a.speed = n.speed || 0; a.moving = a.speed > 0.2;
+        a.aimYaw = n.aimYaw || 0; a.aimPitch = n.aimPitch || 0; a.attackT = n.attackT || 0;
+        a.stunned = a.state === 'stunned';
+        if (n.laser) this._drawLaserTo(e, _w.set(n.lx, n.ly, n.lz), a.attackT);
+        else if (e.laser) e.laser.visible = false;
+      }
+      if (e.def.cloak) { this._cloakSound(e); }
+      if (a.moving && !e.flying && !e.stepHook && this.stepTimer <= 0 && e.position.distanceTo(ctx.player.position) < 25) {
+        this.stepTimer = 0.12;
+        ctx.audio?.play(e.def.height > 2.5 ? 'robot_step_heavy' : 'robot_step', { position: e.position, volume: 0.6 });
+      }
+      if (a.stunned && Math.random() < dt * 4) ctx.effects.sparks(_v.copy(e.position).setY(e.position.y + e.height * 0.7), 2, 0x9a7bff);
+      this._sync(e, dt);
     }
   }
 
+  /** Client hit on a puppet: local feedback now, real damage on the host. */
+  _puppetDamage(e, amount, info) {
+    const ctx = this.ctx, def = e.def;
+    ctx.net.queueDamage?.(e, amount, info);
+    const own = info.source === 'player' || info.source === 'player_safe';
+    if (info.part === 'shield' && e.shieldHp > 0) {
+      ctx.effects.sparks(info.point || e.position, 4, 0x9ad0ff);
+      ctx.audio?.play('hit_armor', { position: e.position });
+      if (own) ctx.events.emit('hit:marker', { headshot: false, kill: false, crit: false, armor: true });
+      return -1;
+    }
+    let dmg = amount;
+    if (info.type === 'ballistic') dmg *= 1 - Math.max(0, def.armor - (info.armorPierce || 0));
+    if (def.weakSpot && info.part === def.weakSpot.part) dmg *= def.weakSpot.mult;
+    const wasAlive = e.hp > 0;
+    e.hp -= dmg;
+    e.hitFlash = 1;
+    const headshot = !!info.headshot || info.part === 'head';
+    ctx.events.emit('enemy:damaged', { enemy: e, amount: dmg, headshot, crit: !!info.crit, point: info.point, type: info.type, source: info.source });
+    if (info.point && !info.splash) ctx.effects.damageNumber(info.point, dmg, { crit: info.crit, headshot });
+    else if (info.splash) ctx.effects.damageNumber(_v.copy(e.position).setY(e.position.y + e.height), dmg, {});
+    if (own) {
+      const kill = wasAlive && e.hp <= 0;
+      ctx.events.emit('hit:marker', { headshot, kill, crit: !!info.crit });
+      ctx.audio?.play(kill ? 'kill_confirm' : headshot ? 'hit_head' : def.armor > 0.3 && info.type === 'ballistic' ? 'hit_armor' : 'hit_metal');
+    }
+    return dmg;
+  }
+
+  _drawLaserTo(e, to, t) {
+    if (!e.laser) {
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
+      e.laser = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(e.def.attack.color || 0xff2020).multiplyScalar(3), transparent: true, toneMapped: false }));
+      e.laser.frustumCulled = false;
+      this.ctx.scene.add(e.laser);
+    }
+    const from = this._muzzle(e);
+    const pos = e.laser.geometry.attributes.position;
+    pos.setXYZ(0, from.x, from.y, from.z); pos.setXYZ(1, to.x, to.y, to.z); pos.needsUpdate = true;
+    e.laser.material.opacity = 0.3 + t * 0.7 * (Math.sin(t * 40) * 0.3 + 0.7);
+    e.laser.visible = true;
+  }
+
   dispose() {
-    for (const e of [...this.list, ...this.dying]) { e.rig.dispose(); if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); } }
+    for (const e of [...this.list, ...this.dying]) { this._stopLoop(e, 0.1); e.rig.dispose(); if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); } }
     this.ctx.scene.remove(this.group);
-    this.list = []; this.dying = [];
+    this.list = []; this.dying = []; this.byId.clear();
   }
 }

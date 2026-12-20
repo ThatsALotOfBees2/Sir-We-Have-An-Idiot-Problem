@@ -30,6 +30,15 @@ turrets and orbital strikes, and upgrade your run.
 WASD move · Mouse look · LMB fire · RMB aim · Shift sprint · Space jump · C crouch ·
 R reload · 1/2/3 weapons · G grenade · hold Q + WASD call-in · E terminal · B supply panel · Esc pause
 
+## Co-op (up to 4 players)
+Menu → **Co-op** → **Host** gives you a room code (e.g. `K7QX2`); friends enter it under
+**Join**. Everyone brings their own loadout; the host picks a map they own and presses
+**Deploy squad**. Credits, XP and upgrades are shared by the squad, robots and call-ins
+are simulated by the host, and everyone earns their own Silver. Connections are
+peer-to-peer (WebRTC via the public PeerJS broker), so it works straight from GitHub Pages.
+Keep the host's tab open — if the host leaves, the squad is disbanded. Between rounds the
+next round starts when the whole squad is **Ready** (or the timer runs out).
+
 ## Development
 ```bash
 npm install
@@ -39,6 +48,8 @@ npm run build        # static site in dist/
 - `/?play=rust_canyon&god=1&nosave=1` jumps straight into a run (see `src/main.js`).
 - `viewer.html?kind=robot&id=tank&state=walk` previews models (see `src/viewer.js`).
 - `node scripts/smoke.mjs` runs a headless playtest (needs a dev server).
+- `node scripts/coop-smoke.mjs` runs a headless two-player co-op test; for manual local co-op open
+  `/?coop=host&net=local&autostart=rust_canyon` and `/?coop=join&net=local` in two tabs (`net=local` = BroadcastChannel instead of PeerJS).
 - Architecture and module contracts: [ARCHITECTURE.md](ARCHITECTURE.md). All tuning lives in `src/data/`.
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.

@@ -23,6 +23,8 @@ export class Projectiles {
       damage: o.damage || 0, type: o.type || 'energy', splashRadius: o.splashRadius || 0, splashDamage: o.splashDamage || 0,
       radius: o.radius || 0.1, life: o.life || 5, visual: o.visual || 'bolt', source: o.source || o.team, owner: o.owner,
       fuse: o.fuse, bounce: o.bounce, onImpact: o.onImpact, alive: true, t: 0,
+      // co-op: cosmetic = replica of a projectile simulated elsewhere (no damage, no splash)
+      cosmetic: !!o.cosmetic,
     };
     const visScale = { bolt: 0.12, shell: 0.25, grenade: 0.12, rocket: 0.18, plasma: 0.18, mortar: 0.3, frag: 0.1 }[p.visual] || 0.12;
     const mesh = new THREE.Mesh(this.geo, this._mat(o.color ?? 0xff4040));
@@ -31,6 +33,7 @@ export class Projectiles {
     this.group.add(mesh);
     p.mesh = mesh;
     this.list.push(p);
+    if (!p.cosmetic && this.ctx.net) { try { this.ctx.net.onProjectile?.(p, o); } catch (e) { console.warn('[projectiles] net hook', e); } }
     return p;
   }
   addShield(s) { this.shields.push(s); return s; }
@@ -39,7 +42,10 @@ export class Projectiles {
   /** Radius damage. team 'player' hurts robots (and the player at 35%); team 'enemy' hurts friendly targets. */
   explode(pos, radius, damage, { type = 'explosive', team = 'player', source = 'player', falloff = true, visual = true, color } = {}) {
     const ctx = this.ctx;
-    if (visual) ctx.effects.explosion(pos, radius, { color });
+    if (visual) {
+      ctx.effects.explosion(pos, radius, { color });
+      if (ctx.net?.isClient) ctx.net.localFx?.('explosion', pos, radius, { color });
+    }
     if (team === 'player') {
       const mult = type === 'explosive' ? ctx.mods.stats.explosiveDamageMult : 1;
       for (const e of ctx.enemies.query(pos, radius + 1)) {
@@ -65,6 +71,11 @@ export class Projectiles {
       const p = this.list[i];
       p.t += dt;
       p.velocity.y -= p.gravity * dt;
+      // incoming robot artillery: whistle ~1s before it lands (also on co-op replicas)
+      if (p.visual === 'mortar' && p.team === 'enemy' && !p.whistled && p.velocity.y < 0 && p.position.y < -p.velocity.y * 1.1) {
+        p.whistled = true;
+        if (p.position.distanceTo(ctx.player.position) < 45) ctx.audio?.play('mortar_whistle', { position: p.position });
+      }
       _d.copy(p.velocity).multiplyScalar(dt);
       const stepLen = _d.length();
       let hit = null; // {point, kind, enemy, target}
@@ -85,7 +96,7 @@ export class Projectiles {
           }
           if (!hit || hit.kind !== 'shield') {
             for (const t of ctx.targets.list) {
-              if (!t.alive) continue;
+              if (!t.alive || (p.cosmetic && t.remote)) continue;
               _c.copy(t.position); _c.y += (t.height || 1.6) * 0.5;
               const r = (t.radius || 0.5) + p.radius;
               // segment-sphere (cheap): closest point on step
@@ -99,7 +110,7 @@ export class Projectiles {
         }
         if (!hit && p.position.y + _d.y < 0) hit = { point: _c.copy(p.position).add(_d).setY(0).clone(), kind: 'ground' };
       }
-      if (p.fuse != null) {
+      if (p.fuse != null && p.fuse >= 0) {
         // fused grenades bounce until fuse expires
         if (hit && (hit.kind === 'world' || hit.kind === 'ground')) {
           p.velocity.multiplyScalar(0.4);
@@ -115,13 +126,19 @@ export class Projectiles {
       p.mesh.position.copy(p.position);
       if (p.velocity.lengthSq() > 0.01) p.mesh.lookAt(_c.copy(p.position).add(p.velocity));
       if (p.t > p.life) {
-        if (p.splashRadius > 0) this._impact(p, { point: p.position.clone(), kind: 'air' });
+        if (p.splashRadius > 0 && !p.cosmetic) this._impact(p, { point: p.position.clone(), kind: 'air' });
         this._remove(i);
       }
     }
   }
   _impact(p, hit) {
     const ctx = this.ctx;
+    if (p.cosmetic) {
+      // replica: the owner's simulation sends the real explosion / damage
+      if (hit.kind === 'shield') ctx.effects.sparks(hit.point, 4, 0x60c0ff);
+      else if (!(p.splashRadius > 0) && hit.kind !== 'fuse') ctx.effects.impact(hit.point, hit.normal, p.type === 'energy' ? 'energy' : 'spark');
+      return;
+    }
     if (p.onImpact) { p.onImpact(hit, p); return; }
     if (hit.kind === 'shield') { ctx.effects.sparks(hit.point, 4, 0x60c0ff); ctx.audio?.play('shield_hit', { position: hit.point }); return; }
     if (p.team === 'player' && hit.kind === 'enemy' && p.damage > 0) {

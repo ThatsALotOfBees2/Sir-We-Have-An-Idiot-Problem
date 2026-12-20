@@ -14,7 +14,7 @@ export class PauseMenu extends Modal {
   render() {
     const ctx = this.ctx, s = ctx.settings;
     this.el.style.width = 'min(640px, 94vw)';
-    this.el.innerHTML = `<h2 class="title-font">Paused</h2><div class="sub">${ctx.mapDef.name} — Round ${ctx.waves.round}/${ctx.waves.totalRounds}</div>
+    this.el.innerHTML = `<h2 class="title-font">${ctx.net ? 'Menu <span class="tag">(co-op — the battle continues)</span>' : 'Paused'}</h2><div class="sub">${ctx.mapDef.name} — Round ${ctx.waves.round}/${ctx.waves.totalRounds}</div>
       <div class="setting"><span>Mouse sensitivity</span><input type="range" min="0.2" max="3" step="0.05" data-k="sensitivity"><span class="v"></span></div>
       <div class="setting"><span>Field of view</span><input type="range" min="60" max="110" step="1" data-k="fov"><span class="v"></span></div>
       <div class="setting"><span>Master volume</span><input type="range" min="0" max="1" step="0.05" data-k="masterVolume"><span class="v"></span></div>
@@ -30,7 +30,13 @@ export class PauseMenu extends Modal {
     }
     const row = document.createElement('div');
     row.className = 'row'; row.style.marginTop = '20px';
-    row.appendChild(this.btn('Abandon run', 'danger', () => { if (confirm('Abandon this run? You still earn Silver for rounds cleared.')) { ctx.game.closeModal(); ctx.game.abandon(); } }));
+    if (ctx.net?.isClient) {
+      // co-op client: leaving doesn't end the run for the squad
+      row.appendChild(this.btn('Leave squad', 'danger', () => { if (confirm('Leave the co-op run? The squad keeps fighting without you.')) { ctx.net.session.leave(); ctx.game.exitToMenu(); } }));
+    } else {
+      const label = ctx.net ? 'End run for squad' : 'Abandon run';
+      row.appendChild(this.btn(label, 'danger', () => { if (confirm(ctx.net ? 'End the run for the whole squad? Everyone still earns Silver for rounds cleared.' : 'Abandon this run? You still earn Silver for rounds cleared.')) { ctx.game.closeModal(); ctx.game.abandon(); } }));
+    }
     row.appendChild(document.createElement('div')).className = 'spacer';
     row.appendChild(this.btn('Resume', 'primary', () => ctx.game.closeModal()));
     this.el.appendChild(row);

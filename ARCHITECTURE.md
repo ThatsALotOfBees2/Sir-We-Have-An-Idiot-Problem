@@ -438,3 +438,95 @@ modals additionally `open(...args)`, `close()`, `isOpen`, optional
   `teleport(cpIndex)`, `win()`, `lose()`, `ctx`.
 * `viewer.html?kind=...` for models (see src/viewer.js header).
 * `node scripts/shot.mjs "<url>" out.png` for screenshots (headless Chromium, SwiftShader).
+
+## Co-op multiplayer (src/net/)
+
+Online co-op for up to 4 players, **host-authoritative**, playable from the
+static GitHub Pages build (no game server: WebRTC data channels).
+
+```
+src/net/protocol.js      PROTO_VERSION, tick rates, enum tables, room codes, quantisation helpers
+src/net/transport.js     PeerTransport (PeerJS cloud signalling + default STUN/TURN; host peer id 'swhaip-' + CODE)
+                         LocalTransport (BroadcastChannel, ?net=local — two tabs/pages of one browser, used by tests)
+src/net/NetSession.js    lobby + roster + message routing; survives menu <-> game (main.js owns it)
+src/net/NetGame.js       base of the in-game controllers (avatars, fx, own player state, roster)
+src/net/NetHost.js       host controller: streams the simulation, applies client requests
+src/net/NetClient.js     client controller: puppets, requests, mirrors
+src/net/Avatars.js       remote players (PROP_FACTORIES.soldier if present, else built-in trooper) + nameplates
+src/net/NetFx.js         cosmetic replication (effects, positional sounds, projectiles, beacons)
+src/net/NetDeployables.js client puppets of turrets / mines / barricades / domes / pods / drones
+src/net/supply.js        supply-panel purchases shared by solo, host and client requests
+src/net/SquadHUD.js      squad list (health, status, ping), ready count — ctx.ui.squad in co-op
+```
+
+**Authority.** The host runs everything (EnemyManager AI, WaveDirector,
+Chokepoints, enemy projectiles, stratagem effects + deployables, economy,
+Modifiers). Credits, XP and modifiers are **team-shared** (the host's). Every
+peer runs its own `Player` + `WeaponSystem` locally. Silver: every player calls
+`recordRun` with the host's team summary (personal accuracy stats kept).
+
+**`ctx.net`** = `null` in solo, else a `NetHost` or `NetClient` with
+`isHost`, `isClient`, `selfPid`, `code`, `roster`, `ping`, `avatars`, and hooks
+systems call: `onProjectile(p, o)`, `onBeacon(pos, color, dur)`, `voteReady()`,
+`readyInfo()`, `request(kind, data)`, `playersNear(pos, r)`, `grant(pid, g)` (host),
+`checkAllOut()` (host), `queueDamage(e, amount, info)`, `localFx(kind, ...args)`,
+`requestStratagem(id, pos, dir)`, `renderTime()` (client).
+
+Contract additions (all optional / backwards compatible):
+* `EnemyManager`: `byId` Map, `puppet` flag, `netSnapshot()`, `netApply(rows, tm)`, `netKill(id)`;
+  enemies carry `atkSeq` / `flinchSeq`; `enemy:killed` payload gains `pid` (killer, 0 = host/none).
+  `spawn(type, {netId})` creates a puppet on clients (otherwise ignored there). Robots with
+  `targets: 'player'` pick the nearest `ctx.targets` entry of kind `'player'` (local player + remote proxies).
+* `WaveDirector`: `forceReady()` (old `ready()` behaviour; `ready()` is a squad vote in co-op), `applyNet(m)`, `remote`.
+* `Chokepoints`: `applyNet(g, activeIndex)`, `remote`. Gate "failing" notify carries `team: true` (forwarded).
+* `Stratagems`: `remoteCall(pid, id, pos, dir)`, `netSnapshot()`; deployables may have `net()`.
+* `Projectiles.spawn({cosmetic:true})` = replica (no damage/splash); `Player`: `outOfLives`, `addLife(n)`, spawn spread per pid;
+  target `velocity`. `WeaponSystem`: `fireSeq`, exported `WEAPON_SOUND`. `Modifiers.buy/reroll` are requests on clients.
+* `Game`: `o.net` session, `finish(won, reason, remoteSummary?)`; pause menu does **not** pause in co-op.
+
+**Messages** — `{v: PROTO_VERSION, t, ...}` JSON objects; unknown `t`/`v` are ignored,
+messages arriving before the world exists are queued (only the newest snapshot of each kind kept).
+
+| dir | t | content / rate |
+|---|---|---|
+| C→H | `hello` | `{proto, name, loadout}` → `welcome {pid}` or `reject {reason}` (version, full, run in progress) |
+| H→C | `lobby` | roster `[{pid,name,ready,loadout,ping}]`, `map`, `state` (on change + 1 Hz) |
+| C→H | `setName` `setReady` `setLoadout` | lobby edits |
+| H→C | `start` | `{map, players}` — everyone starts the run with their own loadout |
+| both | `ping`/`pong`, `bye` | 1 Hz RTT; 15 s silence = disconnected |
+| H→C | `s` | robots @15 Hz `{tm, e:[[id,type,x,y,z,yaw,state,hp,maxHp,shield01,cloak,aimYaw,aimPitch,attackT,speed,atkSeq,flinchSeq,flags,lx,ly,lz]]}` (flags 1 boss, 2 sniper laser, 4 stunned) — clients interpolate 120 ms behind the host clock |
+| H→C | `k` | robot killed `{id, by, hs}` |
+| H→C | `ps` | all player states @20 Hz `{l:[[pid,{x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out}]]}` |
+| C→H | `p` | own player state @20 Hz `{s}` (host keeps a `ctx.targets` proxy per client) |
+| H→C | `w` | round/economy @5 Hz `{st,r,tr,tm,ts,ac,boss,g:[[hp,max,dead]],ai,cr,xp,of,pu,rdy,ro}` |
+| H→C | `d` | deployables @10 Hz `{l:[[nid,kind,x,y,z,yaw,aimYaw,aimPitch,hp01,t,firing,fireSeq,param]]}` |
+| both | `fx` | cosmetic batch @20 Hz (see NetFx.js header: explosion, beam/laser, tracer, muzzle, fire, smoke, positional sound, projectile, beacon); host relays client fx to the other clients |
+| H→C | `ev` | forwarded event `{n, p}`: announce, notify (team), round/intermission/pregame events |
+| H→C | `mod` | team modifier bought `{id}` — every peer runs `mods.apply(id)` (per-player side effects) |
+| H→C | `hurt` | damage to that client's player `{a, x,y,z, ty}` |
+| H→C | `grant` | personal item `{k: ammo\|grenade\|life\|supply\|weapon\|heal}` |
+| C→H | `dmg` | damage requests (every frame with hits) `{l:[[enemyId, amount, type, part, flags(1 head,2 crit,4 splash), armorPierce, px,py,pz]]}` |
+| C→H | `strat` | beacon landed `{id,x,y,z,dx,dz}` → `sack {ok, reason}` (host checks that player's cooldown + team credits) |
+| C→H | `buyMod` `reroll` `supply` `ready` | requests → `rq {ok, text}` |
+| H→C | `over` | `{won, reason, s: summary}` — results on every peer |
+
+**Flow.** Run end is decided by the host only (core lost, all squad members out of
+reinforcements, victory, host abandons). Host leaving ⇒ clients get a notice and
+return to the menu. Client leaving ⇒ host removes its proxy + avatar. A player out of
+lives spectates; a squad-mate can buy them a reinforcement at the supply panel.
+Hidden tabs keep a co-op simulation ticking from a timer (main.js).
+
+**Testing co-op.** `?net=local` switches to the BroadcastChannel transport (default code
+`LOCAL`): open `/?coop=host&net=local&autostart=rust_canyon&players=2` and
+`/?coop=join&net=local` in two tabs. `node scripts/coop-smoke.mjs <baseUrl> [outDir]`
+drives two pages of one browser context through a whole co-op run (puppets, damage
+requests, sync, requests, results, host leaving). `window.__NET__ = {session, coop}`.
+
+## Later additions (art, co-op and QA pass)
+
+- **Hit spheres:** every robot rig gets extra `limb` hitboxes from `models/robots/hitboxFit.js` (cached per type). EnemyManager computes world hit centres lazily: `hitCentersOf(e)`, invalidated by `e.hitDirty`.
+- **Rig hooks:** `rig.onStep(index, heavy)` (footfalls/slams → camera shake, sounds), overseer `rig.summon()`, rigs expose `def` and `B` (bones by name). Prop rigs all have `dispose()`; `PROP_FACTORIES.soldier` is the co-op squad-mate model.
+- **Flyovers:** `Stratagems.spawnFlyover(start, dir, eta)` flies the gunship for airstrike/napalm; replicated to clients as NetFx entry `'G'`.
+- **Transport:** PeerJS data goes over a raw channel with our own JSON + chunking (no 16 KB limit). `transport.grace(ms)` gives a loading peer extra time before it is treated as gone. `?peerserver=host[:port][/path]&peersecure=0|1` points at a self-hosted PeerServer.
+- **Tests:** `scripts/coop-smoke.mjs <url> <outDir> [--peer=host:port/path]` runs two players over the local transport, or real WebRTC against a local PeerServer. `node src/core/audio/selftest-run.mjs <url>` checks every synthesized sound.
+- Dev-only pages (not in the build): `src/models/qa/robots.html`, `src/models/props/qa.html`, `src/models/weapons/debug.html`.

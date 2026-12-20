@@ -22,7 +22,8 @@ export class ShopUI extends Modal {
       const card = document.createElement('div');
       card.className = `card rarity-${m.rarity}`;
       card.innerHTML = `<div class="tag">${m.rarity}</div><h3>${m.name}</h3><p>${m.desc}</p><div class="tag">Owned ${mods.stacks(id)} / ${m.maxStacks}</div>`;
-      card.appendChild(this.btn(`Buy — ${cost} XP`, 'primary', () => { if (mods.buy(id)) this.render(); else ctx.audio?.play('ui_error'); }, !mods.canBuy(id)));
+      // co-op client: buy() sends a request; the panel re-renders when the host's answer arrives (tick)
+      card.appendChild(this.btn(`Buy — ${cost} XP`, 'primary', () => { if (mods.buy(id)) this.render(); else if (!ctx.net?.isClient) ctx.audio?.play('ui_error'); }, !mods.canBuy(id)));
       grid.appendChild(card);
     }
     if (!mods.offers.length) grid.innerHTML = '<p class="sub">Sold out. Reroll for new offers.</p>';
@@ -36,5 +37,13 @@ export class ShopUI extends Modal {
     row.appendChild(o);
     row.appendChild(this.btn('Close [Esc]', '', () => ctx.game.closeModal()));
     this.el.appendChild(row);
+  }
+  /** Co-op: XP / offers / owned are team-shared and change remotely. */
+  tick() {
+    const ctx = this.ctx;
+    if (!ctx.net) return;
+    const m = ctx.mods;
+    const sig = `${ctx.economy.xp}|${m.offers.join()}|${Object.entries(m.owned).join()}`;
+    if (sig !== this._sig) { const first = this._sig == null; this._sig = sig; if (!first) this.render(); }
   }
 }

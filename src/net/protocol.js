@@ -1,0 +1,43 @@
+// Co-op wire protocol. Every message is a plain JSON-safe object
+//   { v: PROTO_VERSION, t: '<type>', ...fields }
+// Unknown types and other versions are ignored (hello/version mismatch is
+// answered with a reject). See ARCHITECTURE.md "Co-op multiplayer".
+import { ENEMY_IDS } from '../data/enemies.js';
+
+export const PROTO_VERSION = 1;
+export const PEER_PREFIX = 'swhaip-';
+export const MAX_PLAYERS = 4;
+export const LOCAL_TEST_CODE = 'LOCAL';
+
+// tick rates (Hz)
+export const RATE = { enemies: 15, players: 20, world: 5, deploy: 10, fx: 20, ping: 1 };
+export const INTERP_DELAY = 0.12;     // seconds puppets render behind the host clock
+
+export const ANIM_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead'];
+export const DMG_TYPES = ['ballistic', 'energy', 'explosive', 'fire'];
+export const HIT_PARTS = ['body', 'head', 'core', 'rear', 'shield', 'limb'];
+export const WAVE_STATES = ['pregame', 'combat', 'between', 'intermission', 'victory'];
+export const DEPLOY_KINDS = ['turret_mg', 'turret_mortar', 'turret_tesla', 'barricade', 'shield_dome', 'mine', 'drop_pod', 'repair_drone'];
+export const PROJ_VISUALS = ['bolt', 'shell', 'grenade', 'rocket', 'plasma', 'mortar', 'frag'];
+export { ENEMY_IDS };
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function makeRoomCode(n = 5) {
+  let s = '';
+  for (let i = 0; i < n; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return s;
+}
+export function normalizeCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+export function defaultName() { return 'Trooper-' + String(Math.floor(Math.random() * 100)).padStart(2, '0'); }
+export function cleanName(n) { return String(n || '').replace(/[<>&"]/g, '').trim().slice(0, 18) || defaultName(); }
+
+/** Quantise to 2 decimals (keeps JSON small). */
+export const q2 = (v) => Math.round(v * 100) / 100;
+export const q1 = (v) => Math.round(v * 10) / 10;
+export const q3 = (v) => Math.round(v * 1000) / 1000;
+export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+export const idx = (list, v) => Math.max(0, list.indexOf(v));
+export const at = (list, i, d) => list[i | 0] ?? d;
+
+export function msg(t, body = {}) { return { v: PROTO_VERSION, t, ...body }; }
+export function isValid(m) { return !!m && typeof m === 'object' && m.v === PROTO_VERSION && typeof m.t === 'string'; }

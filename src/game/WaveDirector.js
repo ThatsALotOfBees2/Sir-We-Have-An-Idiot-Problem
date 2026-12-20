@@ -14,15 +14,27 @@ export class WaveDirector {
     this.spawnT = 0;
     this.isBossRound = false;
     this._lastTick = 99;
+    // co-op client: state mirrors the host (applyNet); no local spawning/announcements
+    this.remote = !!ctx.net?.isClient;
+    this._remoteCount = 0;
+    if (this.remote) return;
     ctx.events.emit('pregame:start', { duration: this.timer });
     setTimeout(() => ctx.events.emit('announce', { title: 'HOLD THE LINE', subtitle: `Robots inbound — ${Math.ceil(this.timer)}s to prepare. [B] Supply panel`, kind: 'info' }), 300);
   }
-  get toSpawn() { return this.queue.length; }
-  get aliveCount() { return this.ctx.enemies.count(); }
+  get toSpawn() { return this.remote ? this._remoteToSpawn || 0 : this.queue.length; }
+  get aliveCount() { return this.remote ? this._remoteAlive ?? this.ctx.enemies.count() : this.ctx.enemies.count(); }
 
-  ready() { if (this.state === 'pregame' || this.state === 'intermission' || this.state === 'between') this.timer = Math.min(this.timer, 0.01); }
-  setRound(n) { this.round = Math.max(0, n - 1); this.state = 'between'; this.timer = 1; }
-  skip() { this.queue.length = 0; for (const e of [...this.ctx.enemies.list]) this.ctx.enemies.damage(e, 1e9, { source: 'debug', type: 'energy' }); }
+  /** Player ready-up. In co-op this is a vote (round starts when the whole squad is ready). */
+  ready() {
+    if (this.ctx.net) { this.ctx.net.voteReady?.(); return; }
+    this.forceReady();
+  }
+  /** End pregame / break / intermission now (solo ready, co-op unanimous ready, tests). */
+  forceReady() {
+    if (this.remote) { this.ctx.net?.voteReady?.(); return; }
+    if (this.state === 'pregame' || this.state === 'intermission' || this.state === 'between') this.timer = Math.min(this.timer, 0.01); }
+  setRound(n) { if (this.remote) return; this.round = Math.max(0, n - 1); this.state = 'between'; this.timer = 1; }
+  skip() { if (this.remote) return; this.queue.length = 0; for (const e of [...this.ctx.enemies.list]) this.ctx.enemies.damage(e, 1e9, { source: 'debug', type: 'energy' }); }
 
   _buildWave(round) {
     const diff = this.ctx.difficulty;
@@ -88,8 +100,28 @@ export class WaveDirector {
     }
   }
 
+  /** Co-op client: mirror the host's round state ('w' message, see src/net/NetHost.js). */
+  applyNet(m) {
+    const states = ['pregame', 'combat', 'between', 'intermission', 'victory'];
+    if (states.includes(m.st)) this.state = m.st;
+    this.round = m.r | 0; this.totalRounds = m.tr | 0 || this.totalRounds;
+    if (typeof m.tm === 'number') this.timer = m.tm;
+    this._remoteToSpawn = m.ts | 0; this._remoteAlive = m.ac | 0;
+    this.isBossRound = !!m.boss;
+  }
+
   update(dt) {
     const ctx = this.ctx;
+    if (this.remote) {
+      // count down locally between host updates (smooth HUD timer + ticks)
+      if (this.state !== 'combat' && this.state !== 'victory') {
+        this.timer = Math.max(0, this.timer - dt);
+        const sec = Math.ceil(this.timer);
+        if (sec <= 5 && sec !== this._lastTick && sec > 0) { this._lastTick = sec; ctx.audio?.play('countdown_tick'); }
+        if (sec > 5) this._lastTick = 99;
+      }
+      return;
+    }
     if (this.state === 'victory') return;
     if (this.state === 'pregame' || this.state === 'between' || this.state === 'intermission') {
       this.timer -= dt;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BALANCE } from '../data/balance.js';
 import { PROP_FACTORIES } from '../models/props.js';
+import { disposeObject } from '../core/utils.js';
 
 export class Chokepoints {
   constructor(ctx) {
@@ -34,16 +35,34 @@ export class Chokepoints {
       return entry;
     });
     this.activeIndex = 0;
+    // co-op client: gate state mirrors the host (applyNet)
+    this.remote = !!ctx.net?.isClient;
     this.refreshMaxHp();
+  }
+  /** Co-op client: g = [[hp, maxHp, destroyed01], ...], activeIndex from the host. */
+  applyNet(g, activeIndex) {
+    const ctx = this.ctx;
+    for (let i = 0; i < this.list.length && i < g.length; i++) {
+      const e = this.list[i], r = g[i];
+      if (!Array.isArray(r)) continue;
+      const hp = +r[0] || 0, maxHp = Math.max(1, +r[1] || e.maxHp), dead = !!r[2];
+      if (hp < e.hp - 1 && !dead) e.gate.hit?.(null);
+      if (dead && !e.destroyed) { e.destroyed = true; e.gate.destroy?.(); ctx.audio?.play('gate_destroyed'); ctx.events.emit('gate:destroyed', { index: i }); }
+      else if (!dead && e.destroyed) { e.destroyed = false; e.gate.rebuild?.(); ctx.audio?.play('gate_rebuilt'); ctx.events.emit('gate:rebuilt', { index: i, hp, maxHp }); }
+      e.hp = hp; e.maxHp = maxHp;
+    }
+    const ai = Math.max(0, Math.min(this.list.length - 1, activeIndex | 0));
+    if (ai !== this.activeIndex) { this.activeIndex = ai; ctx.events.emit('chokepoint:active', { index: ai }); }
   }
   active() { return this.list[this.activeIndex] || this.list[this.list.length - 1]; }
   refreshMaxHp() {
+    if (this.remote) return;
     const m = this.ctx.mods.stats.gateMaxHpMult;
     for (const g of this.list) { const k = g.hp / g.maxHp; g.maxHp = g.baseHp * m; if (!g.destroyed) g.hp = g.maxHp * k; }
   }
   damageGate(i, amount, info = {}) {
     const g = this.list[i];
-    if (!g || g.destroyed) return;
+    if (!g || g.destroyed || this.remote) return;
     const ctx = this.ctx;
     amount *= 1 - Math.min(0.8, ctx.mods.stats.gateArmor);
     g.hp -= amount;
@@ -52,7 +71,7 @@ export class Chokepoints {
     if (this.time - g.lastAlarm > 15 && g.hp < g.maxHp * 0.35) {
       g.lastAlarm = this.time;
       ctx.audio?.play('gate_alarm');
-      ctx.events.emit('notify', { text: `Gate ${i + 1} is failing!`, kind: 'warn' });
+      ctx.events.emit('notify', { text: `Gate ${i + 1} is failing!`, kind: 'warn', team: true });
     }
     ctx.events.emit('gate:damaged', { index: i, hp: g.hp, maxHp: g.maxHp });
     if (g.hp <= 0) {
@@ -68,7 +87,7 @@ export class Chokepoints {
   }
   repairGate(i, fraction) {
     const g = this.list[i];
-    if (!g || g.destroyed) return 0;
+    if (!g || g.destroyed || this.remote) return 0;
     const before = g.hp;
     g.hp = Math.min(g.maxHp, g.hp + g.maxHp * fraction);
     if (g.hp > before) this.ctx.events.emit('gate:repaired', { index: i, hp: g.hp, maxHp: g.maxHp });
@@ -98,7 +117,7 @@ export class Chokepoints {
     this.time += dt;
     const regen = this.ctx.mods.stats.gateRegen;
     for (const g of this.list) {
-      if (regen > 0 && !g.destroyed) g.hp = Math.min(g.maxHp, g.hp + regen * dt);
+      if (regen > 0 && !g.destroyed && !this.remote) g.hp = Math.min(g.maxHp, g.hp + regen * dt);
       g.gate.update(dt, { hp01: g.hp / g.maxHp, destroyed: g.destroyed, shieldOn: !g.destroyed, time: this.time });
       if (g.terminal) {
         const near = g.terminal.root.position.distanceTo(this.ctx.player.position) < 3;
@@ -109,6 +128,7 @@ export class Chokepoints {
   dispose() {
     for (const g of this.list) this.ctx.targets.remove(g.target);
     this.ctx.scene.remove(this.group);
-    this.group.traverse((o) => { o.geometry?.dispose?.(); if (o.material && !o.material.userData?.shared) o.material.dispose?.(); });
+    for (const g of this.list) { try { g.gate.dispose?.(); g.terminal?.dispose?.(); } catch (e) { console.warn('[chokepoints] dispose', e); } }
+    disposeObject(this.group);
   }
 }

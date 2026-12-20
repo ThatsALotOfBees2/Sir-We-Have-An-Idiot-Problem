@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/ThatsALotOfBees2/sir-we-have-an-idiot-problem#readme",
   "dependencies": {
+    "peerjs": "^1.5.5",
     "three": "^0.187.0"
   },
   "devDependencies": {

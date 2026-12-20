@@ -11,12 +11,15 @@ export class Modifiers {
     this.offers = [];
     this.purchases = 0;
     this.rollOffers();
+    // fresh stock at the terminals every intermission
+    this._off = ctx.events?.on('intermission:start', () => this.rollOffers());
   }
   stacks(id) { return this.owned[id] || 0; }
   costOf(id) { const m = MODIFIERS[id]; return Math.round(m.xpCost * (1 + this.purchases * BALANCE.shopPriceGrowth)); }
   available(id) { return this.stacks(id) < MODIFIERS[id].maxStacks; }
   canBuy(id) { return this.offers.includes(id) && this.available(id) && this.ctx.economy.xp >= this.costOf(id); }
   rollOffers(n = BALANCE.shopOffers) {
+    if (this.ctx.net?.isClient) return this.offers; // co-op: the host's offers are mirrored
     const pool = MODIFIER_IDS.filter((id) => this.available(id));
     const out = [];
     while (out.length < n && pool.length) {
@@ -28,12 +31,15 @@ export class Modifiers {
     return out;
   }
   reroll() {
+    if (this.ctx.net?.isClient) { this.ctx.net.request('reroll', {}); return false; }
     if (!this.ctx.economy.spendXp(BALANCE.rerollCostXp, 'reroll')) return false;
     this.rollOffers();
     return true;
   }
+  /** Buy an offer with (team) XP. Co-op client: sends a request; the host's 'mod' message applies it. */
   buy(id) {
     if (!this.canBuy(id)) return false;
+    if (this.ctx.net?.isClient) { this.ctx.net.request('buyMod', { id }); return false; }
     if (!this.ctx.economy.spendXp(this.costOf(id), 'mod')) return false;
     this.apply(id);
     this.purchases++;
@@ -43,6 +49,7 @@ export class Modifiers {
   /** Apply a modifier without paying (also used by debug). */
   apply(id) {
     const m = MODIFIERS[id];
+    if (!m) return;
     for (const [k, v] of Object.entries(m.stats)) this.stats[k] = (this.stats[k] ?? 0) + v;
     this.owned[id] = this.stacks(id) + 1;
     const ctx = this.ctx;
@@ -54,5 +61,5 @@ export class Modifiers {
     ctx.events.emit('mod:purchased', { id, stacks: this.owned[id] });
     ctx.audio?.play('purchase');
   }
-  dispose() {}
+  dispose() { this._off?.(); }
 }

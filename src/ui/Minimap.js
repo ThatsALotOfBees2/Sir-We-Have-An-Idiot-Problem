@@ -141,9 +141,15 @@ export class Minimap {
       if (!t.alive) continue;
       if (t.kind === 'turret') { g.fillStyle = '#4dd17a'; g.beginPath(); g.arc(t.position.x, t.position.z, 3.5 * px, 0, Math.PI * 2); g.fill(); }
       else if (t.kind === 'barricade') { g.fillStyle = '#9ad0a0'; g.fillRect(t.position.x - 4 * px, t.position.z - 4 * px, 8 * px, 8 * px); }
-      else if (t.kind === 'player' && t !== ctx.player.target) {
-        g.fillStyle = '#4da3ff'; g.strokeStyle = '#fff'; g.lineWidth = 1 * px;
-        g.beginPath(); g.arc(t.position.x, t.position.z, 4 * px, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+    // co-op squad-mates (avatars exist on host and clients alike)
+    const avatars = ctx.net?.avatars?.map;
+    if (avatars) {
+      g.strokeStyle = '#fff'; g.lineWidth = 1 * px;
+      for (const a of avatars.values()) {
+        if (!a.hist.length) continue;
+        g.fillStyle = a.state?.a ? '#4da3ff' : 'rgba(255,90,70,0.8)';
+        g.beginPath(); g.arc(a.position.x, a.position.z, 4 * px, 0, Math.PI * 2); g.fill(); g.stroke();
       }
     }
     // thrown beacons

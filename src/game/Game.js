@@ -29,6 +29,7 @@ import { ShopUI } from '../ui/ShopUI.js';
 import { IntermissionUI } from '../ui/IntermissionUI.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
 import { ResultsUI } from '../ui/ResultsUI.js';
+import { SquadHUD } from '../net/SquadHUD.js';
 import { Minimap } from '../ui/Minimap.js';
 
 const QUALITY = {
@@ -48,6 +49,7 @@ export class Game {
    * @param {HTMLElement} o.uiRoot
    * @param {(summary)=>void} o.onExit  called when the player leaves the results screen
    * @param {object} [o.debug]    {startRound, god, credits, xp}
+   * @param {import('../net/NetSession.js').NetSession} [o.net]  co-op session (null = solo)
    */
   constructor(o) {
     this.o = o;
@@ -106,10 +108,14 @@ export class Game {
         bossesKilled: 0, stratagemsCalled: 0, deaths: 0, shotsFired: 0, shotsHit: 0, killsByType: {},
       },
       economy: null,
+      // co-op controller (src/net/NetHost.js | NetClient.js) or null in solo play.
+      // Systems branch on ctx.net?.isHost / ctx.net?.isClient.
+      net: null,
       // filled below
       world: null, player: null, weapons: null, enemies: null, projectiles: null, effects: null,
       chokepoints: null, waves: null, stratagems: null, mods: null, ui: {},
     };
+    if (this.o.net) ctx.net = this.o.net.createGameController(ctx);
     ctx.economy = this._makeEconomy(ctx);
 
     // ---- world & systems (order matters: later systems may read earlier ones)
@@ -132,8 +138,10 @@ export class Game {
     ctx.ui.pause = new PauseMenu(ctx, uiRoot);
     ctx.ui.results = new ResultsUI(ctx, uiRoot);
     ctx.ui.minimap = new Minimap(ctx, uiRoot);
+    if (ctx.net) { ctx.ui.pause.pausesGame = false; ctx.ui.squad = new SquadHUD(ctx, uiRoot); } // co-op: the world keeps running
 
     this._wireEvents(ctx);
+    ctx.net?.init();
 
     // ---- render pipeline
     const composer = new EffectComposer(renderer);
@@ -160,6 +168,7 @@ export class Game {
 
     // ---- debug start conditions
     const dbg = ctx.debug;
+    if (ctx.net?.isClient) { dbg.credits = 0; dbg.xp = 0; dbg.startRound = 1; }
     if (dbg.credits) ctx.economy.addCredits(dbg.credits, 'debug');
     if (dbg.xp) ctx.economy.addXp(dbg.xp, 'debug');
     if (dbg.startRound > 1) ctx.waves.setRound?.(dbg.startRound);
@@ -173,6 +182,19 @@ export class Game {
 
   _makeEconomy(ctx) {
     const ev = () => ctx.events;
+    if (ctx.net?.isClient) {
+      // co-op client: team credits/XP live on the host; this mirrors them (netSet).
+      return {
+        credits: BALANCE.startCredits, xp: BALANCE.startXp,
+        addCredits() {}, addXp() {},
+        spendCredits() { console.warn('[economy] client cannot spend team credits directly'); return false; },
+        spendXp() { return false; },
+        netSet(credits, xp) {
+          if (credits !== this.credits) { const d = credits - this.credits; this.credits = credits; if (d > 0) ctx.runStats.creditsEarned += d; ev().emit('credits:changed', { credits, delta: d, reason: 'net' }); }
+          if (xp !== this.xp) { const d = xp - this.xp; this.xp = xp; if (d > 0) ctx.runStats.xpEarned += d; ev().emit('xp:changed', { xp, delta: d, reason: 'net' }); }
+        },
+      };
+    }
     return {
       credits: BALANCE.startCredits,
       xp: BALANCE.startXp,
@@ -201,7 +223,8 @@ export class Game {
 
   _wireEvents(ctx) {
     const ev = ctx.events;
-    ev.on('enemy:killed', ({ enemy, def, headshot }) => {
+    ev.on('enemy:killed', ({ enemy, def, headshot, source }) => {
+      if (source === 'self') return; // a bomber that blew itself up on a gate pays nothing
       const s = ctx.mods.stats;
       ctx.runStats.kills++;
       if (headshot) ctx.runStats.headshots++;
@@ -209,17 +232,23 @@ export class Game {
       if (def.boss) ctx.runStats.bossesKilled++;
       ctx.economy.addCredits(def.credits * s.creditGainMult, 'kill');
       ctx.economy.addXp(def.xp * s.xpGainMult, 'kill');
-      if (s.healOnKill > 0) ctx.player.heal(s.healOnKill);
+      if (s.healOnKill > 0 && source !== 'remote') ctx.player.heal(s.healOnKill); // co-op: clients heal themselves
     });
     ev.on('enemy:damaged', ({ amount }) => { ctx.runStats.damageDealt += amount; });
     ev.on('round:end', ({ round }) => { ctx.runStats.roundsCleared = Math.max(ctx.runStats.roundsCleared, round); });
     ev.on('stratagem:called', () => { ctx.runStats.stratagemsCalled++; });
     ev.on('player:died', () => { ctx.runStats.deaths++; });
-    ev.on('player:outOfLives', () => this.finish(false, 'All reinforcements lost'));
+    // co-op: only the host decides how the run ends (clients get 'over' from it)
+    ev.on('player:outOfLives', () => {
+      if (ctx.net?.isClient) return;
+      if (ctx.net?.isHost) { ctx.net.checkAllOut(); return; }
+      this.finish(false, 'All reinforcements lost');
+    });
     ev.on('gate:destroyed', ({ index }) => {
+      if (ctx.net?.isClient) return;
       if (index === ctx.chokepoints.list.length - 1) this.finish(false, 'The core has fallen');
     });
-    ev.on('game:victory', () => this.finish(true, 'Invasion repelled'));
+    ev.on('game:victory', () => { if (!ctx.net?.isClient) this.finish(true, 'Invasion repelled'); });
   }
 
   // ---------------------------------------------------------------- modals
@@ -228,6 +257,7 @@ export class Game {
     if (this.modal === modal) return;
     if (this.modal) this.modal.close();
     this.modal = modal;
+    this.modalOpenedAt = performance.now();
     this.ctx.uiOpen = true;
     this.paused = !!modal.pausesGame;
     modal.open(...args);
@@ -253,7 +283,8 @@ export class Game {
 
     // global hotkeys
     if (!this.over) {
-      if (this.modal && this.input.pressed('pause') && this.modal.closeOnEscape !== false) {
+      // (the Esc that released the pointer lock and opened the pause menu must not close it again)
+      if (this.modal && this.input.pressed('pause') && this.modal.closeOnEscape !== false && performance.now() - (this.modalOpenedAt || 0) > 300) {
         this.closeModal();
       } else if (!this.modal && this.input.locked && this.input.pressed('pause')) {
         this.openModal(ctx.ui.pause);
@@ -279,6 +310,8 @@ export class Game {
       ctx.effects.update(dt);
       ctx.world.update?.(dt, this.camera);
     }
+    ctx.player._lowHealthAudio?.();
+    if (ctx.net) { try { ctx.net.update(rawDt); } catch (e) { console.error('[net] update failed', e); } }
     this.audio?.updateListener?.(this.camera);
     for (const k in ctx.ui) ctx.ui[k].update?.(rawDt);
     this.input.endFrame();
@@ -300,20 +333,39 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- end
-  finish(won, reason) {
+  /**
+   * End the run. In co-op only the host calls this on its own; clients get it
+   * from the host with the team summary (remoteSummary) and record their silver.
+   */
+  finish(won, reason, remoteSummary = null) {
     if (this.over) return;
-    this.over = true;
     const ctx = this.ctx;
+    if (ctx.net?.isClient && !remoteSummary) return;
+    this.over = true;
     const rs = ctx.runStats;
-    const silver = BALANCE.silver({
-      roundsCleared: rs.roundsCleared, kills: rs.kills, won, bossesKilled: rs.bossesKilled, silverMult: this.mapDef.silverMult,
-    });
-    const summary = {
-      mapId: this.mapDef.id, mapName: this.mapDef.name, won, reason, silver,
-      roundsCleared: rs.roundsCleared, totalRounds: this.mapDef.rounds, kills: rs.kills,
-      bossesKilled: rs.bossesKilled, time: this.elapsed, stats: { ...rs },
-    };
+    let summary;
+    if (remoteSummary) {
+      const st = { ...rs, ...(remoteSummary.stats || {}) };
+      // personal accuracy stats stay the client's own
+      st.shotsFired = rs.shotsFired; st.shotsHit = rs.shotsHit;
+      summary = {
+        mapId: this.mapDef.id, mapName: this.mapDef.name, won, reason, silver: Math.max(0, Math.round(+remoteSummary.silver || 0)),
+        roundsCleared: +remoteSummary.roundsCleared || 0, totalRounds: this.mapDef.rounds, kills: +remoteSummary.kills || 0,
+        bossesKilled: +remoteSummary.bossesKilled || 0, time: this.elapsed, stats: st, coop: true,
+      };
+    } else {
+      const silver = BALANCE.silver({
+        roundsCleared: rs.roundsCleared, kills: rs.kills, won, bossesKilled: rs.bossesKilled, silverMult: this.mapDef.silverMult,
+      });
+      summary = {
+        mapId: this.mapDef.id, mapName: this.mapDef.name, won, reason, silver,
+        roundsCleared: rs.roundsCleared, totalRounds: this.mapDef.rounds, kills: rs.kills,
+        bossesKilled: rs.bossesKilled, time: this.elapsed, stats: { ...rs },
+      };
+    }
+    if (ctx.net) { summary.coop = true; summary.squad = (ctx.net.roster || []).map((r) => r.name); }
     if (!ctx.debug.noSave) recordRun(summary);
+    if (ctx.net?.isHost) ctx.net.onFinish(summary);
     this.summary = summary;
     ctx.events.emit('game:over', summary);
     this.audio?.play?.(won ? 'victory' : 'defeat');
@@ -346,12 +398,13 @@ export class Game {
     window.removeEventListener('resize', this._onResize);
     this.input.onLockChange = null;
     const ctx = this.ctx;
+    try { ctx.net?.dispose(); } catch (e) { console.warn('[net] dispose', e); }
     for (const k in ctx.ui) ctx.ui[k].dispose?.();
     for (const k of ['waves', 'stratagems', 'enemies', 'weapons', 'player', 'chokepoints', 'projectiles', 'effects', 'mods']) ctx[k]?.dispose?.();
     ctx.world?.dispose?.();
     ctx.events.clear();
     this.composer?.dispose?.();
-    this.scene.traverse((o) => { o.geometry?.dispose?.(); });
+    this.scene.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose(); });
     if (window.__GAME__?.ctx === ctx) delete window.__GAME__;
   }
 
@@ -370,7 +423,8 @@ export class Game {
       skip() { ctx.waves.skip?.(); },
       win() { game.finish(true, 'debug'); },
       lose() { game.finish(false, 'debug'); },
-      teleport(cpIndex) { const cp = ctx.chokepoints.list[cpIndex]; if (cp) ctx.player.teleport(cp.playerSpawn, cp.lookYaw); },
+      net: ctx.net,
+      teleport(cpIndex) { const cp = ctx.chokepoints.list[cpIndex]?.cp; if (cp) ctx.player.teleport(cp.playerSpawn, cp.lookYaw); },
       enemies: ENEMIES,
     };
   }

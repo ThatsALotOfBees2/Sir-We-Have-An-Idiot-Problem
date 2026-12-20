@@ -1,0 +1,265 @@
+// Host-side co-op controller. The host runs the whole simulation; this class
+// streams it to clients and applies their requests.
+//
+// Out (host -> clients):
+//   's'  enemies snapshot @15Hz   {tm, e:[[...EnemyManager.netEncode]]}
+//   'ps' player states @20Hz      {l:[[pid, state]]}
+//   'w'  world/round/economy @5Hz {st, r, tr, tm, ts, ac, g:[[hp,max,dead]], ai, cr, xp, of, pu, rdy, ro}
+//   'd'  deployables @10Hz        {l:[[...]]}
+//   'fx' cosmetic batch @20Hz     {l:[...]}            (see NetFx)
+//   'ev' forwarded event          {n, p}
+//   'k'  enemy killed             {id, by, dx, dz, hs}
+//   'mod' modifier bought (team)  {id}
+//   'hurt' damage to that client  {a, x,y,z, ty}
+//   'grant' personal item         {k, ...}
+//   'sack' stratagem answer       {id, ok, reason}
+//   'rq'  request answer          {ok, text}
+//   'over' run finished           {won, reason, s}
+// In (client -> host): 'p' state, 'dmg' {l}, 'fx' {l}, 'strat', 'buyMod', 'reroll', 'supply', 'ready', 'loaded'
+import * as THREE from 'three';
+import { NetGame } from './NetGame.js';
+import { msg, num, q2, RATE, DMG_TYPES, HIT_PARTS, at } from './protocol.js';
+import { performSupply } from './supply.js';
+
+const FWD_EVENTS = ['announce', 'round:start', 'round:end', 'intermission:start', 'intermission:end', 'pregame:start'];
+
+export class NetHost extends NetGame {
+  constructor(session, ctx) {
+    super(session, ctx);
+    this.role = 'host'; this.isHost = true; this.isClient = false;
+    this.remotes = new Map(); // pid -> {pid, st, proxy, out, loaded}
+    this.readySet = new Set();
+    this.offs = [];
+    this.lastWaveState = null;
+  }
+
+  init() {
+    super.init();
+    const ctx = this.ctx, ev = ctx.events;
+    this.fx.installHostHooks();
+    for (const name of FWD_EVENTS) this.offs.push(ev.on(name, (p) => this._fwd(name, p)));
+    this.offs.push(ev.on('notify', (p) => { if (p?.team) this._fwd('notify', p); }));
+    this.offs.push(ev.on('enemy:killed', ({ enemy, headshot, pid }) => {
+      this.session.broadcast(msg('k', { id: enemy.id, by: pid || 0, hs: headshot ? 1 : 0 }));
+    }));
+    this.offs.push(ev.on('mod:purchased', ({ id }) => this.session.broadcast(msg('mod', { id }))));
+    for (const p of this.session.players.values()) if (p.pid !== this.selfPid) this._remote(p.pid);
+    this.session.attach(this);
+  }
+
+  _fwd(n, p) {
+    let payload = p;
+    try { payload = JSON.parse(JSON.stringify(p ?? {})); } catch { payload = {}; }
+    this.session.broadcast(msg('ev', { n, p: payload }));
+  }
+
+  _remote(pid) {
+    let r = this.remotes.get(pid);
+    if (r) return r;
+    const self = this;
+    r = { pid, st: null, out: false, loaded: false, position: new THREE.Vector3(0, -50, 0), velocity: new THREE.Vector3(), proxy: null };
+    r.proxy = this.ctx.targets.add({
+      kind: 'player', remote: pid, position: r.position, velocity: r.velocity, radius: 0.45, height: 1.8, priority: 2,
+      get alive() { return !!(r.st && r.st.a) && !self.disposed; },
+      takeDamage: (amount, info) => this._hurtRemote(pid, amount, info),
+    });
+    this.remotes.set(pid, r);
+    return r;
+  }
+
+  _hurtRemote(pid, amount, info = {}) {
+    if (!(amount > 0)) return;
+    const from = info.point || info.attacker?.position || null;
+    const m = { a: q2(amount), ty: info.type || 'energy' };
+    if (from) { m.x = q2(from.x); m.y = q2(from.y); m.z = q2(from.z); }
+    this.session.sendTo(pid, msg('hurt', m));
+  }
+
+  onPlayerLeft(pid, name) {
+    const r = this.remotes.get(pid);
+    if (r) { this.ctx.targets.remove(r.proxy); this.remotes.delete(pid); }
+    this.avatars?.remove(pid);
+    this.readySet.delete(pid);
+    this.notify(`${name} disconnected`, 'warn');
+    this._checkReady();
+    this.checkAllOut();
+  }
+
+  // ------------------------------------------------------------ inbound
+  onMessage(pid, m) {
+    if (this.disposed || !pid) return;
+    const ctx = this.ctx;
+    switch (m.t) {
+      case 'p': {
+        const r = this._remote(pid);
+        const st = m.s; if (!st || typeof st !== 'object') return;
+        const wasOut = r.out;
+        r.st = st; r.out = !!st.out;
+        r.position.set(num(st.x), num(st.y), num(st.z));
+        r.velocity.set(num(st.vx), num(st.vy), num(st.vz));
+        this.avatars.set(pid, st, this.playerName(pid));
+        if (r.out && !wasOut) this.checkAllOut();
+        break;
+      }
+      case 'loaded': this._remote(pid).loaded = true; break;
+      case 'dmg': {
+        if (!Array.isArray(m.l)) return;
+        for (const d of m.l.slice(0, 200)) {
+          if (!Array.isArray(d)) continue;
+          const e = ctx.enemies.byId?.get(d[0]);
+          if (!e || !e.alive) continue;
+          const amount = Math.min(num(d[1]), 50000);
+          if (!(amount > 0)) continue;
+          const fl = num(d[4]);
+          ctx.enemies.damage(e, amount, {
+            type: at(DMG_TYPES, num(d[2]), 'ballistic'), part: at(HIT_PARTS, num(d[3]), 'body'),
+            headshot: !!(fl & 1), crit: !!(fl & 2), splash: !!(fl & 4), armorPierce: num(d[5]),
+            point: d.length >= 9 ? new THREE.Vector3(num(d[6]), num(d[7]), num(d[8])) : e.position.clone(),
+            source: 'remote', pid,
+          });
+        }
+        break;
+      }
+      case 'fx': {
+        if (!Array.isArray(m.l)) return;
+        const list = m.l.slice(0, 60);
+        this.fx.apply(list);
+        for (const e of list) this.fx.record(e, pid);
+        break;
+      }
+      case 'strat': {
+        const pos = new THREE.Vector3(num(m.x), num(m.y), num(m.z));
+        const dir = new THREE.Vector3(num(m.dx), 0, num(m.dz));
+        if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); else dir.normalize();
+        const res = ctx.stratagems.remoteCall?.(pid, String(m.id), pos, dir) || { ok: false, reason: 'Unavailable' };
+        this.session.sendTo(pid, msg('sack', { id: m.id, ok: res.ok, reason: res.reason || '' }));
+        if (res.ok) this.notify(`${this.playerName(pid)} called in ${res.name || m.id}`, 'info', 2);
+        break;
+      }
+      case 'buyMod': {
+        const id = String(m.id);
+        const ok = ctx.mods.canBuy(id) && ctx.mods.buy(id);
+        this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Purchase failed' }));
+        if (ok) this.notify(`${this.playerName(pid)} bought an upgrade`, 'good', 2);
+        break;
+      }
+      case 'reroll': { const ok = ctx.mods.reroll(); this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Not enough XP' })); break; }
+      case 'supply': {
+        const ok = performSupply(ctx, String(m.kind), num(m.gate, -1) | 0, pid);
+        this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Not enough Credits' }));
+        break;
+      }
+      case 'ready': this.voteReady(pid); break;
+    }
+  }
+
+  // ------------------------------------------------------------ hooks used by systems
+  /** Projectiles.spawn hook: replicate every authoritative projectile as a cosmetic one. */
+  onProjectile(p, o) { this.fx.record(this.fx.encodeProjectile(p, o)); }
+  /** Stratagems: a beacon landed (host's own or a client's request). */
+  onBeacon(pos, color, duration, exceptPid = 0) { this.fx.record(['B', q2(pos.x), q2(pos.y), q2(pos.z), color, q2(duration)], exceptPid); }
+  grant(pid, g) { this.session.sendTo(pid, msg('grant', g)); }
+  /** Host's own UI request: applies directly. */
+  request(kind, data = {}) {
+    const ctx = this.ctx;
+    if (kind === 'supply') return performSupply(ctx, data.kind, data.gate, this.selfPid);
+    if (kind === 'buyMod') return ctx.mods.buy(data.id);
+    if (kind === 'reroll') return ctx.mods.reroll();
+    return false;
+  }
+  /** Players near a point (for supply pod pickups): [{pid, local, position}] */
+  playersNear(pos, radius) {
+    const out = [];
+    const p = this.ctx.player;
+    if (p.alive && p.position.distanceTo(pos) < radius) out.push({ pid: this.selfPid, local: true, position: p.position });
+    for (const r of this.remotes.values()) if (r.st?.a && r.position.distanceTo(pos) < radius) out.push({ pid: r.pid, local: false, position: r.position });
+    return out;
+  }
+
+  voteReady(pid = this.selfPid) {
+    const st = this.ctx.waves.state;
+    if (!['pregame', 'intermission', 'between'].includes(st)) return;
+    this.readySet.add(pid);
+    if (pid !== this.selfPid) this.notify(`${this.playerName(pid)} is ready`, 'info', 1.5);
+    this._checkReady();
+  }
+  _checkReady() {
+    const need = 1 + this.remotes.size;
+    if (this.readySet.size > 0 && this.readySet.size >= need) { this.readySet.clear(); this.ctx.waves.forceReady?.(); }
+  }
+  readyInfo() { return { ready: this.readySet.size, total: 1 + this.remotes.size, self: this.readySet.has(this.selfPid) }; }
+
+  /** True when every squad member (host included) is out of reinforcements. */
+  allOut() {
+    if (!this.ctx.player.outOfLives) return false;
+    for (const r of this.remotes.values()) if (!r.out) return false;
+    return true;
+  }
+  checkAllOut() { if (!this.ctx.game.over && this.allOut()) this.ctx.game.finish(false, 'All reinforcements lost'); }
+
+  onFinish(summary) {
+    let s = summary;
+    try { s = JSON.parse(JSON.stringify(summary)); } catch { /* ignore */ }
+    this.session.broadcast(msg('over', { won: !!summary.won, reason: summary.reason, s }));
+  }
+
+  // ------------------------------------------------------------ outbound
+  update(dt) {
+    super.update(dt);
+    if (this.disposed) return;
+    const ctx = this.ctx, S = this.session;
+    if (ctx.waves.state !== this.lastWaveState) { this.lastWaveState = ctx.waves.state; this.readySet.clear(); }
+    const tm = q2(performance.now() / 1000);
+    if (this.every('e', RATE.enemies, dt)) S.broadcast(msg('s', { tm, e: ctx.enemies.netSnapshot() }));
+    if (this.every('p', RATE.players, dt)) {
+      const l = [[this.selfPid, this.ownState()]];
+      for (const r of this.remotes.values()) if (r.st) l.push([r.pid, r.st]);
+      S.broadcast(msg('ps', { l }));
+      this._flushFx();
+    }
+    if (this.every('d', RATE.deploy, dt)) S.broadcast(msg('d', { l: ctx.stratagems.netSnapshot?.() || [] }));
+    if (this.every('w', RATE.world, dt)) S.broadcast(msg('w', this._world()));
+    this._roster();
+  }
+
+  _flushFx() {
+    const items = this.fx.take();
+    if (!items.length) return;
+    let all = null;
+    for (const p of this.session.players.values()) {
+      if (p.pid === this.selfPid) continue;
+      let l;
+      if (items.some((i) => i.ex)) l = items.filter((i) => i.ex !== p.pid).map((i) => i.e);
+      else l = all || (all = items.map((i) => i.e));
+      if (l.length) this.session.sendTo(p.pid, msg('fx', { l }));
+    }
+  }
+
+  _world() {
+    const ctx = this.ctx, wv = ctx.waves, cps = ctx.chokepoints, mods = ctx.mods;
+    return {
+      st: wv.state, r: wv.round, tr: wv.totalRounds, tm: q2(wv.timer), ts: wv.toSpawn, ac: wv.aliveCount, boss: wv.isBossRound ? 1 : 0,
+      g: cps.list.map((g) => [Math.round(g.hp), Math.round(g.maxHp), g.destroyed ? 1 : 0]), ai: cps.activeIndex,
+      cr: ctx.economy.credits, xp: ctx.economy.xp, of: [...mods.offers], pu: mods.purchases,
+      rdy: [...this.readySet], ro: this.roster.map((r) => [r.pid, r.name, r.hp, r.maxHp, r.alive ? 1 : 0, r.out ? 1 : 0, r.ping, r.lives]),
+    };
+  }
+
+  _roster() {
+    const p = this.ctx.player;
+    const out = [{ pid: this.selfPid, name: this.playerName(this.selfPid), hp: Math.round(p.health), maxHp: Math.round(p.maxHealth), alive: p.alive, out: !!p.outOfLives, ping: 0, lives: p.lives, self: true }];
+    for (const r of this.remotes.values()) {
+      const st = r.st || {};
+      out.push({ pid: r.pid, name: this.playerName(r.pid), hp: num(st.hp), maxHp: num(st.mhp, 100), alive: !!st.a, out: !!st.out, ping: this.session.players.get(r.pid)?.ping || 0, lives: num(st.lv), self: false });
+    }
+    this.roster = out;
+  }
+
+  dispose() {
+    for (const off of this.offs) off();
+    this.offs = [];
+    for (const r of this.remotes.values()) this.ctx.targets.remove(r.proxy);
+    this.remotes.clear();
+    super.dispose();
+  }
+}

@@ -6,6 +6,7 @@ import { ENEMY_IDS } from '../data/enemies.js';
 import { createPlaceholderRobot } from './robots/placeholder.js';
 import { BUILDERS as INFANTRY } from './robots/infantry.js';
 import { BUILDERS as HEAVY } from './robots/heavy.js';
+import { fitLimbHitboxes } from './robots/hitboxFit.js';
 
 export const ROBOT_IDS = ENEMY_IDS;
 const BUILDERS = { ...INFANTRY, ...HEAVY };
@@ -13,7 +14,7 @@ const BUILDERS = { ...INFANTRY, ...HEAVY };
 export function createRobot(typeId) {
   const b = BUILDERS[typeId];
   if (b) {
-    try { return b(); } catch (e) { console.error(`[robots] builder for ${typeId} failed, using placeholder`, e); }
+    try { return fitLimbHitboxes(typeId, b()); } catch (e) { console.error(`[robots] builder for ${typeId} failed, using placeholder`, e); }
   }
   return createPlaceholderRobot(typeId);
 }
