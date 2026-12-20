@@ -52,6 +52,9 @@ export class WeaponSystem {
     this.pendingSlot = null; this.holsterT = 0;
     this.wallDist = 99; this._wallTick = 0;
     this.reloadKind = 'empty';
+    this.pumpAudioT = 0;
+    this.casingQueue = [];
+    this.lastCasingAt = -1;
     this._prevYaw = ctx.player?.yaw ?? 0; this._prevPitch = ctx.player?.pitch ?? 0;
     this._wasSprint = false; this._wasTac = false; this._wasGrounded = true; this._prevVy = 0;
     this._state = {}; // reused rig state object (no per-frame allocation)
@@ -90,6 +93,7 @@ export class WeaponSystem {
     this.ctx.vmCamera.add(slot.rig.root);
     slot.rig.equip?.();
     this.reloading = false;
+    this.pumpAudioT = 0;
     this.switchLeft = instant ? 0 : handlingOf(slot.def).drawTime;
     slot.charge = 0;
     this.ctx.audio?.play('equip');
@@ -115,6 +119,7 @@ export class WeaponSystem {
     if (this.reloading || d.usesHeat || s.ammo >= this.magSize() || s.reserve <= 0) return;
     this.reloading = true;
     this.inspecting = false;
+    this.pumpAudioT = 0;
     // tactical (rounds left: swap only) vs empty (adds bolt / slide release); per-shell weapons rack only when empty
     const kind = this.reloadKind = s.ammo > 0 ? 'tactical' : 'empty';
     const base = d.reloadPerShell || kind === 'empty' ? d.reloadTime : (d.reloadTimeTactical ?? d.reloadTime * 0.84);
@@ -130,6 +135,29 @@ export class WeaponSystem {
     this.time += dt;
     const canAct = player.alive && !ctx.uiOpen && input.locked && !ctx.stratagems?.menuOpen && !ctx.stratagems?.ready;
     this.cooldown -= dt; this.switchLeft -= dt; this.sprintOutLeft -= dt; this.fireBuffer -= dt;
+    // frame-ticked weapon foley (pump action cycle + brass/hull casing bounces)
+    if (this.pumpAudioT > 0) {
+      this.pumpAudioT -= dt;
+      if (this.pumpAudioT <= 0) {
+        this.pumpAudioT = 0;
+        if (player.alive && !this.reloading) {
+          ctx.audio?.play('pump', { volume: 0.75 });
+          if (this.casingQueue.length < 3) {
+            this.casingQueue.push({ t: 0.18 + Math.random() * 0.12, sound: 'shell_shotgun', vol: 0.34 + Math.random() * 0.1 });
+          }
+        }
+      }
+    }
+    if (this.casingQueue.length) {
+      for (let i = this.casingQueue.length - 1; i >= 0; i--) {
+        const item = this.casingQueue[i];
+        item.t -= dt;
+        if (item.t <= 0) {
+          ctx.audio?.play(item.sound, { volume: item.vol });
+          this.casingQueue.splice(i, 1);
+        }
+      }
+    }
     // switching (holster -> draw)
     if (canAct) {
       if (input.pressed('slot1')) this.switchTo(0);
@@ -273,6 +301,24 @@ export class WeaponSystem {
     ctx.runStats.shotsFired++;
     slot.rig.fire();
     ctx.audio?.play(WEAPON_SOUND[def.id] || 'rifle');
+    // post-shot acoustic foley: shotgun pump cycle, ejected brass casings, low-ammo mechanical tick
+    if (def.fireMode === 'pump' && slot.ammo > 0) {
+      this.pumpAudioT = 0.24;
+    } else if (def.damageType === 'ballistic' && def.id !== 'rv_magnum' && def.id !== 'sg_sawedoff') {
+      if (this.time - this.lastCasingAt >= 0.14 && this.casingQueue.length < 3) {
+        this.casingQueue.push({ t: 0.34 + Math.random() * 0.22, sound: 'shell_brass', vol: 0.28 + Math.random() * 0.14 });
+        this.lastCasingAt = this.time;
+      }
+    }
+    if (!def.usesHeat && def.damageType === 'ballistic' && slot.ammo > 0) {
+      const mag = this.magSize(slot);
+      if (mag >= 8) {
+        const lowThresh = Math.max(2, Math.ceil(mag * 0.22));
+        if (slot.ammo <= lowThresh) {
+          ctx.audio?.play('low_ammo_click', { volume: 0.18 + 0.22 * (1 - (slot.ammo - 1) / lowThresh) });
+        }
+      }
+    }
     this.fireSeq = (this.fireSeq || 0) + 1;
     ctx.events.emit('weapon:fired', { weaponId: def.id });
     player.addRecoil(def.recoil.pitch * (1 - this.adsAmount * 0.4), (Math.random() * 2 - 1) * def.recoil.yaw);
