@@ -87,7 +87,9 @@ export class NetFx {
 
   encodeProjectile(p, o) {
     return ['p', p.team === 'player' ? 1 : 0, ...V(p.position), ...V(p.velocity), q2(p.gravity || 0), idx(PROJ_VISUALS, p.visual),
-      o.color ?? 0xff4040, q2(Math.min(p.life || 5, 12)), q2(p.radius || 0.1), p.fuse != null ? q2(p.fuse) : -1];
+      o.color ?? 0xff4040, q2(Math.min(p.life || 5, 12)), q2(p.radius || 0.1), p.fuse != null ? q2(p.fuse) : -1,
+      // armory ordnance (older peers ignore the tail): homing target id + turn, sticky fuse, proximity radius
+      p.homing?.target?.id ?? -1, q2(p.homing?.turn || 0), p.stick != null ? q2(p.stick) : -1, q2(p.proximity || 0)];
   }
 
   /** Take everything recorded since the last flush. */
@@ -118,6 +120,8 @@ export class NetFx {
       case 'p': ctx.projectiles?.spawn({
         cosmetic: true, team: f[1] ? 'player' : 'enemy', position: _a.set(n(2), n(3), n(4)), velocity: _b.set(n(5), n(6), n(7)), gravity: n(8),
         visual: at(PROJ_VISUALS, n(9), 'bolt'), color: n(10), life: n(11, 3), radius: n(12, 0.1), fuse: n(13, -1) >= 0 ? n(13) : undefined, damage: 0,
+        homing: n(14, -1) >= 0 && n(15) > 0 ? { target: ctx.enemies?.byId?.get(f[14]) || null, turn: n(15) } : null,
+        stick: n(16, -1) >= 0 ? n(16) : undefined, proximity: n(17),
       }); break;
       case 'B': this.beacon(new THREE.Vector3(n(1), n(2), n(3)), n(4, 0xffcc40), n(5, 3)); break;
       case 'Z': ctx.stratagems?.addZone?.(new THREE.Vector3(n(1), n(2), n(3)), Math.min(60, Math.max(0, n(4))), Math.min(300, Math.max(0, n(6))), n(5, 0xff5a3c), ['strike', 'gas', 'smoke', 'fire', 'heal'][n(7) | 0] || 'strike', false); break;

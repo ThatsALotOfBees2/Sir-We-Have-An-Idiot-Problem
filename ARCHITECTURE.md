@@ -805,8 +805,10 @@ Models: `forge.js` archetypes (forgeRifle — rifle/bullpup/pump/bolt/energy sty
 forgeRevolver, forgeMinigun) configured per gun in `catalog.js`; registered in `models/weapons/index.js`.
 Armory thumbnails `public/ui/weapons/<id>.png` (ortho side view, 480 px/m, transparent, muzzle right).
 Placeholder sounds (`suppressed`, `bolt_cycle`, `minigun_spin` loop) are tagged `TODO(@aduracak): audio pass`.
-Known co-op gaps: projectile replicas on other peers fly straight (no homing/stick/cluster visuals; damage and
-explosions are correct since the owner simulates them); `slow` status from a client's cryo beam is not applied.
+Co-op: a client's `enemies.applyStatus` on a puppet is sent to the host (`NetClient.queueStatus` → `['s', id,
+kind, amount, dur]` inside the 'dmg' list, `STATUS_KINDS` in protocol.js, clamped on the host). Projectile
+replicas carry homing target id + turn, sticky fuse and proximity radius (tail of the NetFx 'p' entry), so every
+peer sees the same curve / stuck charge; cluster bomblets are spawned by the owner and replicate on their own.
 `scripts/smoke.mjs` step "armory: every gun…" equips every non-support gun, aims, fires, reloads, inspects.
 ## Call-in expansion (owner: STRATAGEMS) — `src/data/callins.js`, `src/data/supplies.js`, `src/game/callins/`
 18 offense + 12 supply call-ins (merged into `STRATAGEMS`, so armory / loadout / uplink pick them up) and 8 more

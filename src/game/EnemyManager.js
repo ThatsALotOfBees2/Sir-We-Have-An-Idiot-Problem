@@ -130,7 +130,8 @@ export class EnemyManager {
    * vuln: +amount damage taken; shred: -amount armour. All decay in _updateEnemy.
    */
   applyStatus(e, kind, amount, dur) {
-    if (this.puppet || !e.alive) return;
+    if (!e.alive) return;
+    if (this.puppet) { this.ctx.net?.queueStatus?.(e, kind, amount, dur); return; } // co-op client: the host applies it
     if (kind === 'slow') { if (e.isBoss) amount *= 0.4; if (!(e.slowT > 0) || amount >= e.slowAmt) e.slowAmt = amount; e.slowT = Math.max(e.slowT || 0, dur); }
     else if (kind === 'vuln') { if (!(e.vulnT > 0) || amount >= e.vulnAmt) e.vulnAmt = amount; e.vulnT = Math.max(e.vulnT || 0, dur); }
     else if (kind === 'shred') { if (!(e.shredT > 0) || amount >= e.shredAmt) e.shredAmt = amount; e.shredT = Math.max(e.shredT || 0, dur); }
