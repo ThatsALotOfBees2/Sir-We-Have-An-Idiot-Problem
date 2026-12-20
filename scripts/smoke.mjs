@@ -13,6 +13,11 @@ const out = process.argv[3] || 'shots';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+// Never hold a real pointer lock: headless Chromium keeps queueing raw pointer updates (~340/s) to a
+// locked canvas, and while the long synchronous sims below block the main thread those pile up in the
+// renderer's Blink GC heap (multi-GB, OOM-killed). Steps set ctx.input.locked by hand instead.
+const noPointerLock = () => { Element.prototype.requestPointerLock = function () { return Promise.reject(new DOMException('smoke: pointer lock disabled', 'NotAllowedError')); }; };
+await page.addInitScript(noPointerLock);
 // SwiftShader on a busy machine can take many seconds per frame (ultra, 15 robots, 14 call-ins):
 // screenshots wait for a frame, so the 30 s Playwright default is too tight.
 page.setDefaultTimeout(180000);

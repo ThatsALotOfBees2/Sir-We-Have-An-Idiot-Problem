@@ -28,6 +28,11 @@ const [VW, VH] = (flag('viewport') || '1280x720').split('x').map((n) => Math.max
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const context = await browser.newContext({ viewport: { width: VW, height: VH } });
+// Never hold a real pointer lock: headless Chromium keeps queueing raw pointer updates (~340/s) to a
+// locked canvas, and while the long synchronous sims below block the main thread those pile up in the
+// renderer's Blink GC heap (multi-GB, OOM-killed). Steps set ctx.input.locked by hand instead.
+const noPointerLock = () => { Element.prototype.requestPointerLock = function () { return Promise.reject(new DOMException('smoke: pointer lock disabled', 'NotAllowedError')); }; };
+await context.addInitScript(noPointerLock);
 const errors = [];
 const watch = (page, tag) => {
   page.on('pageerror', (e) => errors.push(`[${tag} pageerror] ${e.message}\n${e.stack}`));
