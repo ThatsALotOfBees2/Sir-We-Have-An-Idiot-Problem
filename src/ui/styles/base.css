@@ -4,7 +4,7 @@
 #ui { font-family: var(--font-ui); font-size: var(--fs-body); line-height: 1.45; color: var(--fg-1); user-select: none;
   font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
 #ui *, #ui *::before, #ui *::after { box-sizing: border-box; }
-#ui button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(#ui) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 #ui input, #ui select { font: inherit; }
 #ui p { margin: 0; }
 #ui h1, #ui h2, #ui h3, #ui h4 { margin: 0; font-weight: 700; }

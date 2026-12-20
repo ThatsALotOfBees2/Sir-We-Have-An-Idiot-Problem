@@ -146,3 +146,43 @@
 .loss .lsil { display: flex; align-items: center; gap: 14px; margin-top: auto; padding: 12px 14px; border: 1px solid var(--line-2); }
 .loss .lsil .num { font-size: 40px; color: var(--silver); display: flex; align-items: center; gap: 6px; }
 .loss .rec { font-size: 13px; color: var(--fg-2); line-height: 1.5; }
+
+/* close: 120 ms fade */
+.modal-wrap.closing { animation: wrapOut 120ms var(--ease-out) forwards; pointer-events: none; }
+.modal-wrap.closing .modal { animation: modalOut 120ms var(--ease-out) forwards; }
+@keyframes wrapOut { to { opacity: 0; } }
+@keyframes modalOut { to { opacity: 0; translate: 0 4px; } }
+.modal .rail { z-index: 1; }
+.modal .vdiv { height: 44px; align-self: center; }
+.modal .hstat .cur { display: flex; justify-content: flex-end; }
+.modal-foot .chips { flex-wrap: nowrap; overflow: hidden; }
+.modal-foot .vdiv { height: 28px; align-self: center; }
+
+/* in-UI confirm */
+.mconfirm { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(5,7,9,.55); animation: wrapIn var(--dur-base) var(--ease-out); }
+.mconfirm-box { width: 440px; padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 10px; }
+.mconfirm-box .eyebrow { display: flex; align-items: center; gap: 8px; color: var(--warning); }
+.mconfirm-box .acts { margin-top: 8px; }
+
+/* pause: quick ref columns */
+.pause .ttl.display { font-size: 70px; }
+.pause .ctl > div .key { min-width: 20px; height: 20px; }
+.pause .ctl .keys { width: 170px; }
+
+/* results: balance inside the AAR, mvp crown */
+.aar .bal { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--fg-3); }
+.aar .bal b { color: var(--fg-1); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.aar .afford { display: none; }
+.silver-card .bal b { display: flex; align-items: center; gap: 6px; }
+.sq-table .tr > span:first-child { display: flex; align-items: center; gap: 6px; }
+.sq-table .tr > span:first-child .i { color: var(--credits); }
+.res .kbt .body-s { color: var(--fg-3); }
+.res .res-stamp { position: absolute; left: 470px; top: 64px; font-size: 13px; padding: 6px 12px; border-width: 2px; }
+.res.win .res-stamp { left: 540px; }
+.tl { height: 62px; }
+.tl .mk { top: 0; } .tl .mk i { height: 30px; }
+.tl .ax { top: 44px; }
+.tl .mk.you { top: 18px; }
+.modal .btn.primary .cur, .modal .btn.primary .cur .i { color: var(--fg-inv); }
+.modal-wrap.results-wrap { background: linear-gradient(90deg, rgba(5,7,9,.9) 0, rgba(5,7,9,.72) 45%, rgba(5,7,9,.55) 65%, rgba(5,7,9,.8) 100%); }
+.sq-table .tr.th > span:not(:first-child) { letter-spacing: .1em; }
