@@ -7,6 +7,11 @@
 #ui * { box-sizing: border-box; }
 #ui button { font-family: var(--font); cursor: pointer; }
 .loading-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.loading-sub { margin-top: 14px; font: 500 12px system-ui, sans-serif; letter-spacing: .04em; text-transform: none; color: #8fa1a8; text-align: center; line-height: 1.6; }
+.loading-sub .loading-err { color: #ff8a7a; }
+.loading-help { margin-top: 10px; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.loading-help button { font: 600 12px system-ui, sans-serif; padding: 6px 12px; border-radius: 6px; border: 1px solid #3a4a50; background: #141c20; color: #dfe8ea; cursor: pointer; }
+.loading-help button:hover { border-color: var(--accent); }
 .loading-spinner { width: 42px; height: 42px; border: 3px solid #233; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

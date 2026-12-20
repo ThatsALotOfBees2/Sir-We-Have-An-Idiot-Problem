@@ -79,7 +79,58 @@ function showLoading(text) {
 }
 /** Update the loading screen's text without rebuilding it (Game.init stages). */
 function setLoadingText(text) { const t = document.querySelector('#loading .loading-text'); if (t) t.textContent = text; }
-function hideLoading() { const el = document.getElementById('loading'); if (el) el.style.display = 'none'; }
+function hideLoading() { stopLoadWatch(); const el = document.getElementById('loading'); if (el) el.style.display = 'none'; }
+
+// While a run loads: show download progress, any error and a way out, so a slow
+// connection or a GPU problem never looks like a silent hang.
+let loadWatch = null;
+function startLoadWatch() {
+  stopLoadWatch();
+  try { performance.setResourceTimingBufferSize?.(2000); } catch { /* ignore */ }
+  const t0 = performance.now();
+  let lastBytes = -1, lastChange = t0, err = null;
+  const onErr = (e) => { err = String(e?.message || e?.reason?.message || e?.reason || 'unknown error'); };
+  const onLost = (e) => { e.preventDefault?.(); err = 'the graphics driver dropped the WebGL context (out of video memory?)'; };
+  window.addEventListener('error', onErr);
+  window.addEventListener('unhandledrejection', onErr);
+  renderer.domElement.addEventListener('webglcontextlost', onLost);
+  const tick = () => {
+    const inner = document.querySelector('#loading .loading-inner');
+    if (!inner) return;
+    let sub = inner.querySelector('.loading-sub');
+    if (!sub) { sub = document.createElement('div'); sub.className = 'loading-sub'; inner.appendChild(sub); }
+    let files = 0, bytes = 0;
+    for (const r of performance.getEntriesByType('resource')) {
+      if (!r.name.includes('/assets/') || /\.(js|css)(\?|$)/.test(r.name)) continue;
+      files++; bytes += r.encodedBodySize || r.transferSize || 0;
+    }
+    const now = performance.now();
+    if (bytes !== lastBytes) { lastBytes = bytes; lastChange = now; }
+    const secs = Math.round((now - t0) / 1000), still = Math.round((now - lastChange) / 1000);
+    const lines = [`${(bytes / 1e6).toFixed(1)} MB downloaded · ${files} files · ${secs} s`];
+    if (still >= 8 && secs >= 12) lines.push(`no new data for ${still} s`);
+    if (err) lines.push(`<span class="loading-err">Error: ${err.replace(/[<>&]/g, '')}</span>`);
+    const slow = secs >= 30 || err;
+    sub.innerHTML = lines.join('<br>') + (slow ? '<div class="loading-help">Taking too long? <button type="button" data-act="low">Reload on low graphics</button> <button type="button" data-act="menu">Reload page</button></div>' : '');
+    if (slow && !sub.dataset.wired) {
+      sub.dataset.wired = '1';
+      sub.addEventListener('click', (e) => {
+        const act = e.target?.dataset?.act; if (!act) return;
+        if (act === 'low') { profile.settings.quality = 'low'; saveProfile(); }
+        location.reload();
+      });
+    }
+  };
+  const iv = setInterval(tick, 500);
+  loadWatch = () => {
+    clearInterval(iv);
+    window.removeEventListener('error', onErr);
+    window.removeEventListener('unhandledrejection', onErr);
+    renderer.domElement.removeEventListener('webglcontextlost', onLost);
+    document.querySelector('#loading .loading-sub')?.remove();
+  };
+}
+function stopLoadWatch() { loadWatch?.(); loadWatch = null; }
 
 function clearUI() { uiRoot.innerHTML = ''; }
 
@@ -105,6 +156,7 @@ async function startGame(loadout, debug = {}, net = null) {
   current = null;
   clearUI();
   showLoading('Deploying to the front line…');
+  startLoadWatch();
   // start the map's texture/HDRI downloads right away (buildWorld awaits the same cached promises)
   try { const md = MAPS[loadout.map] || MAPS.rust_canyon; preloadMapAssets(md, resolveQuality(profile.settings.quality, renderer, profile.settings)); } catch { /* optional */ }
   // let the loading screen paint
