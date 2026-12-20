@@ -244,6 +244,19 @@ const gun = firearm;
 
 // ================================================================== weapons (14)
 const WEAPONS = {
+  // SR-8 Wraith — suppressed subsonic rifle: muffled cough + action clack, almost no tail
+  // TODO(@aduracak): audio pass
+  suppressed: {
+    dur: 0.42,
+    build(s, o) {
+      const b = bus(s, o, 1.2, 0.06, 0.4, 7);
+      nz(s, b, 0, { kind: 'pink', type: 'lowpass', f: 1500, f1: 520, q: 0.7, a: 0.0012, d: 0.07, v: 0.95 });
+      nz(s, b, 0, { kind: 'white', type: 'bandpass', f: 2600, q: 1.1, a: 0.0006, d: 0.018, v: 0.4 });
+      thump(s, b, 0, 150, 60, 0.07, 0.62);
+      metal(s, b, 0.012, 2300, 0.03, 0.42, [1, 1.7, 2.8], 0.03, 24);
+      metal(s, b, 0.05, 1700, 0.035, 0.3, [1, 1.62, 2.6], 0.03, 22);
+    },
+  },
   // AR-7 Warden — crisp 5.56mm NATO assault rifle
   rifle: {
     dur: 1.15,
@@ -516,6 +529,21 @@ const WEAPONS = {
 
 // ================================================================== gun mechanics & foley
 const GUNMECH = {
+  // bolt-action cycle: lift, pull back (case out), push forward, lock down
+  // TODO(@aduracak): audio pass
+  bolt_cycle: {
+    dur: 0.62,
+    build(s, o) {
+      const b = bus(s, o, 1.2, 0.08, 0.4, 8);
+      metal(s, b, 0, 2400, 0.03, 0.5, [1, 1.7, 2.75], 0.03, 24);
+      nz(s, b, 0.05, { kind: 'grit', type: 'bandpass', f: 1700, f1: 2500, q: 1.5, a: 0.01, hold: 0.05, d: 0.03, v: 0.55 });
+      metal(s, b, 0.12, 1600, 0.04, 0.55, [1, 1.62, 2.55, 3.85], 0.03, 24);
+      nz(s, b, 0.24, { kind: 'grit', type: 'bandpass', f: 2100, f1: 1500, q: 1.5, a: 0.008, hold: 0.045, d: 0.03, v: 0.55 });
+      thump(s, b, 0.32, 330, 140, 0.04, 0.5);
+      metal(s, b, 0.32, 2050, 0.05, 0.7, [1, 1.74, 2.86, 4.3], 0.028, 28);
+      metal(s, b, 0.4, 2700, 0.03, 0.45, [1, 1.66, 2.8], 0.03, 26);
+    },
+  },
   railgun_charge: {
     dur: 1.4, cat: 'weapon', level: 0.58, variants: 1,
     build(s, o) {
@@ -1901,6 +1929,20 @@ const GAME = {
 // ================================================================== loops (seamless)
 // All periodic components use exact integer multiples of 1/dur so loop seams stay phase-coherent.
 const LOOPS = {
+  // MG-120 Reaper barrel spin (pitch/volume driven by spin speed)
+  // TODO(@aduracak): audio pass
+  minigun_spin: {
+    dur: 2, loop: true, level: 0.5, ref: 6,
+    build(s, o, T) {
+      const b = bus(s, o, 1.4);
+      const whine = s.mix(s.osc('sawtooth', 240, 0, T), s.osc('square', 360, 0, T));
+      const am = s.gain(0.5);
+      s.chain(s.osc('sine', 40, 0, T), s.gain(0.3), am.gain);
+      s.chain(whine, s.bq('bandpass', 1200, 1.8), am, s.gain(0.4), b);
+      s.chain(s.osc('sine', 1920, 0, T), s.gain(0.05), b);
+      s.chain(s.noise('pink', 0, T), s.bq('bandpass', 2600, 1.1), s.gain(0.22), b);
+    },
+  },
   drone_buzz: {
     dur: 2, loop: true, level: 0.46, ref: 6,
     build(s, o, T) {
