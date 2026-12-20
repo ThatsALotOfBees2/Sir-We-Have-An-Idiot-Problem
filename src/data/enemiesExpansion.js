@@ -43,7 +43,7 @@ export const ENEMIES_EXPANSION = {
   nibbler: {
     id: 'nibbler', name: 'Nibbler', role: 'Swarmer',
     desc: 'Knee-high three-legged scrap biters that arrive in packs of four. One burst each.',
-    hp: 35, armor: 0, speed: 6.4, radius: 0.35, height: 0.6,
+    hp: 35, armor: 0, speed: 6.4, radius: 0.4, height: 0.6,
     threat: 0.45, weight: 6, minRound: 1, xp: 1, credits: 2, pack: 4,
     targets: 'any', aggroRange: 10,
     attack: { type: 'melee', damage: 5, range: 1.1, cooldown: 0.7, windup: 0.12, lunge: true },
@@ -68,7 +68,7 @@ export const ENEMIES_EXPANSION = {
   pouncer: {
     id: 'pouncer', name: 'Pouncer', role: 'Leaper',
     desc: 'Spring-legged hunter. Crouches, then leaps up to 14 m onto you or a turret.',
-    hp: 90, armor: 0, speed: 4.2, radius: 0.5, height: 1.1,
+    hp: 90, armor: 0, speed: 4.2, radius: 0.6, height: 1.1,
     threat: 2, weight: 5, minRound: 3, xp: 6, credits: 8,
     targets: 'any', aggroRange: 22,
     attack: { type: 'melee', damage: 10, range: 1.5, cooldown: 0.8, windup: 0.2 },
@@ -77,7 +77,7 @@ export const ENEMIES_EXPANSION = {
   razorback: {
     id: 'razorback', name: 'Razorback', role: 'Elite Runner',
     desc: 'Veteran Skitter with a bladed spine and armour plates. Leaps the last few metres.',
-    hp: 160, armor: 0.25, speed: 9.0, radius: 0.55, height: 1.0,
+    hp: 160, armor: 0.25, speed: 9.0, radius: 0.6, height: 1.0,
     threat: 3, weight: 3, minRound: 14, xp: 10, credits: 13,
     targets: 'player', aggroRange: 70,
     attack: { type: 'melee', damage: 16, range: 1.4, cooldown: 0.55, windup: 0.12, lunge: true },
@@ -86,7 +86,7 @@ export const ENEMIES_EXPANSION = {
   hydra: {
     id: 'hydra', name: 'Hydra', role: 'Regenerator',
     desc: 'Self-repairing nanite hulk. Splits into two Splitters when it finally breaks. Burst it down.',
-    hp: 900, armor: 0.3, speed: 2.8, radius: 0.9, height: 1.8,
+    hp: 900, armor: 0.3, speed: 2.8, radius: 1.0, height: 1.8,
     threat: 8, weight: 1.5, minRound: 22, xp: 30, credits: 34, maxAlive: 3,
     targets: 'gate', aggroRange: 10,
     attack: { type: 'melee', damage: 40, range: 2, cooldown: 1.3, windup: 0.4 },
