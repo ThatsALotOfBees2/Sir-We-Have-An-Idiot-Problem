@@ -13,6 +13,7 @@
 // flying:     hovers at `hoverHeight`, ignores gates and barricades.
 
 import { ENEMIES_EXPANSION } from './enemiesExpansion.js';
+import { ENEMIES_BOSSES } from './bosses.js';
 
 export const ENEMIES = {
   scrapper: {
@@ -147,6 +148,8 @@ export const ENEMIES = {
 
 // expansion roster (data/enemiesExpansion.js) appended after the originals: co-op type indices stay stable
 Object.assign(ENEMIES, ENEMIES_EXPANSION);
+// boss expansion (data/bosses.js) after that: set-piece bosses, mini-bosses and their summoned parts
+Object.assign(ENEMIES, ENEMIES_BOSSES);
 
 export const ENEMY_IDS = Object.keys(ENEMIES);
 export const REGULAR_ENEMY_IDS = ENEMY_IDS.filter((id) => !ENEMIES[id].boss && !ENEMIES[id].summonOnly);
