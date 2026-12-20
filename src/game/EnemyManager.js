@@ -710,6 +710,7 @@ export class EnemyManager {
           if (target.kind === 'player' && !this._los(e, target, false)) { e.secondaryCd = 1; return; }
           for (let i = 0; i < sec.count; i++) setTimeout(() => { if (e.alive && target.alive) this._lob(e, target, { damage: sec.damage, splashRadius: sec.splashRadius, projectileSpeed: 30, visual: 'rocket', color: 0xff8030 }, 3); }, i * 140);
           ctx.audio?.play('robot_cannon', { position: e.position, pitch: 1.4 });
+          e.rig.summon?.();
         } else {
           e.rig.attack?.(); e.atkSeq++;
           ctx.projectiles.explode(e.position.clone().addScaledVector(_dir.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), Math.min(3, sec.range * 0.6)), sec.splashRadius, sec.damage * this._dm(e), { team: 'enemy', color: 0xffa040 });

@@ -351,7 +351,7 @@ export const ENEMIES_EXPANSION = {
   sweeper: {
     id: 'sweeper', name: 'Scythe', role: 'Laser Sweeper',
     desc: 'Sweeps a cutting laser across a 70° arc. Duck behind cover or a gate shield.',
-    hp: 320, armor: 0.25, speed: 2.6, radius: 0.7, height: 2.3,
+    hp: 320, armor: 0.25, speed: 2.6, radius: 0.7, height: 2.4,
     threat: 5, weight: 2, minRound: 12, xp: 18, credits: 22, maxAlive: 3,
     targets: 'any', aggroRange: 35, preferredRange: 20,
     attack: { type: 'sweep', damage: 9, range: 35, arc: 1.2, tick: 0.1, duration: 1.6, cooldown: 5, windup: 0.8, color: 0xff3010 },
@@ -404,7 +404,7 @@ export const ENEMIES_EXPANSION = {
   tempest: {
     id: 'tempest', name: 'Tempest', role: 'Elite Gunner',
     desc: 'Veteran Hailstorm with twin rotary cannons and a shoulder rocket pod.',
-    hp: 1100, armor: 0.45, speed: 2.2, radius: 0.9, height: 2.5,
+    hp: 1100, armor: 0.45, speed: 2.2, radius: 0.9, height: 2.6,
     threat: 10, weight: 1.5, minRound: 24, xp: 40, credits: 45,
     targets: 'any', aggroRange: 40, preferredRange: 22,
     attack: { type: 'projectile', damage: 8, range: 40, cooldown: 3.5, windup: 1.2, burst: 30, burstGap: 0.05, projectileSpeed: 60, spread: 0.06, visual: 'bolt', color: C.amber },
