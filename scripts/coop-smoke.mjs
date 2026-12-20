@@ -189,12 +189,17 @@ await step('every robot type mirrors on the client (models, modes, attacks, dome
     return ids;
   });
   await until(B, (n) => window.__GAME__.ctx.enemies.list.length >= n, ids.length, 20000, 'all puppets on client');
-  // watch the client for a while: which modes / attack one-shots / overlays show up on puppets
-  const seen = await B.evaluate(async () => {
+  // host: drive ~12 s of fixed 60 Hz sim in small chunks (SwiftShader wall-clock frames are far too slow),
+  // yielding between chunks so snapshots reach the client; meanwhile watch the client puppets
+  const drive = A.evaluate(async () => {
+    const G = window.__GAME__.ctx.game;
+    for (let k = 0; k < 48; k++) { for (let i = 0; i < 15; i++) G.update(1 / 60); await new Promise((r) => setTimeout(r, 120)); }
+  });
+  const seenP = B.evaluate(async () => {
     const ctx = window.__GAME__.ctx, modes = new Set(), types = new Set(), atk = new Set(), states = new Set();
     const seq = new Map();
     const t0 = performance.now();
-    while (performance.now() - t0 < 9000) {
+    while (performance.now() - t0 < 9000 || !window.__DRIVE_DONE__) {
       for (const e of ctx.enemies.list) {
         types.add(e.typeId); states.add(e.anim.state);
         if (e.anim.mode) modes.add(e.anim.mode);
@@ -206,6 +211,9 @@ await step('every robot type mirrors on the client (models, modes, attacks, dome
     return { types: [...types], modes: [...modes], atk: [...atk], states: [...states], domes, holo: ctx.enemies.list.filter((e) => e.holo).length,
       placeholders: ctx.enemies.list.filter((e) => e.rig.placeholder).map((e) => e.typeId) };
   });
+  await drive;
+  await B.evaluate(() => { window.__DRIVE_DONE__ = true; });
+  const seen = await seenP;
   console.log('     client', JSON.stringify({ types: seen.types.length, modes: seen.modes, attackers: seen.atk.length, states: seen.states, domes: seen.domes, holo: seen.holo }));
   for (const id of ids) assert(seen.types.includes(id), `no puppet of ${id} on the client`);
   assert(!seen.placeholders.length, `placeholder puppets: ${seen.placeholders.join(',')}`);
