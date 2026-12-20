@@ -265,6 +265,8 @@ export function createAudio() {
       if (ac.state !== 'running') ac.resume().then(resumeWanted, () => {});
       else resumeWanted();
     },
+    /** Current bus volumes {master, music, sfx, ui, announcer} (0..1). */
+    getVolumes() { return { ...vols }; },
     setVolumes(v = {}) {
       for (const k of ['master', 'music', 'sfx', 'ui', 'announcer']) if (typeof v[k] === 'number' && isFinite(v[k])) vols[k] = Math.max(0, Math.min(1, v[k]));
       if (!N) return;

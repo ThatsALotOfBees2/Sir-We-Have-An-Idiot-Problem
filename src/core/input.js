@@ -81,6 +81,38 @@ export function bindingSlots(id, overrides = {}) {
 }
 applyBindings();
 
+/**
+ * Keys bound to more than one action of the same context (ACTIONS[].ctx).
+ * Returns [{code, ctx, users: [{id, slot}]}]. Fixed keys (Esc = pause) count too.
+ */
+export function findConflicts(overrides = {}) {
+  const seen = new Map();
+  for (const a of ACTIONS) {
+    const slots = bindingSlots(a.id, overrides);
+    // the uplink key is held while the code keys are read: it collides with both contexts
+    const ctxs = a.id === 'stratagem' ? [a.ctx, 'uplink'] : [a.ctx];
+    slots.forEach((code, slot) => {
+      if (!code) return;
+      for (const cx of ctxs) {
+        const k = cx + '|' + code;
+        if (!seen.has(k)) seen.set(k, { code, ctx: cx, users: [] });
+        if (!seen.get(k).users.some((u) => u.id === a.id)) seen.get(k).users.push({ id: a.id, slot });
+      }
+    });
+    for (const f of a.fixed || []) {
+      const k = a.ctx + '|' + f;
+      if (!seen.has(k)) seen.set(k, { code: f, ctx: a.ctx, users: [] });
+      if (!seen.get(k).users.some((u) => u.id === a.id)) seen.get(k).users.push({ id: a.id, slot: -1 });
+    }
+  }
+  return [...seen.values()].filter((c) => c.users.length > 1);
+}
+/** Actions the game can't be played without; Settings warns when one has no key at all. */
+export const ESSENTIAL_ACTIONS = ['forward', 'back', 'left', 'right', 'fire', 'aim', 'reload', 'interact', 'stratagem', 'stratUp', 'stratDown', 'stratLeft', 'stratRight', 'intermission', 'slot1', 'slot2'];
+export function findUnbound(overrides = {}) {
+  return ESSENTIAL_ACTIONS.filter((id) => !bindingSlots(id, overrides).some(Boolean));
+}
+
 const KEY_NAMES = {
   Space: 'Space', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl',
   AltLeft: 'L-Alt', AltRight: 'R-Alt', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab', Backspace: 'Bksp', CapsLock: 'Caps',
@@ -123,7 +155,9 @@ export class Input {
     };
     this._ku = (e) => { this.down.delete(e.code); this.justReleased.add(e.code); this._latch(e.code, false); };
     this._md = (e) => { const c = 'Mouse' + e.button; this.down.add(c); this.justPressed.add(c); this._latch(c, true); };
-    this._mu = (e) => { const c = 'Mouse' + e.button; this.down.delete(c); this.justReleased.add(c); this._latch(c, false); };
+    this._mu = (e) => { const c = 'Mouse' + e.button; this.down.delete(c); this.justReleased.add(c); this._latch(c, false); if (e.button > 2 && this.locked) e.preventDefault(); };
+    // Mouse 4/5 can be bound: don't let them navigate the browser back/forward mid-run
+    this._aux = (e) => { if (e.button > 2 && this.locked) e.preventDefault(); };
     // Mouse look. Chrome's pointer lock sometimes reports a huge bogus delta
     // (notably the first events after locking, or when the OS cursor warps);
     // those cause the "camera snaps/stutters" feel, so drop them.
@@ -152,6 +186,7 @@ export class Input {
     window.addEventListener('keyup', this._ku);
     window.addEventListener('mousedown', this._md);
     window.addEventListener('mouseup', this._mu);
+    window.addEventListener('auxclick', this._aux);
     window.addEventListener('mousemove', this._mm);
     window.addEventListener('wheel', this._wh, { passive: true });
     window.addEventListener('blur', this._blur);
@@ -218,6 +253,7 @@ export class Input {
     window.removeEventListener('keyup', this._ku);
     window.removeEventListener('mousedown', this._md);
     window.removeEventListener('mouseup', this._mu);
+    window.removeEventListener('auxclick', this._aux);
     window.removeEventListener('mousemove', this._mm);
     window.removeEventListener('wheel', this._wh);
     window.removeEventListener('blur', this._blur);

@@ -34,7 +34,9 @@ export const DEFAULT_SETTINGS = {
   gfxDynRes: 'preset',  // 'preset'|'on'|'off'
   gfxParticles: 'preset', // 'preset'|'low'|'medium'|'high'  (q.particleScale)
   gfxFoliage: 'preset',   // 'preset'|'low'|'medium'|'high'  (q.grassDensity / detailDensity)
-  gfxTextures: 'preset',  // 'preset'|'low'|'high'           (q.texRes / anisotropy; next deploy)
+  gfxTextures: 'preset',  // 'preset'|'low'|'medium'|'high' (q.texRes / anisotropy; next deploy)
+  gfxGrade: 'preset',     // 'preset'|'on'|'off' colour grading
+  gfxCamFx: 'preset',     // 'preset'|'on'|'off' camera effects master switch
   gfxBrightness: 0,     // exposure offset in stops, -1..1
   fxVignette: true, fxGrain: true, fxChroma: true, // camera effects
   fpsLimit: 0,          // 0 = display refresh, else 30/60/120/144 (main loop)
@@ -106,9 +108,15 @@ export function saveProfile() {
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch (e) { console.warn('[save] failed', e); }
 }
 
+/** Reset progress (silver, unlocks, loadout, stats). Settings and callsign are kept (same object). */
 export function resetProfile() {
   const d = defaults();
-  if (profile) { for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, d); } else profile = d;
+  if (profile) {
+    const keep = { settings: profile.settings, netName: profile.netName };
+    for (const k of Object.keys(profile)) delete profile[k];
+    Object.assign(profile, d, { settings: keep.settings });
+    if (keep.netName) profile.netName = keep.netName;
+  } else profile = d;
   saveProfile();
   return profile;
 }
@@ -175,6 +183,11 @@ function migrateSettings(s, raw) {
     s.gfxVersion = 2;
   }
   if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(s.quality)) s.quality = 'auto';
+  // a value of the wrong type (hand-edited / older builds) falls back to the default
+  for (const [k, d] of Object.entries(DEFAULT_SETTINGS)) {
+    if (d === null || typeof d === 'object') continue;
+    if (typeof s[k] !== typeof d || (typeof d === 'number' && !isFinite(s[k]))) s[k] = d;
+  }
   s.bindings = s.bindings && typeof s.bindings === 'object' && !Array.isArray(s.bindings) ? { ...s.bindings } : {};
   return s;
 }
