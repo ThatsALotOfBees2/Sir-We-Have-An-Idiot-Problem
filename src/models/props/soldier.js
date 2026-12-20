@@ -1,14 +1,14 @@
 // Co-op squad-mate (PROP_FACTORIES.soldier, used by src/net/Avatars.js). ~1.8 m, faces +Z, origin at the feet.
 // Rig: { root, update(dt, s), setWeapon(weaponId), fire(), dispose(), ready }
 //   s = {speed, moving, moveYaw?, aimPitch, firing, crouch, dead, time, sprint, tacSprint, slide, air, moveState}
-// Returns at once with the procedural trooper (soldierProc.js) visible, then swaps in a realistic Microsoft
+// Default: the procedural robot trooper (soldierProc.js). With ?models=real it swaps in a realistic Microsoft
 // Rocketbox soldier (src/models/player/soldierRig.js: AnimationMixer state machine + aim / arm / finger IK)
-// when its GLB + baked clips load. Stays procedural on load failure or with ?models=proc.
+// once its GLB + baked clips load; stays procedural on load failure.
 // opts.variant: 'a' | 'b' | number (parity) picks the soldier model; default alternates per instance.
 import * as THREE from 'three';
 import { haloSprite } from './kit.js';
 import { procSoldier } from './soldierProc.js';
-import { loadSoldier, loadAnims, playerModelsEnabled } from '../player/assets.js';
+import { loadSoldier, loadAnims, soldierModelsEnabled } from '../player/assets.js';
 import { createSoldierRig } from '../player/soldierRig.js';
 
 let counter = 0;
@@ -34,7 +34,7 @@ export function soldier(opts = {}) {
     });
   }
 
-  const ready = !playerModelsEnabled() ? Promise.resolve(false) : Promise.all([loadSoldier(variant), loadAnims()]).then(([tpl, clips]) => {
+  const ready = !soldierModelsEnabled() ? Promise.resolve(false) : Promise.all([loadSoldier(variant), loadAnims()]).then(([tpl, clips]) => {
     if (disposed || !tpl?.scene || !clips?.length) return false;
     try {
       real = createSoldierRig(tpl.scene, clips, { flash: haloSprite('trooperFlash', 0xffc070, 2.2, 0.35) });

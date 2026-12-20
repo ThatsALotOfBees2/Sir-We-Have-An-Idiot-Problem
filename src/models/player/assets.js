@@ -6,6 +6,7 @@
 //   loadArms() -> Promise<{scene}|null>                              first-person arms (skinned, arms-only)
 //   loadAnims() -> Promise<THREE.AnimationClip[]|null>               clips baked onto the Rocketbox rig
 //   playerModelsEnabled() -> bool                                    ?models=proc (or localStorage) turns them off
+//   soldierModelsEnabled() -> bool                                   realistic squad-mates, opt-in with ?models=real
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -26,6 +27,16 @@ export function playerModelsEnabled() {
   try { v = v || localStorage.getItem('swhaip.models'); } catch { /* no storage */ }
   flag = v !== 'proc';
   return flag;
+}
+
+/** Realistic third-person soldiers: off by default (squad-mates use the procedural robot trooper).
+ *  Opt in with `?models=real` (or localStorage swhaip.models = 'real'). */
+export function soldierModelsEnabled() {
+  if (!playerModelsEnabled()) return false;
+  let v = null;
+  try { v = new URLSearchParams(location.search).get('models'); } catch { /* no location */ }
+  try { v = v || localStorage.getItem('swhaip.models'); } catch { /* no storage */ }
+  return v === 'real';
 }
 
 let loader = null;
