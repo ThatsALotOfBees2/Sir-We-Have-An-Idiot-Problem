@@ -31,6 +31,7 @@ import { PauseMenu } from '../ui/PauseMenu.js';
 import { ResultsUI } from '../ui/ResultsUI.js';
 import { SquadHUD } from '../net/SquadHUD.js';
 import { Minimap } from '../ui/Minimap.js';
+import { payAll, walletFor } from '../net/wallets.js';
 
 const QUALITY = {
   low:    { pixelRatio: 0.75, shadows: false, shadowSize: 512,  bloom: false },
@@ -183,11 +184,11 @@ export class Game {
   _makeEconomy(ctx) {
     const ev = () => ctx.events;
     if (ctx.net?.isClient) {
-      // co-op client: team credits/XP live on the host; this mirrors them (netSet).
+      // co-op client: this player's own wallet lives on the host (net/wallets.js); this mirrors it (netSet).
       return {
         credits: BALANCE.startCredits, xp: BALANCE.startXp,
         addCredits() {}, addXp() {},
-        spendCredits() { console.warn('[economy] client cannot spend team credits directly'); return false; },
+        spendCredits() { console.warn('[economy] client wallet is host-authoritative; send a request'); return false; },
         spendXp() { return false; },
         netSet(credits, xp) {
           if (credits !== this.credits) { const d = credits - this.credits; this.credits = credits; if (d > 0) ctx.runStats.creditsEarned += d; ev().emit('credits:changed', { credits, delta: d, reason: 'net' }); }
@@ -230,8 +231,8 @@ export class Game {
       if (headshot) ctx.runStats.headshots++;
       ctx.runStats.killsByType[def.id] = (ctx.runStats.killsByType[def.id] || 0) + 1;
       if (def.boss) ctx.runStats.bossesKilled++;
-      ctx.economy.addCredits(def.credits * s.creditGainMult, 'kill');
-      ctx.economy.addXp(def.xp * s.xpGainMult, 'kill');
+      // co-op: every squad member's own wallet gets the full reward (host pays the client wallets)
+      payAll(ctx, def.credits * s.creditGainMult, def.xp * s.xpGainMult, 'kill');
       if (s.healOnKill > 0 && source !== 'remote') ctx.player.heal(s.healOnKill); // co-op: clients heal themselves
     });
     ev.on('enemy:damaged', ({ amount }) => { ctx.runStats.damageDealt += amount; });
@@ -348,6 +349,7 @@ export class Game {
       const st = { ...rs, ...(remoteSummary.stats || {}) };
       // personal accuracy stats stay the client's own
       st.shotsFired = rs.shotsFired; st.shotsHit = rs.shotsHit;
+      st.creditsEarned = rs.creditsEarned; st.xpEarned = rs.xpEarned; // own wallet's income
       summary = {
         mapId: this.mapDef.id, mapName: this.mapDef.name, won, reason, silver: Math.max(0, Math.round(+remoteSummary.silver || 0)),
         roundsCleared: +remoteSummary.roundsCleared || 0, totalRounds: this.mapDef.rounds, kills: +remoteSummary.kills || 0,
@@ -415,8 +417,10 @@ export class Game {
       ctx, game,
       spawn(type, n = 1, opts = {}) { const out = []; for (let i = 0; i < n; i++) out.push(ctx.enemies.spawn(type, opts)); return out; },
       killAll() { for (const e of [...ctx.enemies.list]) ctx.enemies.damage(e, 1e9, { type: 'energy', source: 'debug' }); },
-      credits(n = 1000) { ctx.economy.addCredits(n, 'debug'); },
-      xp(n = 1000) { ctx.economy.addXp(n, 'debug'); },
+      // pid (co-op host only): pay that squad member's wallet instead of the local one
+      credits(n = 1000, pid = 0) { walletFor(ctx, pid)?.addCredits(n, 'debug'); },
+      xp(n = 1000, pid = 0) { walletFor(ctx, pid)?.addXp(n, 'debug'); },
+      wallet(pid = 0) { const w = walletFor(ctx, pid); return w ? { credits: w.credits, xp: w.xp } : null; },
       god(on = true) { ctx.player.god = on; },
       timeScale(s = 1) { ctx.time.scale = s; },
       round(n) { ctx.waves.setRound?.(n); },

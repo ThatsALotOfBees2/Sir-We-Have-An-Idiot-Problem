@@ -10,7 +10,7 @@ export class IntermissionUI extends Modal {
   }
   render() {
     const ctx = this.ctx, cps = ctx.chokepoints, eco = ctx.economy, w = ctx.weapons, p = ctx.player;
-    this.el.innerHTML = `<div class="row"><div><h2 class="title-font">Supply Panel</h2><div class="sub timer"></div></div><div class="spacer"></div><div class="credits" style="font-size:22px">${eco.credits}</div></div>`;
+    this.el.innerHTML = `<div class="row"><div><h2 class="title-font">Supply Panel</h2><div class="sub timer"></div></div><div class="spacer"></div>${ctx.net ? '<div class="tag" style="margin-right:8px">Your Credits</div>' : ''}<div class="credits" style="font-size:22px">${eco.credits}</div></div>`;
     const grid = document.createElement('div');
     grid.className = 'grid'; grid.style.gridTemplateColumns = 'repeat(5, 1fr)';
     for (const g of cps.list) {
@@ -58,7 +58,7 @@ export class IntermissionUI extends Modal {
   }
   tick() {
     const wv = this.ctx.waves, ctx = this.ctx;
-    // co-op: team credits / gates / ready count change remotely -> re-render when they do
+    // co-op: own credits (host-side wallet) / gates / ready count change remotely -> re-render when they do
     if (ctx.net) {
       const ri = ctx.net.readyInfo?.() || {};
       const sig = `${ctx.economy.credits}|${ctx.chokepoints.list.map((g) => Math.round(g.hp / g.maxHp * 100) + (g.destroyed ? 'x' : '')).join()}|${ctx.player.lives}|${ctx.weapons.grenades}|${ri.ready}/${ri.total}`;

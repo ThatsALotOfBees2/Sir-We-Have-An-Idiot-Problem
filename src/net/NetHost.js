@@ -4,7 +4,9 @@
 // Out (host -> clients):
 //   's'  enemies snapshot @15Hz   {tm, e:[[...EnemyManager.netEncode]]}
 //   'ps' player states @20Hz      {l:[[pid, state]]}
-//   'w'  world/round/economy @5Hz {st, r, tr, tm, ts, ac, g:[[hp,max,dead]], ai, cr, xp, of, pu, rdy, ro}
+//   'w'  world/round @5Hz         {st, r, tr, tm, ts, ac, g:[[hp,max,dead]], ai, of, pu, rdy, ro}
+//                                 ro rows: [pid, name, hp, maxHp, alive, out, ping, lives, credits, xp]
+//   'wal' that client's own wallet {cr, xp}            (sent when it changes; see wallets.js)
 //   'd'  deployables @10Hz        {l:[[...]]}
 //   'fx' cosmetic batch @20Hz     {l:[...]}            (see NetFx)
 //   'ev' forwarded event          {n, p}
@@ -16,10 +18,15 @@
 //   'rq'  request answer          {ok, text}
 //   'over' run finished           {won, reason, s}
 // In (client -> host): 'p' state, 'dmg' {l}, 'fx' {l}, 'strat', 'buyMod', 'reroll', 'supply', 'ready', 'loaded'
+// Wallets: every player has their own Credits / XP (host: ctx.economy, clients:
+// r.wallet here). Kill income is paid in full to every wallet; each request is
+// validated against and paid from the requesting player's wallet.
 import * as THREE from 'three';
 import { NetGame } from './NetGame.js';
 import { msg, num, q2, RATE, DMG_TYPES, HIT_PARTS, at } from './protocol.js';
 import { performSupply } from './supply.js';
+import { RemoteWallet } from './wallets.js';
+import { MODIFIERS } from '../data/modifiers.js';
 
 const FWD_EVENTS = ['announce', 'round:start', 'round:end', 'intermission:start', 'intermission:end', 'pregame:start'];
 
@@ -43,6 +50,7 @@ export class NetHost extends NetGame {
       this.session.broadcast(msg('k', { id: enemy.id, by: pid || 0, hs: headshot ? 1 : 0 }));
     }));
     this.offs.push(ev.on('mod:purchased', ({ id }) => this.session.broadcast(msg('mod', { id }))));
+    this.offs.push(ev.on('mod:bought', ({ id, pid }) => this._announceMod(pid || this.selfPid, id)));
     for (const p of this.session.players.values()) if (p.pid !== this.selfPid) this._remote(p.pid);
     this.session.attach(this);
   }
@@ -57,7 +65,7 @@ export class NetHost extends NetGame {
     let r = this.remotes.get(pid);
     if (r) return r;
     const self = this;
-    r = { pid, st: null, out: false, loaded: false, position: new THREE.Vector3(0, -50, 0), velocity: new THREE.Vector3(), proxy: null };
+    r = { pid, st: null, out: false, loaded: false, position: new THREE.Vector3(0, -50, 0), velocity: new THREE.Vector3(), proxy: null, wallet: new RemoteWallet() };
     r.proxy = this.ctx.targets.add({
       kind: 'player', remote: pid, position: r.position, velocity: r.velocity, radius: 0.45, height: 1.8, priority: 2,
       get alive() { return !!(r.st && r.st.a) && !self.disposed; },
@@ -77,7 +85,8 @@ export class NetHost extends NetGame {
 
   onPlayerLeft(pid, name) {
     const r = this.remotes.get(pid);
-    if (r) { this.ctx.targets.remove(r.proxy); this.remotes.delete(pid); }
+    if (r) { this.ctx.targets.remove(r.proxy); this.remotes.delete(pid); } // drops their wallet too
+    if (this.ctx.stratagems?.remoteCooldowns) delete this.ctx.stratagems.remoteCooldowns[pid];
     this.avatars?.remove(pid);
     this.readySet.delete(pid);
     this.notify(`${name} disconnected`, 'warn');
@@ -87,7 +96,8 @@ export class NetHost extends NetGame {
 
   // ------------------------------------------------------------ inbound
   onMessage(pid, m) {
-    if (this.disposed || !pid) return;
+    // a straggler message from a player who already left must not re-create their (dropped) wallet / proxy
+    if (this.disposed || !pid || !this.session.players.has(pid)) return;
     const ctx = this.ctx;
     switch (m.t) {
       case 'p': {
@@ -132,20 +142,23 @@ export class NetHost extends NetGame {
         const dir = new THREE.Vector3(num(m.dx), 0, num(m.dz));
         if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); else dir.normalize();
         const res = ctx.stratagems.remoteCall?.(pid, String(m.id), pos, dir) || { ok: false, reason: 'Unavailable' };
+        this._sendWallet(pid);
         this.session.sendTo(pid, msg('sack', { id: m.id, ok: res.ok, reason: res.reason || '' }));
         if (res.ok) this.notify(`${this.playerName(pid)} called in ${res.name || m.id}`, 'info', 2);
         break;
       }
       case 'buyMod': {
-        const id = String(m.id);
-        const ok = ctx.mods.canBuy(id) && ctx.mods.buy(id);
-        this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Purchase failed' }));
-        if (ok) this.notify(`${this.playerName(pid)} bought an upgrade`, 'good', 2);
+        // paid from the buyer's own XP; the modifier itself is team-wide ('mod' broadcast)
+        const id = String(m.id), w = this.walletOf(pid);
+        const ok = !!w && ctx.mods.canBuy(id, pid) && ctx.mods.buy(id, pid);
+        this._sendWallet(pid);
+        this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : (w && MODIFIERS[id] && w.xp < ctx.mods.costOf(id) ? 'Not enough XP' : 'Purchase failed') }));
         break;
       }
-      case 'reroll': { const ok = ctx.mods.reroll(); this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Not enough XP' })); break; }
+      case 'reroll': { const ok = ctx.mods.reroll(pid); this._sendWallet(pid); this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Not enough XP' })); break; }
       case 'supply': {
         const ok = performSupply(ctx, String(m.kind), num(m.gate, -1) | 0, pid);
+        this._sendWallet(pid);
         this.session.sendTo(pid, msg('rq', { ok, text: ok ? '' : 'Not enough Credits' }));
         break;
       }
@@ -159,13 +172,34 @@ export class NetHost extends NetGame {
   /** Stratagems: a beacon landed (host's own or a client's request). */
   onBeacon(pos, color, duration, exceptPid = 0) { this.fx.record(['B', q2(pos.x), q2(pos.y), q2(pos.z), color, q2(duration)], exceptPid); }
   grant(pid, g) { this.session.sendTo(pid, msg('grant', g)); }
-  /** Host's own UI request: applies directly. */
+  /** Host's own UI request: applies directly (paid from the host's own wallet, ctx.economy). */
   request(kind, data = {}) {
     const ctx = this.ctx;
     if (kind === 'supply') return performSupply(ctx, data.kind, data.gate, this.selfPid);
     if (kind === 'buyMod') return ctx.mods.buy(data.id);
     if (kind === 'reroll') return ctx.mods.reroll();
     return false;
+  }
+
+  // ------------------------------------------------------------ wallets (see wallets.js)
+  /** Wallet of player pid: the host's own is ctx.economy; null for unknown / departed players. */
+  walletOf(pid) {
+    if (!pid || pid === this.selfPid) return this.ctx.economy;
+    return this.remotes.get(pid)?.wallet || null;
+  }
+  /** Income for every client wallet in full (the host's own is paid by wallets.payAll). */
+  payRemotes(credits, xp) {
+    for (const r of this.remotes.values()) { if (credits) r.wallet.addCredits(credits); if (xp) r.wallet.addXp(xp); }
+  }
+  _sendWallet(pid) {
+    const w = this.remotes.get(pid)?.wallet;
+    if (!w) return;
+    w.dirty = false;
+    this.session.sendTo(pid, msg('wal', { cr: w.credits, xp: w.xp }));
+  }
+  _announceMod(pid, id) {
+    const name = MODIFIERS[id]?.name || 'an upgrade';
+    this.ctx.events.emit('notify', { text: `${this.playerName(pid)} bought ${name} for the squad`, kind: 'good', duration: 2.5, team: true });
   }
   /** Players near a point (for supply pod pickups): [{pid, local, position}] */
   playersNear(pos, radius) {
@@ -219,6 +253,7 @@ export class NetHost extends NetGame {
     }
     if (this.every('d', RATE.deploy, dt)) S.broadcast(msg('d', { l: ctx.stratagems.netSnapshot?.() || [] }));
     if (this.every('w', RATE.world, dt)) S.broadcast(msg('w', this._world()));
+    for (const r of this.remotes.values()) if (r.wallet.dirty) this._sendWallet(r.pid);
     this._roster();
   }
 
@@ -240,17 +275,18 @@ export class NetHost extends NetGame {
     return {
       st: wv.state, r: wv.round, tr: wv.totalRounds, tm: q2(wv.timer), ts: wv.toSpawn, ac: wv.aliveCount, boss: wv.isBossRound ? 1 : 0,
       g: cps.list.map((g) => [Math.round(g.hp), Math.round(g.maxHp), g.destroyed ? 1 : 0]), ai: cps.activeIndex,
-      cr: ctx.economy.credits, xp: ctx.economy.xp, of: [...mods.offers], pu: mods.purchases,
-      rdy: [...this.readySet], ro: this.roster.map((r) => [r.pid, r.name, r.hp, r.maxHp, r.alive ? 1 : 0, r.out ? 1 : 0, r.ping, r.lives]),
+      of: [...mods.offers], pu: mods.purchases,
+      rdy: [...this.readySet], ro: this.roster.map((r) => [r.pid, r.name, r.hp, r.maxHp, r.alive ? 1 : 0, r.out ? 1 : 0, r.ping, r.lives, r.credits, r.xp]),
     };
   }
 
   _roster() {
     const p = this.ctx.player;
-    const out = [{ pid: this.selfPid, name: this.playerName(this.selfPid), hp: Math.round(p.health), maxHp: Math.round(p.maxHealth), alive: p.alive, out: !!p.outOfLives, ping: 0, lives: p.lives, self: true }];
+    const eco = this.ctx.economy;
+    const out = [{ pid: this.selfPid, name: this.playerName(this.selfPid), hp: Math.round(p.health), maxHp: Math.round(p.maxHealth), alive: p.alive, out: !!p.outOfLives, ping: 0, lives: p.lives, credits: eco.credits, xp: eco.xp, self: true }];
     for (const r of this.remotes.values()) {
       const st = r.st || {};
-      out.push({ pid: r.pid, name: this.playerName(r.pid), hp: num(st.hp), maxHp: num(st.mhp, 100), alive: !!st.a, out: !!st.out, ping: this.session.players.get(r.pid)?.ping || 0, lives: num(st.lv), self: false });
+      out.push({ pid: r.pid, name: this.playerName(r.pid), hp: num(st.hp), maxHp: num(st.mhp, 100), alive: !!st.a, out: !!st.out, ping: this.session.players.get(r.pid)?.ping || 0, lives: num(st.lv), credits: r.wallet.credits, xp: r.wallet.xp, self: false });
     }
     this.roster = out;
   }

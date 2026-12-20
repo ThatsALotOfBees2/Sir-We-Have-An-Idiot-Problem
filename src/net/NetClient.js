@@ -61,6 +61,8 @@ export class NetClient extends NetGame {
         break;
       }
       case 'w': this._world(m); break;
+      // own wallet (personal Credits / XP, host-authoritative; see wallets.js)
+      case 'wal': ctx.economy.netSet?.(num(m.cr, ctx.economy.credits), num(m.xp, ctx.economy.xp)); break;
       case 'd': this.deployables.apply(m.l); break;
       case 'fx': this.fx.apply(m.l); break;
       case 'ev': this._event(String(m.n), m.p || {}); break;
@@ -106,15 +108,18 @@ export class NetClient extends NetGame {
     this.gotWorld = true;
     ctx.waves.applyNet?.(m);
     if (Array.isArray(m.g)) ctx.chokepoints.applyNet?.(m.g, num(m.ai));
-    ctx.economy.netSet?.(num(m.cr), num(m.xp));
     if (Array.isArray(m.of)) { const of = m.of.filter((x) => typeof x === 'string'); if (of.join() !== ctx.mods.offers.join()) { ctx.mods.offers = of; ctx.events.emit('mods:offers', { offers: of }); } }
     ctx.mods.purchases = num(m.pu, ctx.mods.purchases);
     const rdy = Array.isArray(m.rdy) ? m.rdy : [];
     if (Array.isArray(m.ro)) {
-      this.roster = m.ro.map((r) => ({ pid: r[0], name: String(r[1]), hp: num(r[2]), maxHp: num(r[3], 100), alive: !!r[4], out: !!r[5], ping: num(r[6]), lives: num(r[7]), self: r[0] === this.selfPid }));
+      this.roster = m.ro.map((r) => ({ pid: r[0], name: String(r[1]), hp: num(r[2]), maxHp: num(r[3], 100), alive: !!r[4], out: !!r[5], ping: num(r[6]), lives: num(r[7]), credits: num(r[8]), xp: num(r[9]), self: r[0] === this.selfPid }));
       const me = this.roster.find((r) => r.self);
       const p = ctx.player;
-      if (me) { me.hp = Math.round(p.health); me.maxHp = Math.round(p.maxHealth); me.alive = p.alive; me.out = !!p.outOfLives; me.ping = this.ping; me.lives = p.lives; }
+      if (me) {
+        // the host's row of our own wallet is as fresh as the last 'wal' (same ordered channel)
+        ctx.economy.netSet?.(me.credits, me.xp);
+        me.hp = Math.round(p.health); me.maxHp = Math.round(p.maxHealth); me.alive = p.alive; me.out = !!p.outOfLives; me.ping = this.ping; me.lives = p.lives;
+      }
     }
     this.ready = { ready: rdy.length, total: Math.max(1, this.roster.length), self: rdy.includes(this.selfPid), list: rdy };
   }
