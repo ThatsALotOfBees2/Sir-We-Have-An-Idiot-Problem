@@ -1,54 +1,176 @@
 // Pause menu. Contract: ARCHITECTURE.md "UI".
-import { Modal } from './Modal.js';
+// Left: Resume / Settings / Abandon (in-UI confirm). Right: run status, quick settings,
+// key quick-reference (live from the current bindings). Settings opens the full
+// schema-driven settings screen (ui/settings/Settings.js) inside this modal.
+// Co-op: the pause menu does not pause the world (Game sets pausesGame = false).
+import { Modal, esc, fmt } from './Modal.js';
 import { saveProfile } from '../core/save.js';
-import { mountGraphicsSettings } from '../render/settingsUI.js';
+import { BINDINGS, keyLabel } from '../core/input.js';
+import { MODIFIERS } from '../data/modifiers.js';
+import { ico } from './icons.js';
+import { applyAudio, settingsChanged } from './apply.js';
 
-export const CONTROLS = [
-  ['W A S D', 'Move'], ['Mouse', 'Look'], ['Left click', 'Fire / throw beacon'], ['Right click', 'Aim down sights'],
-  ['Shift (hold)', 'Sprint'], ['Shift ×2 while sprinting', 'Tactical sprint (stamina)'], ['C while sprinting', 'Slide (Space = slide-jump)'],
-  ['Space', 'Jump'], ['C', 'Crouch'], ['F', 'Inspect weapon'], ['R', 'Reload'], ['1 / 2 / 3', 'Primary / Secondary / Support'],
-  ['G', 'Grenade'], ['Hold Q + W A S D', 'Call-in code (then click to throw)'], ['E', 'Use upgrade terminal'],
-  ['B', 'Supply panel (intermission)'], ['M', 'Minimap zoom'], ['Esc', 'Pause'],
-];
+// The full settings screen is written separately; load it lazily (and survive its absence).
+const SETTINGS_LOADER = import.meta.glob('./settings/Settings.js')['./settings/Settings.js'] || null;
+
+const keys = (...ids) => {
+  const out = [];
+  for (const id of ids) { const c = BINDINGS[id]?.[0]; if (c && !out.includes(c)) out.push(c); }
+  return out.length ? out.map((c) => `<span class="key">${esc(keyLabel(c))}</span>`).join('') : '<span class="key">—</span>';
+};
+/** Quick-reference rows: [html keys, description]. Built on every render so rebinding shows up. */
+function quickRef() {
+  return [
+    [keys('forward', 'left', 'back', 'right'), 'Move'],
+    [keys('fire'), 'Fire / throw beacon'],
+    [keys('aim'), 'Aim down sights'],
+    [keys('sprint'), 'Sprint · press again: tactical sprint'],
+    [keys('crouch'), 'Crouch · while sprinting: slide'],
+    [keys('jump'), 'Jump · during slide: slide-jump'],
+    [keys('reload'), 'Reload'],
+    [keys('inspect'), 'Inspect weapon'],
+    [keys('slot1', 'slot2', 'slot3'), 'Primary / sidearm / support'],
+    [keys('grenade'), 'Grenade'],
+    [keys('melee'), 'Melee'],
+    [`${keys('stratagem')}+${keys('stratUp', 'stratLeft', 'stratDown', 'stratRight')}`, 'Call-in code, then click to throw'],
+    [keys('interact'), 'Upgrade terminal'],
+    [keys('intermission'), 'Supply panel (intermission)'],
+    [keys('minimap'), 'Minimap zoom'],
+    ['<span class="key">Esc</span>', 'Pause'],
+  ];
+}
+/** Back-compat: plain-text [keys, description] list (old menus imported this). */
+export const CONTROLS = quickRef().map(([k, d]) => [k.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), d]);
+const mmss = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export class PauseMenu extends Modal {
-  constructor(ctx, root) { super(ctx, root, 'pause'); this.pausesGame = true; this._gfx = null; this._gfxOpen = false; }
-  dispose() { this._gfx?.dispose(); this._gfx = null; super.dispose(); }
+  constructor(ctx, root) {
+    super(ctx, root, 'pause');
+    this.el.classList.remove('glass', 'glass--strong'); // the pause screen is columns of glass, not one panel
+    this.pausesGame = true;
+    this.view = 'main';
+    this._settings = null;
+  }
+  /** Esc in the settings view goes back to the pause menu instead of resuming. */
+  get closeOnEscape() { return this.view !== 'settings'; }
+  open() { this.view = 'main'; super.open(); }
+  close() { this._unmountSettings(); this.view = 'main'; super.close(); }
+  dispose() { this._unmountSettings(); super.dispose(); }
+  _unmountSettings() { try { this._settings?.dispose?.(); } catch (e) { console.warn('[pause] settings dispose', e); } this._settings = null; }
+
   render() {
-    const ctx = this.ctx, s = ctx.settings;
-    this.el.style.width = 'min(640px, 94vw)';
-    this.el.style.maxHeight = '92vh'; this.el.style.overflowY = 'auto';
-    this._gfx?.dispose(); this._gfx = null;
-    this.el.innerHTML = `<h2 class="title-font">${ctx.net ? 'Menu <span class="tag">(co-op — the battle continues)</span>' : 'Paused'}</h2><div class="sub">${ctx.mapDef.name} — Round ${ctx.waves.round}/${ctx.waves.totalRounds}</div>
-      <div class="setting"><span>Mouse sensitivity</span><input type="range" min="0.2" max="3" step="0.05" data-k="sensitivity"><span class="v"></span></div>
-      <div class="setting"><span>Field of view</span><input type="range" min="60" max="110" step="1" data-k="fov"><span class="v"></span></div>
-      <div class="setting"><span>Master volume</span><input type="range" min="0" max="1" step="0.05" data-k="masterVolume"><span class="v"></span></div>
-      <details class="pause-gfx" style="margin-top:14px"${this._gfxOpen ? ' open' : ''}><summary style="cursor:pointer;font-weight:600;letter-spacing:.04em">Graphics</summary><div class="gfx-host" style="margin-top:10px"></div></details>
-      <h3 style="margin:18px 0 8px">Controls</h3><div class="controls-list">${CONTROLS.map(([k, v]) => `<span class="kbd">${k}</span><span>${v}</span>`).join('')}</div>`;
-    for (const inp of this.el.querySelectorAll('input[type=range]')) {
-      const k = inp.dataset.k, v = inp.parentElement.querySelector('.v');
-      inp.value = s[k]; v.textContent = (+s[k]).toFixed(k === 'fov' ? 0 : 2);
+    if (this.view === 'settings') return this._renderSettings();
+    this._unmountSettings();
+    const ctx = this.ctx, wv = ctx.waves, p = ctx.player;
+    this.wrap.classList.remove('settings-wrap');
+    this.el.className = 'modal pause';
+    const coop = !!ctx.net, client = !!ctx.net?.isClient;
+    const badge = coop ? 'Co-op · the battle continues' : 'Solo · game paused';
+    const quit = client ? 'Leave squad' : coop ? 'End run for squad' : 'Abandon run';
+    const quitNote = client ? 'The squad keeps fighting without you.' : 'You still earn Silver for every round cleared.';
+    const gates = ctx.chokepoints.list.map((g, i, a) => {
+      const hp01 = g.destroyed ? 0 : g.hp / g.maxHp;
+      const col = hp01 < 0.35 ? 'var(--danger)' : hp01 < 0.85 ? 'var(--warning)' : '';
+      return `<div class="${g.destroyed ? 'dead' : ''}"><div class="gl">${i === a.length - 1 ? 'CORE' : 'G' + (i + 1)}</div><div class="bar"><i style="width:${Math.round(hp01 * 100)}%${col ? ';background:' + col : ''}"></i></div></div>`;
+    }).join('');
+    const mods = Object.entries(ctx.mods?.owned || {}).map(([id, n]) => { const m = MODIFIERS[id]; return m ? `<span class="chip mchip ${m.rarity}"><span class="sq"></span>${esc(m.name)}${n > 1 ? `<span class="x">×${n}</span>` : ''}</span>` : ''; }).join('');
+    const ref = quickRef(), half = Math.ceil(ref.length / 2);
+    const col = (rows) => rows.map(([k, d]) => `<div><span class="keys">${k}</span>${esc(d)}</div>`).join('');
+    this.el.innerHTML = `<div class="left">
+        <div><span class="badge muted">${badge}</span></div>
+        <div class="ttl display">${coop ? 'Menu' : 'Paused'}</div>
+        <div class="where">${esc(ctx.mapDef.name)} — Round ${wv.round || 0} / ${wv.totalRounds} · ${mmss(ctx.game.elapsed || 0)}</div>
+        <nav class="pnav">
+          <button class="primary" data-act="resume">${ico('play')}Resume<span class="key">Esc</span></button>
+          <button data-act="settings">${ico('settings')}Settings</button>
+          <button class="danger" data-act="quit">${ico(client ? 'log-out' : 'flag')}${quit}</button>
+        </nav>
+        <p class="foot">${quitNote}</p>
+      </div>
+      <div class="right">
+        <section class="glass">
+          <div class="sect"><span class="label">Run status</span><span class="rule"></span></div>
+          <div class="rs">
+            <div><div class="label">Kills</div><div class="num v">${fmt(ctx.runStats.kills)}</div></div>
+            <div><div class="label">${coop ? 'Your Credits' : 'Credits'}</div><div class="num v t-credits">${fmt(ctx.economy.credits)}</div></div>
+            <div><div class="label">${coop ? 'Your XP' : 'XP'}</div><div class="num v t-xp">${fmt(ctx.economy.xp)}</div></div>
+            <div><div class="label">Lives</div><div class="num v">${p.lives}</div></div>
+          </div>
+          <div class="gstrip">${gates}</div>
+          <div class="label" style="margin-top:16px">Modifiers${coop ? ' · squad-wide' : ''}</div>
+          <div class="chips" style="margin-top:8px">${mods || '<span class="body-s">None yet. The upgrade terminals take XP.</span>'}</div>
+        </section>
+        <section class="glass">
+          <div class="sect"><span class="label">Quick settings</span><span class="rule"></span></div>
+          <div class="qs"></div>
+          <div class="label" style="margin-top:14px">Everything else lives in Settings</div>
+        </section>
+        <section class="glass wide">
+          <div class="sect"><span class="label">Controls</span><span class="rule"></span><span class="label">Rebind in Settings → Controls</span></div>
+          <div class="ctl" style="grid-template-rows:repeat(${half}, auto);grid-auto-flow:column">${col(ref)}</div>
+        </section>
+      </div>`;
+    // quick settings (same keys as Settings > Gameplay / Audio; applied live, saved)
+    const s = ctx.settings, qs = this.el.querySelector('.qs');
+    const sliders = [
+      ['sensitivity', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)],
+      ['fov', 'Field of view', 60, 120, 1, (v) => `${Math.round(v)}°`],
+      ['masterVolume', 'Master volume', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`],
+    ];
+    for (const [k, label, a, b, st, f] of sliders) {
+      const row = document.createElement('div');
+      row.className = 'q';
+      row.innerHTML = `<span>${label}</span><div class="slider"><input type="range" min="${a}" max="${b}" step="${st}"><div class="val"></div></div>`;
+      const inp = row.querySelector('input'), val = row.querySelector('.val');
+      const show = () => { const v = +s[k]; inp.value = v; val.textContent = f(v); inp.style.setProperty('--p', `${((v - a) / (b - a)) * 100}%`); };
+      show();
       inp.addEventListener('input', () => {
-        s[k] = +inp.value; v.textContent = (+inp.value).toFixed(k === 'fov' ? 0 : 2);
-        if (k === 'masterVolume') ctx.audio?.setVolumes?.({ master: s.masterVolume });
-        saveProfile();
+        s[k] = +inp.value; show();
+        if (k === 'masterVolume') applyAudio(ctx.audio, s);
+        saveProfile(); settingsChanged([k]);
       });
+      qs.appendChild(row);
     }
-    // Graphics (src/render/settingsUI.js): applied live through ctx.render (emits 'quality:changed')
-    const det = this.el.querySelector('.pause-gfx');
-    det.addEventListener('toggle', () => { this._gfxOpen = det.open; });
-    this._gfx = mountGraphicsSettings(det.querySelector('.gfx-host'), { settings: s, render: ctx.render || null });
-    const row = document.createElement('div');
-    row.className = 'row'; row.style.marginTop = '20px';
-    if (ctx.net?.isClient) {
-      // co-op client: leaving doesn't end the run for the squad
-      row.appendChild(this.btn('Leave squad', 'danger', () => { if (confirm('Leave the co-op run? The squad keeps fighting without you.')) { ctx.net.session.leave(); ctx.game.exitToMenu(); } }));
+    this.el.querySelector('[data-act="resume"]').addEventListener('click', () => { ctx.audio?.play('ui_click'); ctx.game.closeModal(); });
+    this.el.querySelector('[data-act="settings"]').addEventListener('click', () => { ctx.audio?.play('ui_click'); this.view = 'settings'; this.render(); });
+    this.el.querySelector('[data-act="quit"]').addEventListener('click', async () => {
+      ctx.audio?.play('ui_click');
+      const ok = await this.confirm(client
+        ? { title: 'Leave the co-op run?', text: 'The squad keeps fighting without you. You keep the Silver for rounds already cleared.', ok: 'Leave squad' }
+        : coop ? { title: 'End the run for the whole squad?', text: 'Everyone still earns Silver for the rounds cleared.', ok: 'End run' }
+          : { title: 'Abandon this run?', text: 'It counts as a defeat. You still earn Silver for every round cleared.', ok: 'Abandon run' });
+      if (!ok || !this.isOpen) return;
+      if (client) { ctx.net.session.leave(); ctx.game.exitToMenu(); } else { ctx.game.closeModal(); ctx.game.abandon(); }
+    });
+  }
+
+  async _renderSettings() {
+    const ctx = this.ctx;
+    this.wrap.classList.add('settings-wrap');
+    this.el.className = 'modal settings-modal';
+    this.el.innerHTML = '';
+    const host = document.createElement('div');
+    host.className = 'pause-settings';
+    host.style.cssText = 'position:absolute;inset:0';
+    this.el.appendChild(host);
+    const onBack = () => { this.view = 'main'; if (this.isOpen) this.render(); };
+    let mod = null;
+    try { mod = SETTINGS_LOADER ? await SETTINGS_LOADER() : null; } catch (e) { console.warn('[pause] settings screen failed to load', e); }
+    if (this.view !== 'settings' || !this.isOpen || !host.isConnected) return;
+    if (mod?.mountSettings) {
+      this._settings = mod.mountSettings(host, { profile: ctx.profile, audio: ctx.audio, input: ctx.input, render: ctx.render, ctx, onBack });
     } else {
-      const label = ctx.net ? 'End run for squad' : 'Abandon run';
-      row.appendChild(this.btn(label, 'danger', () => { if (confirm(ctx.net ? 'End the run for the whole squad? Everyone still earns Silver for rounds cleared.' : 'Abandon this run? You still earn Silver for rounds cleared.')) { ctx.game.closeModal(); ctx.game.abandon(); } }));
+      // fallback: the renderer's own graphics panel
+      const { mountGraphicsSettings } = await import('../render/settingsUI.js');
+      host.innerHTML = '<div class="glass" style="position:absolute;left:60px;top:40px;right:60px;bottom:40px;padding:22px;overflow:auto"><div class="row"><div class="h2">Settings</div><div class="spacer"></div></div><div class="gfx" style="margin-top:14px"></div></div>';
+      host.querySelector('.row').appendChild(this.btn(`${ico('chevron-left', 'i--s')}Back`, 'small', onBack));
+      this._settings = mountGraphicsSettings(host.querySelector('.gfx'), { settings: ctx.settings, render: ctx.render || null });
     }
-    row.appendChild(document.createElement('div')).className = 'spacer';
-    row.appendChild(this.btn('Resume', 'primary', () => ctx.game.closeModal()));
-    this.el.appendChild(row);
+  }
+  /** Esc while in settings: back (the settings screen usually handles Esc itself; this covers the fallback). */
+  tick() {
+    if (this.view === 'settings' && this.ctx.input.justPressed?.has('Escape') && !this.el.querySelector('.listen, .kbtn.listen') && !this.wrap.querySelector('.mconfirm')) {
+      if (performance.now() - (this._escAt || 0) > 200) { this._escAt = performance.now(); this.view = 'main'; this.render(); }
+    }
   }
 }

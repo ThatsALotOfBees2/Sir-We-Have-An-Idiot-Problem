@@ -26,6 +26,8 @@ import { preloadMapAssets } from './world/MapBuilder.js';
 import { NetSession } from './net/NetSession.js';
 import { resolveQuality, isDirect } from './render/quality.js';
 import { LOCAL_TEST_CODE } from './net/protocol.js';
+import { applyAll, onSettingsChange, settingsChanged } from './ui/apply.js';
+import { mountIcons } from './ui/icons.js';
 
 const params = new URLSearchParams(location.search);
 const canvasHost = document.getElementById('app');
@@ -51,7 +53,9 @@ canvasHost.appendChild(renderer.domElement);
 
 const input = new Input(renderer.domElement);
 const audio = createAudio();
-audio.setVolumes?.({ master: profile.settings.masterVolume, music: profile.settings.musicVolume, sfx: profile.settings.sfxVolume });
+// Settings (src/ui/settings/): :root vars, audio buses, key bindings + hold/toggle modes
+applyAll(profile.settings, { audio, input });
+mountIcons();
 
 const unlockAudio = () => { audio.unlock?.(); };
 window.addEventListener('pointerdown', unlockAudio, { once: false });
@@ -183,12 +187,29 @@ async function startGame(loadout, debug = {}, net = null) {
 const clock = new THREE.Clock();
 let fpsAcc = 0, fpsFrames = 0;
 window.__FPS__ = 0;
-function frame() {
+// Settings > Graphics > Frame rate limit (0 = display refresh) and Settings > HUD > Show FPS
+let nextFrameAt = 0;
+const fpsEl = document.createElement('div');
+fpsEl.className = 'fps-counter';
+document.body.appendChild(fpsEl);
+const syncFpsCounter = () => { fpsEl.style.display = profile.settings.showFps ? '' : 'none'; };
+syncFpsCounter();
+onSettingsChange(syncFpsCounter);
+function frame(now) {
   requestAnimationFrame(frame);
+  const limit = +profile.settings.fpsLimit || 0;
+  if (limit > 0) {
+    const step = 1000 / limit;
+    if (now < nextFrameAt - 1) return; // too early: skip this display refresh (clock keeps running)
+    nextFrameAt = Math.max(nextFrameAt + step, now + step * 0.5);
+  } else nextFrameAt = 0;
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.1);
   fpsAcc += raw; fpsFrames++; // real elapsed time (the clamped dt would overstate the frame rate)
-  if (fpsAcc >= 1) { window.__FPS__ = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
+  if (fpsAcc >= 1) {
+    window.__FPS__ = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0;
+    if (profile.settings.showFps) fpsEl.textContent = `${window.__FPS__} FPS`;
+  }
   if (!current) return;
   try {
     current.update(dt);
@@ -255,7 +276,9 @@ const coop = {
 };
 
 // ---------------------------------------------------------------- boot
-window.__APP__ = { startGame, goMenu, profile, renderer, audio, input, coop };
+// applySettings(): re-apply profile.settings everywhere (tests / console after editing profile.settings by hand)
+const applySettingsNow = () => { applyAll(profile.settings, { audio, input }); settingsChanged(Object.keys(profile.settings)); };
+window.__APP__ = { startGame, goMenu, profile, renderer, audio, input, coop, applySettings: applySettingsNow };
 window.__NET__ = { session: null, coop };
 const playMap = params.get('play');
 const coopMode = params.get('coop');

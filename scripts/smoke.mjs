@@ -25,13 +25,94 @@ await step('menu', async () => {
   await page.waitForSelector('.menu-side', { timeout: 30000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}/menu.png` });
-  for (const nav of ['loadout', 'armory', 'bestiary', 'settings', 'deploy']) { await page.click(`[data-nav="${nav}"]`); await page.waitForTimeout(150); }
+  for (const nav of ['loadout', 'armory', 'bestiary', 'settings', 'deploy']) {
+    await page.click(`[data-nav="${nav}"]`); await page.waitForTimeout(150);
+    if (nav === 'settings') { await page.waitForSelector('.set'); await page.keyboard.press('Escape'); await page.waitForTimeout(150); } // full-screen: Esc returns
+  }
+});
+await step('settings: change, rebind, conflict, persist', async () => {
+  await page.goto(`${base}/`, { waitUntil: 'load' });
+  await page.waitForSelector('[data-nav="settings"]', { timeout: 30000 });
+  await page.click('[data-nav="settings"]');
+  await page.waitForSelector('.set .set-list', { timeout: 10000 });
+  for (const t of ['graphics', 'gameplay', 'audio', 'controls', 'hud', 'access', 'danger']) {
+    await page.click(`.set [data-tab="${t}"]`); await page.waitForTimeout(120);
+    await page.screenshot({ path: `${out}/settings_${t}.png` });
+  }
+  // slider (FOV) + toggle (invert Y)
+  await page.click('.set [data-tab="gameplay"]');
+  await page.evaluate(() => { const i = document.querySelector('.srow[data-k="fov"] input[type=range]'); i.value = '95'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.click('.srow[data-k="invertY"] [data-toggle]');
+  // HUD scale really changes the root var
+  await page.click('.set [data-tab="hud"]');
+  await page.evaluate(() => { const i = document.querySelector('.srow[data-k="hudScale"] input[type=range]'); i.value = '1.2'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  const hs = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hud-scale').trim());
+  if (hs !== '1.2') throw new Error(`--hud-scale not applied: ${hs}`);
+  // rebind Reload -> T (listen flow), then Inspect -> E (conflicts with Interact) and Swap
+  await page.click('.set [data-tab="controls"]');
+  await page.click('.kbtn[data-act="reload"][data-slot="0"]');
+  await page.waitForSelector('.kbtn.listen');
+  await page.keyboard.press('t');
+  const rl = await page.textContent('.kbtn[data-act="reload"][data-slot="0"]');
+  if (rl.trim() !== 'T') throw new Error(`rebind failed: ${rl}`);
+  await page.click('.kbtn[data-act="inspect"][data-slot="0"]');
+  await page.keyboard.press('e');
+  await page.waitForSelector('[data-swap]', { timeout: 3000 });
+  if (!(await page.$('[data-unbind]'))) throw new Error('conflict shows no Unbind');
+  await page.screenshot({ path: `${out}/settings_conflict.png` });
+  await page.click('[data-swap]');
+  if (await page.$('.kbrow.conflict')) throw new Error('conflict still shown after Swap');
+  // listening: Esc cancels and does not leave the screen
+  await page.click('.kbtn[data-act="melee"][data-slot="1"]');
+  await page.keyboard.press('Escape');
+  if (!(await page.$('.set')) || await page.$('.kbtn.listen')) throw new Error('Esc did not just cancel listening');
+  // persisted + applied after a reload
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__APP__, null, { timeout: 30000 });
+  const got = await page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem('swhaip.profile.v1')).settings;
+    const I = window.__APP__.input;
+    const tap = (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); const r = { reload: I.is('reload'), inspect: I.is('inspect'), interact: I.is('interact') }; window.dispatchEvent(new KeyboardEvent('keyup', { code })); return r; };
+    return { fov: st.fov, invertY: st.invertY, hudScale: st.hudScale, b: st.bindings, T: tap('KeyT'), E: tap('KeyE'), F: tap('KeyF'), R: tap('KeyR') };
+  });
+  console.log('     settings', JSON.stringify(got));
+  if (got.fov !== 95 || got.invertY !== true || got.hudScale !== 1.2) throw new Error('settings not persisted');
+  if (got.b.reload?.[0] !== 'KeyT' || got.b.inspect?.[0] !== 'KeyE' || got.b.interact?.[0] !== 'KeyF') throw new Error('bindings not persisted');
+  if (!got.T.reload || got.R.reload || !got.E.inspect || got.E.interact || !got.F.interact) throw new Error('bindings not applied to input');
+  // reset tabs back to defaults for the rest of the run
+  await page.click('[data-nav="settings"]');
+  await page.waitForSelector('.set .set-list');
+  for (const t of ['controls', 'gameplay', 'hud']) { await page.click(`.set [data-tab="${t}"]`); await page.click('.set .reset-tab'); await page.click('.set .reset-tab'); }
+  const back = await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('swhaip.profile.v1')).settings; return { fov: st.fov, b: Object.keys(st.bindings).length, hs: st.hudScale }; });
+  if (back.fov !== 80 || back.b !== 0 || back.hs !== 1) throw new Error('reset tab failed ' + JSON.stringify(back));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  if (await page.$('.set')) throw new Error('Esc did not leave settings');
 });
 await step('start run', async () => {
   await page.goto(`${base}/?play=rust_canyon&god=1&nosave=1&credits=5000&xp=3000&quality=low`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__GAME__, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   await page.screenshot({ path: `${out}/game_start.png` });
+});
+await step('settings apply live in a run (FOV, audio buses, render scale)', async () => {
+  const got = await page.evaluate(async () => {
+    const { ctx } = window.__GAME__, A = window.__APP__, s = ctx.settings;
+    const same = s === A.profile.settings;
+    const old = { fov: s.fov, musicVolume: s.musicVolume, uiVolume: s.uiVolume, gfxScale: s.gfxScale };
+    s.fov = 100; s.musicVolume = 0.2; s.uiVolume = 0.35; s.gfxScale = 0.75;
+    A.applySettings();
+    await new Promise((r) => setTimeout(r, 700));
+    for (let i = 0; i < 120; i++) ctx.game.update(1 / 60);
+    const r = { same, fov: ctx.camera.fov, zoom: ctx.weapons?.zoom ?? 1, vol: A.audio.getVolumes?.(), scale: ctx.render.q.renderScale };
+    Object.assign(s, old); A.applySettings();
+    return r;
+  });
+  console.log('     live', JSON.stringify(got));
+  if (!got.same) throw new Error('ctx.settings !== profile.settings');
+  if (Math.abs(got.fov * got.zoom - 100) > 3) throw new Error(`FOV not applied live: ${got.fov}`);
+  if (got.vol && (Math.abs(got.vol.music - 0.2) > 1e-6 || Math.abs(got.vol.ui - 0.35) > 1e-6)) throw new Error('audio buses not applied');
+  if (Math.abs(got.scale - 0.75) > 0.01) throw new Error(`render scale not applied live: ${got.scale}`);
 });
 await step('movement: sprint, tactical sprint, slide, slide-jump', async () => {
   const got = await page.evaluate(async () => {

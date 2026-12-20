@@ -33,6 +33,7 @@ import { SquadHUD } from '../net/SquadHUD.js';
 import { Minimap } from '../ui/Minimap.js';
 import { payAll, walletFor } from '../net/wallets.js';
 import { TowerUpgradeUI } from '../ui/TowerUpgradeUI.js';
+import { onSettingsChange } from '../ui/apply.js';
 
 // Quality presets live in src/render/quality.js (QUALITY, resolveQuality).
 
@@ -108,6 +109,7 @@ export class Game {
       runStats: {
         kills: 0, headshots: 0, damageDealt: 0, creditsEarned: 0, xpEarned: 0, roundsCleared: 0,
         bossesKilled: 0, stratagemsCalled: 0, deaths: 0, shotsFired: 0, shotsHit: 0, killsByType: {},
+        gateLog: [], coreKiller: '', // results after-action report: [{index, round, t}], robot type nearest the core when it fell
       },
       economy: null,
       // co-op controller (src/net/NetHost.js | NetClient.js) or null in solo play.
@@ -145,6 +147,13 @@ export class Game {
     ctx.ui.minimap = new Minimap(ctx, uiRoot);
     ctx.ui.towers = new TowerUpgradeUI(ctx, uiRoot); // tower upgrade prompt + card
     if (ctx.net) { ctx.ui.pause.pausesGame = false; ctx.ui.squad = new SquadHUD(ctx, uiRoot); } // co-op: the world keeps running
+    // Settings applied live (src/ui/settings/): graphics keys re-resolve the render pipeline (coalesced for slider drags);
+    // FOV / sensitivity / shake / bob / damage numbers are read live from ctx.settings.
+    this._offSettings = onSettingsChange((keys) => {
+      if (!keys.some((k) => k === 'quality' || /^(gfx|fx)/.test(k))) return;
+      clearTimeout(this._gfxT);
+      this._gfxT = setTimeout(() => { if (!this.disposed) { try { ctx.render.applySettings(); } catch (e) { console.warn('[settings] render apply failed', e); } } }, 120);
+    });
 
     this._wireEvents(ctx);
     ctx.net?.init();
@@ -242,6 +251,24 @@ export class Game {
       if (ctx.net?.isClient) return;
       if (ctx.net?.isHost) { ctx.net.checkAllOut(); return; }
       this.finish(false, 'All reinforcements lost');
+    });
+    // results: per-player kills (co-op host: pid 0 = the host itself / its call-ins), gate timeline, core killer
+    this.pidKills = new Map();
+    ev.on('enemy:killed', ({ headshot, source, pid }) => {
+      if (source === 'self') return;
+      const k = pid || ctx.net?.selfPid || 0;
+      const r = this.pidKills.get(k) || { kills: 0, headshots: 0 };
+      r.kills++; if (headshot) r.headshots++;
+      this.pidKills.set(k, r);
+    });
+    ev.on('gate:destroyed', ({ index }) => {
+      const rs = ctx.runStats;
+      if (!rs.gateLog.some((g) => g.index === index)) rs.gateLog.push({ index, round: ctx.waves?.round || 0, t: Math.round(this.elapsed) });
+      if (index === ctx.chokepoints.list.length - 1 && ctx.enemies) {
+        const pos = ctx.chokepoints.list[index].cp.position, near = {};
+        for (const e of ctx.enemies.query?.(pos, 18) || []) near[e.def.name] = (near[e.def.name] || 0) + 1;
+        rs.coreKiller = Object.entries(near).sort((x, y) => y[1] - x[1])[0]?.[0] || '';
+      }
     });
     ev.on('gate:destroyed', ({ index }) => {
       if (ctx.net?.isClient) return;
@@ -397,6 +424,18 @@ export class Game {
       };
     }
     if (ctx.net) { summary.coop = true; summary.squad = (ctx.net.roster || []).map((r) => r.name); }
+    // per-player table on co-op results: the host builds it, clients receive it with the summary
+    if (ctx.net?.isHost) {
+      summary.players = (ctx.net.roster || []).map((r) => {
+        const k = this.pidKills.get(r.pid) || { kills: 0, headshots: 0 };
+        return { pid: r.pid, name: r.name, kills: k.kills, headshots: k.headshots, lives: r.lives | 0, out: !!r.out };
+      });
+    } else if (remoteSummary && Array.isArray(remoteSummary.players)) {
+      summary.players = remoteSummary.players.slice(0, 8).map((r) => ({
+        pid: r.pid | 0, name: String(r.name || '?').slice(0, 24), kills: r.kills | 0, headshots: r.headshots | 0, lives: r.lives | 0, out: !!r.out,
+      }));
+    }
+    if (summary.players) for (const r of summary.players) r.self = r.pid === ctx.net?.selfPid;
     if (!ctx.debug.noSave) recordRun(summary);
     if (ctx.net?.isHost) ctx.net.onFinish(summary);
     this.summary = summary;
@@ -428,6 +467,7 @@ export class Game {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this._offSettings?.(); clearTimeout(this._gfxT);
     window.removeEventListener('resize', this._onResize);
     this.input.onLockChange = null;
     const ctx = this.ctx;

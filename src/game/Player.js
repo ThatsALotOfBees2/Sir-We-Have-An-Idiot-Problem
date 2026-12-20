@@ -259,7 +259,8 @@ export class Player {
     if (canAct) { this._look.x = md.x; this._look.y = md.y; } else { this._look.x = 0; this._look.y = 0; }
     this.lookDelta = this._look;
     if (canAct) {
-      const sens = 0.0022 * ctx.settings.sensitivity * (ctx.weapons?.sensitivityMult ?? 1);
+      const adsS = 1 + ((ctx.settings.adsSensitivity ?? 1) - 1) * (ctx.weapons?.adsAmount ?? 0); // Settings > Gameplay
+      const sens = 0.0022 * ctx.settings.sensitivity * (ctx.weapons?.sensitivityMult ?? 1) * adsS;
       this.yaw -= md.x * sens;
       this.pitch -= md.y * sens * (ctx.settings.invertY ? -1 : 1);
     }
@@ -460,10 +461,11 @@ export class Player {
     const bobTarget = this.grounded && !this.sliding ? clamp(hs / MOVE.walk, 0, 1) * (this.tacSprinting ? 1.6 : this.sprinting ? 1.3 : this.crouching ? 0.6 : 1) : 0;
     this._bobK = damp(this._bobK, bobTarget * (1 - adsK * 0.75), 8, dt);
     const ph = this.stepPhase;
-    const bobY = (Math.abs(Math.sin(ph)) - 0.6) * 0.034 * this._bobK;
-    const bobX = Math.sin(ph) * 0.018 * this._bobK;
-    const bobRoll = Math.sin(ph) * 0.004 * this._bobK;
-    const bobPitch = Math.sin(ph * 2) * 0.0025 * this._bobK;
+    const bobS = this._bobK * (ctx.settings.headBob ?? 1);   // Settings > Gameplay: head bob 0..100%
+    const bobY = (Math.abs(Math.sin(ph)) - 0.6) * 0.034 * bobS;
+    const bobX = Math.sin(ph) * 0.018 * bobS;
+    const bobRoll = Math.sin(ph) * 0.004 * bobS;
+    const bobPitch = Math.sin(ph * 2) * 0.0025 * bobS;
     // strafe roll + slide roll (lean toward the slide direction, a little tilt even when straight)
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const rx = cos, rz = -sin;                                       // camera right (XZ)
@@ -475,7 +477,8 @@ export class Player {
     const eye = this.eyeHeight - this.crouchK * MOVE.crouchDrop - this.slideK * MOVE.slideDrop - this._landY + bobY;
     const sh = ctx.effects.cameraShakeOffset;
     cam.position.set(this.position.x + rx * bobX, this.position.y + eye, this.position.z + rz * bobX);
-    cam.rotation.set(this.pitch + sh.y + bobPitch, this.yaw + sh.x, sh.roll + bobRoll + this._roll);
+    const shk = ctx.settings.cameraShake ?? 1;                // Settings > Gameplay: camera shake 0..100%
+    cam.rotation.set(this.pitch + sh.y * shk + bobPitch, this.yaw + sh.x * shk, sh.roll * shk + bobRoll + this._roll);
     // FOV: sprint / tac-sprint / slide widen, smoothed; a short kick at slide start
     const fovAddT = this.sliding ? MOVE.fovSlide : this.tacSprinting && hs > 1 ? MOVE.fovTac : this.sprinting && hs > 1 ? MOVE.fovSprint : 0;
     this._fovAdd = damp(this._fovAdd, fovAddT, 6, dt);

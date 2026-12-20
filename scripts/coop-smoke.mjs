@@ -493,8 +493,8 @@ await step('cosmetic replication (projectiles / fx / sniper laser)', async () =>
 
 await step('game over reaches both', async () => {
   await A.evaluate(() => window.__GAME__.win());
-  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 30000, 'host results');
-  await until(B, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'client results');
+  await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 20000, 'host results');
+  await until(B, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 20000, 'client results');
   await A.screenshot({ path: `${out}/host_results.png` });
   await B.screenshot({ path: `${out}/client_results.png` });
   const [sa, sb] = await Promise.all([A, B].map((p) => p.evaluate(() => window.__GAME__.game.summary)));
@@ -506,11 +506,11 @@ await step('game over reaches both', async () => {
 await step('back to lobby', async () => {
   // DOM click: Playwright's actionability wait can hang on a frame-starved (swiftshader) page
   for (const p of [A, B]) {
-    await until(p, () => document.querySelector('.results .btn.primary'), null, 10000, 'results button');
+    await until(p, () => document.querySelector('.results .btn.primary'), null, 30000, 'results button');
     await p.evaluate(() => document.querySelector('.results .btn.primary').click());
   }
-  await until(A, () => document.querySelector('.coop-players'), null, 10000, 'host lobby');
-  await until(B, () => document.querySelector('.coop-players'), null, 10000, 'client lobby');
+  await until(A, () => document.querySelector('.coop-players'), null, 30000, 'host lobby');
+  await until(B, () => document.querySelector('.coop-players'), null, 30000, 'client lobby');
   await A.screenshot({ path: `${out}/host_lobby.png` });
 });
 

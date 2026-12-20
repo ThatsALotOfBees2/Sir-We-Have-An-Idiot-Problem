@@ -1,0 +1,79 @@
+/* ==========================================================================
+   "Tactical Glass" design tokens.
+   Fonts: Archivo (variable wdth/wght) + JetBrains Mono (variable wght), both
+   SIL OFL 1.1 (public/licenses/). Self-hosted, bundled by Vite.
+   ========================================================================== */
+@font-face {
+  font-family: "Archivo";
+  src: url("../fonts/archivo-latin-standard-normal.woff2") format("woff2-variations"), url("../fonts/archivo-latin-standard-normal.woff2") format("woff2");
+  font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations"), url("../fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800; font-display: swap;
+}
+
+:root {
+  --ink-0: #050708; --ink-1: #0b0e11; --ink-2: #12171b; --ink-3: #1b2227; --ink-4: #27313a;
+  --fg-1: #eef2f4; --fg-2: #b2bcc3; --fg-3: #8a96a0; --fg-4: #5d6870; --fg-inv: #0b0e11;
+
+  --glass-bg: rgba(10, 13, 16, 0.62);
+  --glass-bg-strong: rgba(9, 12, 15, 0.86);
+  --glass-bg-weak: rgba(12, 16, 20, 0.40);
+  --glass-blur: blur(14px) saturate(135%);
+  --hud-panel: rgba(8, 11, 14, 0.62);        /* HUD: no backdrop-filter, a touch more opaque instead */
+  --scrim: linear-gradient(180deg, rgba(4,6,8,.55), rgba(4,6,8,.78));
+
+  --line-1: rgba(225, 236, 245, 0.09);
+  --line-2: rgba(225, 236, 245, 0.16);
+  --line-3: rgba(225, 236, 245, 0.30);
+
+  /* the one warm colour: only for things you can act on right now */
+  --signal: #ff8a1e; --signal-hi: #ffb46a; --signal-lo: rgba(255, 138, 30, 0.14); --signal-line: rgba(255, 138, 30, 0.55);
+
+  --hostile: #ff4b3f; --hostile-lo: rgba(255, 75, 63, 0.16);
+  --friendly: #4cb8ff; --friendly-lo: rgba(76, 184, 255, 0.16);
+  --credits: #ffd04d; --xp: #5ef0cf; --silver: #d3dce6;
+  --success: #46e08a; --success-lo: rgba(70, 224, 138, 0.14);
+  --warning: #ffc23a; --danger: #ff4b3f; --danger-lo: rgba(255, 75, 63, 0.14); --info: #9fb4c4;
+  --cat-offense: #ff6a4d; --cat-defense: #5fd88d; --cat-supply: #5aa9ff;
+  --rarity-common: #aeb8c0; --rarity-rare: #4cb8ff; --rarity-epic: #b98cff; --rarity-legendary: #ffb347;
+
+  --font-ui: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --mono: var(--font-mono);
+  --ts: 1;                                  /* Settings > Accessibility: text size */
+  --fs-micro: calc(11px * var(--ts));       /* nothing in the UI goes below 11px */
+  --fs-label: calc(11px * var(--ts));
+  --fs-small: calc(12px * var(--ts));
+  --fs-body: calc(14px * var(--ts));
+  --fs-lead: calc(16px * var(--ts));
+  --fs-h3: calc(20px * var(--ts));
+  --fs-h2: calc(28px * var(--ts));
+  --fs-h1: calc(44px * var(--ts));
+  --tracking-label: 0.16em;
+
+  --cut-s: 6px; --cut-m: 10px; --cut-l: 16px;
+  --shadow-1: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.35);
+  --shadow-2: 0 1px 0 rgba(255,255,255,.05) inset, 0 18px 50px rgba(0,0,0,.55);
+  --text-shadow-hud: 0 1px 2px rgba(0,0,0,.7), 0 0 10px rgba(0,0,0,.35);
+
+  --dur-instant: 60ms; --dur-fast: 120ms; --dur-base: 200ms; --dur-slow: 360ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-snap: cubic-bezier(.3, 1.35, .5, 1);
+
+  --hud-scale: 1;
+  --crosshair-color: #ffffff; --crosshair-size: 9px; --crosshair-gap: 6px;
+}
+
+/* Colour-vision modes: only hostile / friendly / success / danger move (shapes carry state too). */
+:root[data-cvd="deutan"], :root[data-cvd="protan"] {
+  --hostile: #ff9f1c; --hostile-lo: rgba(255,159,28,.16); --friendly: #3d8bff; --friendly-lo: rgba(61,139,255,.16);
+  --success: #3d8bff; --success-lo: rgba(61,139,255,.14); --danger: #ff9f1c; --danger-lo: rgba(255,159,28,.14);
+}
+:root[data-cvd="tritan"] {
+  --hostile: #ff3f6c; --hostile-lo: rgba(255,63,108,.16); --friendly: #34d8e8; --success: #34d8e8; --danger: #ff3f6c; --danger-lo: rgba(255,63,108,.14);
+}
+:root[data-reduce-motion="1"] { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
+:root[data-reduce-motion="1"] #ui *, :root[data-reduce-motion="1"] #ui *::before, :root[data-reduce-motion="1"] #ui *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; }
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; } }

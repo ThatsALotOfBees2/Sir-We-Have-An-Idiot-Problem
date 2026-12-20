@@ -39,10 +39,13 @@ function softClipCurve() {
   return c;
 }
 const fin = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+// Non-positional sounds routed to their own buses (Settings > Audio: UI / announcer volume).
+const UI_SOUNDS = new Set(['ui_click', 'ui_hover', 'ui_back', 'ui_error', 'purchase', 'terminal_open', 'strat_open', 'strat_key', 'strat_error', 'strat_ready', 'credits', 'xp_gain']);
+const ANNOUNCER_SOUNDS = new Set(['round_start', 'round_end', 'intermission', 'boss_warning', 'gate_alarm', 'gate_destroyed', 'gate_rebuilt', 'victory', 'defeat', 'countdown_tick']);
 
 export function createAudio() {
   const library = createLibrary(ALL, ORDER, { onError: (n, e) => console.warn('[audio] render failed', n, e?.message || e) });
-  const vols = { master: 0.8, music: 0.5, sfx: 0.9 };
+  const vols = { master: 0.8, music: 0.5, sfx: 0.9, ui: 0.8, announcer: 1 };
   const L = { x: 0, y: 0, z: 0 }; // listener position (for culling / priorities)
   const warned = new Set();
   const lastPlay = new Map();
@@ -75,6 +78,8 @@ export function createAudio() {
     N.comp.connect(N.limiter);
     N.mix = g(0.9); N.mix.connect(N.comp);
     N.sfx = g(vols.sfx); N.sfx.connect(N.mix);
+    N.ui = g(vols.ui); N.ui.connect(N.mix);
+    N.ann = g(vols.announcer); N.ann.connect(N.mix);
     N.duck = g(1); N.duck.connect(N.mix);
     N.music = g(vols.music); N.music.connect(N.duck);
     // shared world reverb for sfx (outdoor canyon-ish: short-medium, darkish)
@@ -165,7 +170,7 @@ export function createAudio() {
       if (dist > 16) { lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(1400, 20000 * Math.exp(-(dist - 16) / 55)); tail.connect(lp); tail = lp; }
       pan = makePanner(def, pos.x, pos.y, pos.z);
       tail.connect(pan); pan.connect(N.sfx);
-    } else tail.connect(N.sfx);
+    } else tail.connect(UI_SOUNDS.has(name) ? N.ui : ANNOUNCER_SOUNDS.has(name) ? N.ann : N.sfx);
     let send = null;
     const wet = (def.verb || 0) * (positional ? Math.min(1, 0.15 + a * 1.4) * (1 + Math.min(1, dist / 40)) * 0.75 : 0.45);
     if (wet > 0.01) { send = ac.createGain(); send.gain.value = wet; g.connect(send); send.connect(N.verbIn); }
@@ -260,13 +265,17 @@ export function createAudio() {
       if (ac.state !== 'running') ac.resume().then(resumeWanted, () => {});
       else resumeWanted();
     },
+    /** Current bus volumes {master, music, sfx, ui, announcer} (0..1). */
+    getVolumes() { return { ...vols }; },
     setVolumes(v = {}) {
-      for (const k of ['master', 'music', 'sfx']) if (typeof v[k] === 'number' && isFinite(v[k])) vols[k] = Math.max(0, Math.min(1, v[k]));
+      for (const k of ['master', 'music', 'sfx', 'ui', 'announcer']) if (typeof v[k] === 'number' && isFinite(v[k])) vols[k] = Math.max(0, Math.min(1, v[k]));
       if (!N) return;
       const t = ac.currentTime;
       N.master.gain.setTargetAtTime(vols.master, t, 0.03);
       N.music.gain.setTargetAtTime(vols.music, t, 0.03);
       N.sfx.gain.setTargetAtTime(vols.sfx, t, 0.03);
+      N.ui.gain.setTargetAtTime(vols.ui, t, 0.03);
+      N.ann.gain.setTargetAtTime(vols.announcer, t, 0.03);
     },
     play,
     loop,
