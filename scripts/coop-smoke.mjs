@@ -213,8 +213,11 @@ await step('client stratagem + shop requests', async () => {
     const id = ctx.mods.offers.find((o) => ctx.mods.canBuy(o));
     if (id) ctx.mods.buy(id);
   });
-  await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 45000, 'sentry deployed on host');
-  await until(B, () => window.__GAME__.net.deployables.map.size > 0, null, 6000, 'sentry puppet on client');
+  // a software-rendered page runs at ~1 fps (0.1 s of game time per frame): speed the host up for the call-in delay
+  await A.evaluate(() => window.__GAME__.timeScale(4));
+  try { await until(A, (n) => window.__GAME__.ctx.stratagems.netSnapshot().length > n, before.dep, 90000, 'sentry deployed on host'); }
+  finally { await A.evaluate(() => window.__GAME__.timeScale(1)); }
+  await until(B, () => window.__GAME__.net.deployables.map.size > 0, null, 20000, 'sentry puppet on client');
   const after = await A.evaluate(() => ({ cr: window.__GAME__.ctx.economy.credits, pu: window.__GAME__.ctx.mods.purchases }));
   assert(after.cr < before.cr, 'team credits not charged for client call-in');
   assert(after.pu > before.pu, 'client shop purchase not applied on host');
@@ -250,13 +253,13 @@ await step('client death + respawn', async () => {
   const lives0 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   await B.evaluate(() => window.__GAME__.ctx.player.takeDamage(1e6, null, { type: 'energy' }));
   assert(await B.evaluate(() => !window.__GAME__.ctx.player.alive), 'client did not die');
-  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && !r.alive && t && !t.alive; }, pidB, 6000, 'host sees client down');
+  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && !r.alive && t && !t.alive; }, pidB, 20000, 'host sees client down');
   await B.screenshot({ path: `${out}/client_dead.png` });
   await B.evaluate(() => { window.__GAME__.ctx.player.respawnTimer = 0.3; });
-  await until(B, () => window.__GAME__.ctx.player.alive, null, 6000, 'client respawned');
+  await until(B, () => window.__GAME__.ctx.player.alive, null, 30000, 'client respawned');
   const lives1 = await B.evaluate(() => window.__GAME__.ctx.player.lives);
   assert(lives1 === lives0 - 1, `lives ${lives0} -> ${lives1}`);
-  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 6000, 'host sees client back');
+  await until(A, (pid) => { const r = window.__GAME__.net.roster.find((x) => x.pid === pid); const t = window.__GAME__.ctx.targets.list.find((x) => x.remote === pid); return r && r.alive && t && t.alive; }, pidB, 20000, 'host sees client back');
   assert(await A.evaluate(() => !window.__GAME__.game.over), 'run ended on a single client death');
 });
 
@@ -320,18 +323,20 @@ await step('game over reaches both', async () => {
 });
 
 await step('back to lobby', async () => {
-  await A.click('.results .btn.primary');
-  await B.click('.results .btn.primary');
-  await until(A, () => document.querySelector('.coop-players'), null, 10000, 'host lobby');
-  await until(B, () => document.querySelector('.coop-players'), null, 10000, 'client lobby');
+  // DOM click: at ~1 fps Playwright's actionability checks can time out on the animated results panel
+  for (const P of [A, B]) await P.waitForSelector('.results .btn.primary', { timeout: 30000 });
+  await A.evaluate(() => document.querySelector('.results .btn.primary').click());
+  await B.evaluate(() => document.querySelector('.results .btn.primary').click());
+  await until(A, () => document.querySelector('.coop-players'), null, 30000, 'host lobby');
+  await until(B, () => document.querySelector('.coop-players'), null, 30000, 'client lobby');
   await A.screenshot({ path: `${out}/host_lobby.png` });
 });
 
 await step('second run in the same session; client leaves mid-run', async () => {
   await A.evaluate(() => window.__NET__.session.deploy());
-  await until(A, () => window.__GAME__?.net?.isHost && !window.__GAME__.game.over, null, 150000, 'host game #2');
-  await until(B, () => window.__GAME__?.net?.isClient && !window.__GAME__.game.over, null, 150000, 'client game #2');
-  await until(A, () => window.__GAME__.net.avatars.map.size === 1, null, 15000, 'host sees client in run #2');
+  await until(A, () => window.__GAME__?.net?.isHost && !window.__GAME__.game.over, null, 300000, 'host game #2');
+  await until(B, () => window.__GAME__?.net?.isClient && !window.__GAME__.game.over, null, 300000, 'client game #2');
+  await until(A, () => window.__GAME__.net.avatars.map.size === 1, null, 30000, 'host sees client in run #2');
   // client: pause menu -> "Leave squad"
   await B.evaluate(() => { const { ctx } = window.__GAME__; ctx.net.session.leave(); ctx.game.exitToMenu(); });
   await until(B, () => !window.__NET__.session && !window.__GAME__ && document.querySelector('.menu-side'), null, 10000, 'client back in menu');
