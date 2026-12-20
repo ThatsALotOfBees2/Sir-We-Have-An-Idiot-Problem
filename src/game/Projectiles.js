@@ -81,7 +81,7 @@ export class Projectiles {
         if (p.t >= p.stickAt + p.stick) { this._impact(p, { point: p.position.clone(), kind: 'fuse' }); this._remove(i); }
         continue;
       }
-      if (p.homing && !p.cosmetic) {
+      if (p.homing) { // replicas steer too, so every peer sees the same curve
         const tg = p.homing.target;
         if (tg?.alive) {
           _h.copy(tg.position); _h.y += (tg.height || 1.5) * 0.55; _h.sub(p.position);
@@ -95,7 +95,7 @@ export class Projectiles {
           }
         }
       }
-      if (p.proximity && p.team === 'player' && !p.cosmetic && p.t > 0.08) {
+      if (p.proximity && p.team === 'player' && p.t > 0.08) { // replica: vanishes where the owner's shell bursts
         const near = ctx.enemies.query(p.position, p.proximity + 1.5);
         let trip = false;
         for (const e of near) { _h.copy(e.position); _h.y += (e.height || 1.5) * 0.5; if (_h.distanceTo(p.position) - (e.radius || 0.5) < p.proximity) { trip = true; break; } }
@@ -157,11 +157,11 @@ export class Projectiles {
         } else if (hit) hit = null;
         if (p.t >= p.fuse) hit = { point: p.position.clone(), kind: 'fuse' };
       }
-      if (hit && p.stick && !p.cosmetic && hit.kind !== 'shield' && hit.kind !== 'fuse') {
+      if (hit && p.stick != null && hit.kind !== 'shield' && hit.kind !== 'fuse') {
         p.stuck = true; p.stickAt = p.t; p.position.copy(hit.point);
         if (hit.kind === 'enemy' && hit.enemy) { p.stuckTo = hit.enemy; p.stickOff = hit.point.clone().sub(hit.enemy.position); }
         p.velocity.set(0, 0, 0);
-        ctx.audio?.play('mine_arm', { position: hit.point, volume: 0.7, pitch: 1.3 });
+        if (!p.cosmetic) ctx.audio?.play('mine_arm', { position: hit.point, volume: 0.7, pitch: 1.3 });
         continue;
       }
       if (hit) { this._impact(p, hit); this._remove(i); continue; }

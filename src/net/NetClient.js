@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { NetGame } from './NetGame.js';
 import { NetDeployables } from './NetDeployables.js';
 import { encodeFx } from './NetFx.js';
-import { msg, num, q2, RATE, INTERP_DELAY, DMG_TYPES, HIT_PARTS, idx } from './protocol.js';
+import { msg, num, q2, RATE, INTERP_DELAY, DMG_TYPES, HIT_PARTS, STATUS_KINDS, idx } from './protocol.js';
 import { applyGrant } from './supply.js';
 import { STRATAGEMS } from '../data/stratagems.js';
 
@@ -134,6 +134,12 @@ export class NetClient extends NetGame {
   }
 
   // ------------------------------------------------------------ hooks used by systems
+  /** Weapon status (cryo slow etc.) on a puppet: the host applies it to the real robot. */
+  queueStatus(e, kind, amount, dur) {
+    const k = STATUS_KINDS.indexOf(kind);
+    if (k < 0 || this.outDmg.length >= 300) return;
+    this.outDmg.push(['s', e.id, k, q2(amount), q2(dur)]);
+  }
   queueDamage(e, amount, info = {}) {
     const fl = (info.headshot || info.part === 'head' ? 1 : 0) | (info.crit ? 2 : 0) | (info.splash ? 4 : 0);
     const d = [e.id, q2(amount), idx(DMG_TYPES, info.type || 'ballistic'), idx(HIT_PARTS, info.part || 'body'), fl, q2(info.armorPierce || 0)];

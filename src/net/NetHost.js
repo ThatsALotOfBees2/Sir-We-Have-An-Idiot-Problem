@@ -26,7 +26,7 @@
 // the requesting player's wallet; tower scrap refunds go back to the seller's wallet.
 import * as THREE from 'three';
 import { NetGame } from './NetGame.js';
-import { msg, num, q2, RATE, DMG_TYPES, HIT_PARTS, at } from './protocol.js';
+import { msg, num, q2, RATE, DMG_TYPES, HIT_PARTS, STATUS_KINDS, at } from './protocol.js';
 import { performSupply } from './supply.js';
 import { RemoteWallet } from './wallets.js';
 import { MODIFIERS } from '../data/modifiers.js';
@@ -121,6 +121,11 @@ export class NetHost extends NetGame {
         if (!Array.isArray(m.l)) return;
         for (const d of m.l.slice(0, 200)) {
           if (!Array.isArray(d)) continue;
+          if (d[0] === 's') { // status request: ['s', id, kind, amount, dur] (clamped)
+            const se = ctx.enemies.byId?.get(d[1]), kind = STATUS_KINDS[num(d[2], -1)];
+            if (se?.alive && kind) ctx.enemies.applyStatus(se, kind, Math.min(0.8, Math.max(0, num(d[3]))), Math.min(8, Math.max(0, num(d[4]))));
+            continue;
+          }
           const e = ctx.enemies.byId?.get(d[0]);
           if (!e || !e.alive) continue;
           const amount = Math.min(num(d[1]), 50000);

@@ -20,6 +20,8 @@ export const INTERP_DELAY = 0.12;     // seconds puppets render behind the host 
 export const ANIM_STATES = ['idle', 'walk', 'attack', 'windup', 'stunned', 'dead'];
 export const DMG_TYPES = ['ballistic', 'energy', 'explosive', 'fire'];
 export const HIT_PARTS = ['body', 'head', 'core', 'rear', 'shield', 'limb', 'bubble'];
+// client weapon status effects routed to the host inside the 'dmg' list as ['s', enemyId, kind, amount, dur]
+export const STATUS_KINDS = ['slow', 'vuln', 'shred'];
 export const WAVE_STATES = ['pregame', 'combat', 'between', 'intermission', 'victory'];
 // deployable kinds: the original call-ins, then one 'tw_<id>' per new tower (data/towers.js), then tower units
 export const DEPLOY_KINDS = ['turret_mg', 'turret_mortar', 'turret_tesla', 'barricade', 'shield_dome', 'mine', 'drop_pod', 'repair_drone',

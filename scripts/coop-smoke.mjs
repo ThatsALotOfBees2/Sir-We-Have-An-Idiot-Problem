@@ -239,6 +239,24 @@ await step('client hitscan through the real weapon path', async () => {
   await until(A, (i) => !window.__GAME__.ctx.enemies.byId.has(i), res.id, 12000, `hitscan kill on host (${JSON.stringify(res)})`);
 });
 
+await step('armory co-op: client status reaches the host robot; ordnance replicas home and stick', async () => {
+  const id = await B.evaluate(() => {
+    const { ctx } = window.__GAME__;
+    const e = ctx.enemies.list.find((x) => x.alive && ctx.enemies.byId.has(x.id));
+    if (!e) return null;
+    ctx.enemies.applyStatus(e, 'slow', 0.45, 3); // what a cryo beam tick does
+    const P = e.position.constructor, eye = ctx.camera.position.clone();
+    const v = new P().subVectors(e.position, eye).normalize().multiplyScalar(6); // slow, so the replicas are still in flight when the host is polled
+    ctx.projectiles.spawn({ team: 'player', position: eye, velocity: v, damage: 0, type: 'explosive', visual: 'rocket', color: 0xff7a20, life: 8, radius: 0.15, homing: { turn: 3, target: e }, source: 'player' });
+    ctx.projectiles.spawn({ team: 'player', position: eye.clone().setY(eye.y + 0.5), velocity: v.clone(), gravity: 0, damage: 0, type: 'explosive', visual: 'grenade', color: 0x7cff40, life: 6, radius: 0.12, stick: 3, source: 'player' });
+    return e.id;
+  });
+  assert(id != null, 'no robot to test on');
+  await until(A, (id) => (window.__GAME__.ctx.enemies.byId.get(id)?.slowT || 0) > 0, id, 10000, 'host robot slowed by the client');
+  await until(A, (id) => window.__GAME__.ctx.projectiles.list.some((p) => p.cosmetic && p.homing?.target?.id === id), id, 10000, 'host replica homes on the same robot');
+  await until(A, () => window.__GAME__.ctx.projectiles.list.some((p) => p.cosmetic && p.stick != null), null, 10000, 'host replica is sticky');
+});
+
 await step('every robot type mirrors on the client (models, modes, attacks, domes)', async () => {
   // client is not in god mode: keep it alive (and its lives intact) for the later steps
   await B.evaluate(() => { window.__GAME__.ctx.player.god = true; });
