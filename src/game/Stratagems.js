@@ -420,12 +420,31 @@ export class Stratagems {
         }
         // acquire target
         let best = null, bd = Infinity;
-        for (const e of ctx.enemies.list) {
-          const dist = e.position.distanceTo(rig.root.position);
-          if (dist > P.range || (P.minRange && dist < P.minRange) || e.cloak > 0.7) continue;
-          if (dist < bd) { bd = dist; best = e; }
+        if (def.turret === 'mortar') {
+          // mortar: re-pick a few times a second, aiming at the densest knot of robots; heavy armour only as a last resort
+          st.pick = (st.pick || 0) - dt;
+          if (st.pick <= 0 || !st.target?.alive) {
+            st.pick = 0.4;
+            const R2 = P.splashRadius * P.splashRadius;
+            for (const e of ctx.enemies.list) {
+              const dist = e.position.distanceTo(rig.root.position);
+              if (dist > P.range || (P.minRange && dist < P.minRange) || e.cloak > 0.7) continue;
+              let n = 0;
+              for (const o of ctx.enemies.list) if (o.position.distanceToSquared(e.position) < R2) n += (o.def.armor || 0) >= 0.5 ? 0.25 : 1;
+              const score = n * 100 - dist; // most robots in the blast, then nearest
+              if (-score < bd) { bd = -score; best = e; }
+            }
+            st.target = best;
+          }
+          best = st.target?.alive ? st.target : null;
+        } else {
+          for (const e of ctx.enemies.list) {
+            const dist = e.position.distanceTo(rig.root.position);
+            if (dist > P.range || (P.minRange && dist < P.minRange) || e.cloak > 0.7) continue;
+            if (dist < bd) { bd = dist; best = e; }
+          }
+          st.target = best;
         }
-        st.target = best;
         if (best) {
           const local = _v.copy(best.position).setY(best.position.y + best.height * 0.5).sub(rig.root.position);
           st.aimYaw = Math.atan2(local.x, local.z);
@@ -445,7 +464,7 @@ export class Stratagems {
             } else if (def.turret === 'mortar') {
               const to = best.position.clone(); const flight = 2;
               const vel = new THREE.Vector3((to.x - muzzle.x) / flight, (to.y - muzzle.y + 0.5 * 16 * flight * flight) / flight, (to.z - muzzle.z) / flight);
-              ctx.projectiles.spawn({ team: 'player', position: muzzle.clone(), velocity: vel, gravity: 16, damage: 0, splashRadius: P.splashRadius, splashDamage: dmg, type: 'explosive', visual: 'mortar', color: 0x80ff80, source: 'player_safe', life: 4 });
+              ctx.projectiles.spawn({ team: 'player', position: muzzle.clone(), velocity: vel, gravity: 16, damage: 0, splashRadius: P.splashRadius, splashDamage: dmg, armorScale: P.armorScale, type: 'explosive', visual: 'mortar', color: 0x80ff80, source: 'player_safe', life: 4 });
               ctx.audio?.play('turret_fire_mortar', { position: muzzle });
             } else {
               const hit = new Set();
