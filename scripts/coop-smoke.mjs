@@ -12,6 +12,7 @@
 // PeerServer (e.g. `npx peerjs --port 9000`) instead of the BroadcastChannel one.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
+import { BALANCE } from '../src/data/balance.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -433,8 +434,11 @@ await step('game over reaches both', async () => {
 });
 
 await step('back to lobby', async () => {
-  await A.click('.results .btn.primary');
-  await B.click('.results .btn.primary');
+  // DOM click: Playwright's actionability wait can hang on a frame-starved (swiftshader) page
+  for (const p of [A, B]) {
+    await until(p, () => document.querySelector('.results .btn.primary'), null, 10000, 'results button');
+    await p.evaluate(() => document.querySelector('.results .btn.primary').click());
+  }
   await until(A, () => document.querySelector('.coop-players'), null, 10000, 'host lobby');
   await until(B, () => document.querySelector('.coop-players'), null, 10000, 'client lobby');
   await A.screenshot({ path: `${out}/host_lobby.png` });
@@ -448,7 +452,7 @@ await step('second run in the same session; client leaves mid-run', async () => 
   // a fresh run gives the client a fresh wallet with the standard starting credits (no &credits= on the client)
   const pidB2 = await B.evaluate(() => window.__GAME__.net.selfPid);
   const wStart = await A.evaluate((pid) => window.__GAME__.wallet(pid), pidB2);
-  const start = await A.evaluate(async () => (await import('/src/data/balance.js')).BALANCE.startCredits);
+  const start = BALANCE.startCredits; // (the built page has no /src modules to import)
   assert(wStart && wStart.credits >= start && wStart.credits < start + 200, `client wallet in run #2 should start at ${start}: ${JSON.stringify(wStart)}`);
   // client: pause menu -> "Leave squad"
   await B.evaluate(() => { const { ctx } = window.__GAME__; ctx.net.session.leave(); ctx.game.exitToMenu(); });
@@ -467,7 +471,7 @@ await step('join rejected during a run, accepted in the lobby', async () => {
   assert(err && /progress/i.test(err), `expected a run-in-progress reject, got ${err}`);
   await A.evaluate(() => window.__GAME__.lose());
   await until(A, () => document.querySelector('.results') && getComputedStyle(document.querySelector('.results').parentElement).display !== 'none', null, 8000, 'host results #2');
-  await A.click('.results .btn.primary');
+  await A.evaluate(() => document.querySelector('.results .btn.primary').click());
   await until(A, () => document.querySelector('.coop-players') && window.__NET__.session.state === 'lobby', null, 10000, 'host lobby #2');
   const err2 = await B.evaluate(async (code) => { try { await window.__NET__.coop.join(code, 'Bravo'); window.__APP__.goMenu(); return null; } catch (e) { return e.message; } }, CODE);
   assert(!err2, `rejoin failed: ${err2}`);
