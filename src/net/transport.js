@@ -92,7 +92,8 @@ export class LocalTransport extends BaseTransport {
     if (type === 'probe-ack') { this._probe?.(); return; }
     if (type === 'knock') {
       if (!this.isHost) return;
-      if (!this.peers.has(from)) { this.peers.set(from, performance.now()); this._post(from, null, 'welcome'); this.onConnect?.(from); }
+      // a joining page often stalls right after knocking (menu shaders compiling): give it 15 s before the 6 s timeout applies
+      if (!this.peers.has(from)) { this.peers.set(from, performance.now() + 15000); this._post(from, null, 'welcome'); this.onConnect?.(from); }
       else this._post(from, null, 'welcome');
       return;
     }
