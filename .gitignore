@@ -4,3 +4,7 @@ shots/
 *.log
 .DS_Store
 projekat-byy-abi/
+
+# dev-only bake inputs (never shipped)
+public/__bake/
+src/models/player/tools/node_modules

@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { createViewmodel, createWorldWeaponModel } from '../weapons.js';
 import { WEAPONS } from '../../data/weapons.js';
+import { loadArms } from '../player/assets.js';
+
+await loadArms();   // skinned first-person arms (null unless ?models=real)
 
 const P = new URLSearchParams(location.search);
 const mode = P.get('mode') || 'vm';
@@ -56,7 +59,14 @@ if (mode === 'vm') {
     const tgt = new THREE.Vector3();
     (P.get('look') === 'L' ? rig.handL.hand : P.get('look') === 'R' ? rig.handR.hand : rig.gun).getWorldPosition(tgt);
     const c2 = new THREE.PerspectiveCamera(parseFloat(P.get('zfov') || '24'), W / H, 0.01, 10);
-    c2.position.set(...(P.get('from') || '0,0,0').split(',').map(Number)); c2.lookAt(tgt);
+    c2.position.set(...(P.get('from') || '0,0,0').split(',').map(Number));
+    if (P.get('rel')) {
+      // 'from' in the hand's grip frame (axis +Y, fingers wrap toward +Z, right palm on -X)
+      const h = P.get('look') === 'L' ? rig.handL.hand : rig.handR.hand;
+      h.localToWorld(c2.position);
+      c2.up.set(0, 1, 0).transformDirection(h.matrixWorld);
+    }
+    c2.lookAt(tgt);
     views.push({ cam: c2, vp: [0, 0, W, H] });
   } else
   views.push({ cam, vp: big ? [0, 0, W, H] : [0, H / 2, W / 2, H / 2] });

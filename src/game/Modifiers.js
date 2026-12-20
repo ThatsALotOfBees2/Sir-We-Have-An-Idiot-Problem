@@ -1,7 +1,10 @@
 // Run modifiers bought with XP at shop terminals. Contract: ARCHITECTURE.md.
+// Co-op: the modifier set is TEAM-wide (lives on the host, mirrored by 'mod'),
+// but every purchase / reroll is paid from the BUYER's own XP wallet (pid).
 import { BASE_STATS, MODIFIERS, MODIFIER_IDS, RARITY_WEIGHT } from '../data/modifiers.js';
 import { BALANCE } from '../data/balance.js';
 import { weightedPick } from '../core/utils.js';
+import { walletFor } from '../net/wallets.js';
 
 export class Modifiers {
   constructor(ctx) {
@@ -17,7 +20,9 @@ export class Modifiers {
   stacks(id) { return this.owned[id] || 0; }
   costOf(id) { const m = MODIFIERS[id]; return Math.round(m.xpCost * (1 + this.purchases * BALANCE.shopPriceGrowth)); }
   available(id) { return this.stacks(id) < MODIFIERS[id].maxStacks; }
-  canBuy(id) { return this.offers.includes(id) && this.available(id) && this.ctx.economy.xp >= this.costOf(id); }
+  /** XP wallet of buyer pid (0 = local player; co-op host: a client's wallet, null if gone). */
+  walletOf(pid = 0) { return walletFor(this.ctx, pid); }
+  canBuy(id, pid = 0) { const w = this.walletOf(pid); return !!MODIFIERS[id] && this.offers.includes(id) && this.available(id) && !!w && w.xp >= this.costOf(id); }
   rollOffers(n = BALANCE.shopOffers) {
     if (this.ctx.net?.isClient) return this.offers; // co-op: the host's offers are mirrored
     const pool = MODIFIER_IDS.filter((id) => this.available(id));
@@ -30,20 +35,22 @@ export class Modifiers {
     this.ctx.events?.emit('mods:offers', { offers: out });
     return out;
   }
-  reroll() {
+  reroll(pid = 0) {
     if (this.ctx.net?.isClient) { this.ctx.net.request('reroll', {}); return false; }
-    if (!this.ctx.economy.spendXp(BALANCE.rerollCostXp, 'reroll')) return false;
+    const w = this.walletOf(pid);
+    if (!w || !w.spendXp(BALANCE.rerollCostXp, 'reroll')) return false;
     this.rollOffers();
     return true;
   }
-  /** Buy an offer with (team) XP. Co-op client: sends a request; the host's 'mod' message applies it. */
-  buy(id) {
-    if (!this.canBuy(id)) return false;
+  /** Buy an offer with the buyer's own XP; it boosts the whole squad. Co-op client: sends a request; the host's 'mod' message applies it. */
+  buy(id, pid = 0) {
+    if (!this.canBuy(id, pid)) return false;
     if (this.ctx.net?.isClient) { this.ctx.net.request('buyMod', { id }); return false; }
-    if (!this.ctx.economy.spendXp(this.costOf(id), 'mod')) return false;
+    if (!this.walletOf(pid).spendXp(this.costOf(id), 'mod')) return false;
     this.apply(id);
     this.purchases++;
     this.offers = this.offers.filter((o) => o !== id);
+    this.ctx.events.emit('mod:bought', { id, pid });
     return true;
   }
   /** Apply a modifier without paying (also used by debug). */

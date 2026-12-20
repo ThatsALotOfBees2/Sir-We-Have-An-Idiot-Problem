@@ -463,16 +463,24 @@ src/net/NetSession.js    lobby + roster + message routing; survives menu <-> gam
 src/net/NetGame.js       base of the in-game controllers (avatars, fx, own player state, roster)
 src/net/NetHost.js       host controller: streams the simulation, applies client requests
 src/net/NetClient.js     client controller: puppets, requests, mirrors
-src/net/Avatars.js       remote players (PROP_FACTORIES.soldier if present, else built-in trooper) + nameplates
+src/net/Avatars.js       remote players (PROP_FACTORIES.soldier({variant}) — robot trooper by default; Rocketbox soldier a/b by pid with ?models=real) + nameplates
 src/net/NetFx.js         cosmetic replication (effects, positional sounds, projectiles, beacons)
 src/net/NetDeployables.js client puppets of turrets / mines / barricades / domes / pods / drones
 src/net/supply.js        supply-panel purchases shared by solo, host and client requests
-src/net/SquadHUD.js      squad list (health, status, ping), ready count — ctx.ui.squad in co-op
+src/net/wallets.js       personal Credits/XP wallets: RemoteWallet (host side), walletFor(ctx, pid), payAll(ctx, c, xp)
+src/net/SquadHUD.js      squad list (health, status, ping, Credits), ready count — ctx.ui.squad in co-op
 ```
 
 **Authority.** The host runs everything (EnemyManager AI, WaveDirector,
 Chokepoints, enemy projectiles, stratagem effects + deployables, economy,
-Modifiers). Credits, XP and modifiers are **team-shared** (the host's). Every
+Modifiers). **Credits and XP are personal**: every player has their own wallet
+(host: `ctx.economy`; each client: a `RemoteWallet` on the host, `NetHost.walletOf(pid)`,
+mirrored into the client's `ctx.economy` via `wal` + roster rows). Every robot kill (and
+any other income, via `wallets.payAll`) pays the **full** reward into **every** wallet;
+call-ins, supplies and shop purchases are validated against and paid from the
+**requesting player's** wallet (`walletFor(ctx, pid)`). **Modifiers stay team-wide**
+(one set on the host, mirrored by `mod`): the buyer pays with their own XP and the
+modifier boosts the whole squad. A player who leaves loses their wallet. Every
 peer runs its own `Player` + `WeaponSystem` locally. Silver: every player calls
 `recordRun` with the host's team summary (personal accuracy stats kept).
 
@@ -480,6 +488,7 @@ peer runs its own `Player` + `WeaponSystem` locally. Silver: every player calls
 `isHost`, `isClient`, `selfPid`, `code`, `roster`, `ping`, `avatars`, and hooks
 systems call: `onProjectile(p, o)`, `onBeacon(pos, color, dur)`, `voteReady()`,
 `readyInfo()`, `request(kind, data)`, `playersNear(pos, r)`, `grant(pid, g)` (host),
+`walletOf(pid)` / `payRemotes(c, xp)` (host),
 `checkAllOut()` (host), `queueDamage(e, amount, info)`, `localFx(kind, ...args)`,
 `requestStratagem(id, pos, dir)`, `renderTime()` (client).
 
@@ -492,10 +501,11 @@ Contract additions (all optional / backwards compatible):
 * `Chokepoints`: `applyNet(g, activeIndex)`, `remote`. Gate "failing" notify carries `team: true` (forwarded).
 * `Stratagems`: `remoteCall(pid, id, pos, dir)`, `netSnapshot()`; deployables may have `net()`.
 * `Projectiles.spawn({cosmetic:true})` = replica (no damage/splash); `Player`: `outOfLives`, `addLife(n)`, spawn spread per pid;
-  target `velocity`. `WeaponSystem`: `fireSeq`, exported `WEAPON_SOUND`. `Modifiers.buy/reroll` are requests on clients.
+  target `velocity`. `WeaponSystem`: `fireSeq`, exported `WEAPON_SOUND`. `Modifiers.buy/reroll` are requests on clients;
+  on the host `canBuy(id, pid)`, `buy(id, pid)`, `reroll(pid)` charge buyer pid's XP; `buy` emits `mod:bought {id, pid}`.
 * `Game`: `o.net` session, `finish(won, reason, remoteSummary?)`; pause menu does **not** pause in co-op.
 
-**Messages** — `{v: PROTO_VERSION, t, ...}` JSON objects; unknown `t`/`v` are ignored,
+**Messages** — `{v: PROTO_VERSION, t, ...}` JSON objects (PROTO_VERSION 2 since personal wallets); unknown `t`/`v` are ignored,
 messages arriving before the world exists are queued (only the newest snapshot of each kind kept).
 
 | dir | t | content / rate |
@@ -509,7 +519,8 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | H→C | `k` | robot killed `{id, by, hs}` |
 | H→C | `ps` | all player states @20 Hz `{l:[[pid,{x,y,z,yaw,pitch,vx,vy,vz,w,f,a,cr,hp,mhp,lv,out}]]}` |
 | C→H | `p` | own player state @20 Hz `{s}` (host keeps a `ctx.targets` proxy per client) |
-| H→C | `w` | round/economy @5 Hz `{st,r,tr,tm,ts,ac,boss,g:[[hp,max,dead]],ai,cr,xp,of,pu,rdy,ro}` |
+| H→C | `w` | round/world @5 Hz `{st,r,tr,tm,ts,ac,boss,g:[[hp,max,dead]],ai,of,pu,rdy,ro}`; `ro` rows `[pid,name,hp,maxHp,alive,out,ping,lives,credits,xp]` |
+| H→C | `wal` | that client's own wallet `{cr, xp}` (sent the frame it changes, and right after each request) |
 | H→C | `d` | deployables @10 Hz `{l:[[nid,kind,x,y,z,yaw,aimYaw,aimPitch,hp01,t,firing,fireSeq,param]]}` |
 | both | `fx` | cosmetic batch @20 Hz (see NetFx.js header: explosion, beam/laser, tracer, muzzle, fire, smoke, positional sound, projectile, beacon); host relays client fx to the other clients |
 | H→C | `ev` | forwarded event `{n, p}`: announce, notify (team), round/intermission/pregame events |
@@ -517,7 +528,7 @@ messages arriving before the world exists are queued (only the newest snapshot o
 | H→C | `hurt` | damage to that client's player `{a, x,y,z, ty}` |
 | H→C | `grant` | personal item `{k: ammo\|grenade\|life\|supply\|weapon\|heal}` |
 | C→H | `dmg` | damage requests (every frame with hits) `{l:[[enemyId, amount, type, part, flags(1 head,2 crit,4 splash), armorPierce, px,py,pz]]}` |
-| C→H | `strat` | beacon landed `{id,x,y,z,dx,dz}` → `sack {ok, reason}` (host checks that player's cooldown + team credits) |
+| C→H | `strat` | beacon landed `{id,x,y,z,dx,dz}` → `sack {ok, reason}` (host checks that player's cooldown + that player's own credits) |
 | C→H | `buyMod` `reroll` `supply` `ready` | requests → `rq {ok, text}` |
 | H→C | `over` | `{won, reason, s: summary}` — results on every peer |
 
@@ -620,6 +631,11 @@ strafe roll, slide eye height ≈ 0.87 m with a lean. Sounds: `slide` (scrape), 
 
 ### D. Viewmodel + gun handling (owner: GUN-ANIM) — `models/weapons/{rig,hands,anim,reloads}.js`, `game/WeaponSystem.js`
 Articulated gloved hands fitted to each gun by a contact solver (`rig.nodes.gripR/gripL`), 2-bone arm IK.
+Skinned realistic arms (`models/player/fpArms.js`, Rocketbox gloves + sleeves from `public/models/player/arms.glb`)
+replace the procedural robot hand/arm meshes once loaded, opt-in with `?models=real` (default keeps the procedural ones): the hand skeleton is
+measured from the bind pose and passed to `fitGrip(opts, side, skel)`, the rig's Hand objects become mesh-less joint
+frames, and `FPArms.update(hands, arms)` copies wrist / finger / elbow / shoulder frames onto the bones each frame.
+`rig.skinned` tells which is active. Sleeves are tapered and re-weighted at load so the cuffs never cover the hands.
 `rig.update(dt, s)` state (WeaponSystem reuses one object): `ads, moveSpeed01, speed, strafe, fwd, sprint,
 tacSprint, slide (slideK), crouch, grounded, jumping, landImpulse, lookDX, lookDY, lookDelta, lookYawRate,
 lookPitchRate, wallDist, inspect, firing, reloading, reloadKind, reloadT, holster 0..1, equipT 0..1, bobPhase,
@@ -646,9 +662,14 @@ light pool = `q.maxLights`), `stats()` (+ `lights`, `soft`). ParticlePool: `MODE
 
 ### E. Co-op (owner: MOVEMENT)
 Player state messages (`ps` / `p`) carry optional `ms` = index into `MOVE_STATES` (protocol.js; older peers → 'idle',
-no protocol version bump). `Avatars` passes `{sprint, tacSprint, slide, air, moveState}` to
-`PROP_FACTORIES.soldier` `update(dt, s)` (sprint pose, tac sprint with rifle beside the helmet, slide, in-air);
-the fallback trooper has rough versions.
+no protocol version bump). `Avatars` passes `{moveYaw, sprint, tacSprint, slide, air, moveState}` to
+`PROP_FACTORIES.soldier` `update(dt, s)` (sprint pose, tac sprint with rifle beside the helmet, slide, in-air).
+`props/soldier.js` shows the procedural robot trooper (`props/soldierProc.js`, the default). With `?models=real` it swaps in a Microsoft Rocketbox
+soldier (`models/player/soldierRig.js`: `soldier_a|b.glb` + `anims.json` clips baked by `player/bake.js` via
+`player/qa.html?bake=1`; AnimationMixer state machine idle/walk/run/sprint/crouch/slide/jump/death with
+speed-matched playback, legs turned to the travel direction, aim pitch on the spine, gun in the right hand,
+2-bone IK arms + finger grip) when the assets load. `player/qa.html`
+(no params) is the pose viewer (`window.api.shot({st, cam})`). The fallback trooper has rough versions.
 
 ### Tests
 `scripts/smoke.mjs <url> <outDir>` adds: movement (sprint → tac sprint → slide → slide-jump), gun handling

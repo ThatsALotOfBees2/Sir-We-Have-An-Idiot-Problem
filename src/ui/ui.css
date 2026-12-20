@@ -7,6 +7,11 @@
 #ui * { box-sizing: border-box; }
 #ui button { font-family: var(--font); cursor: pointer; }
 .loading-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.loading-sub { margin-top: 14px; font: 500 12px system-ui, sans-serif; letter-spacing: .04em; text-transform: none; color: #8fa1a8; text-align: center; line-height: 1.6; }
+.loading-sub .loading-err { color: #ff8a7a; }
+.loading-help { margin-top: 10px; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.loading-help button { font: 600 12px system-ui, sans-serif; padding: 6px 12px; border-radius: 6px; border: 1px solid #3a4a50; background: #141c20; color: #dfe8ea; cursor: pointer; }
+.loading-help button:hover { border-color: var(--accent); }
 .loading-spinner { width: 42px; height: 42px; border: 3px solid #233; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -144,6 +149,7 @@ select { background: #1e262e; color: var(--text); border: 1px solid #3a4a56; pad
 .hud-squad .sq.me { border-left-color: var(--accent); } .hud-squad .sq.dead { border-left-color: var(--bad); opacity: .75; }
 .hud-squad .sq .n { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; } .hud-squad .sq .pg { color: var(--dim); font: 11px var(--mono); }
 .hud-squad .sq .bar { grid-column: span 2; height: 4px; }
+.hud-squad .sq .cr { grid-column: span 2; color: var(--accent); font: 11px var(--mono); }
 .hud-squad .hdr { font-size: 10px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; }
 
 /* ---------- Graphics settings (owner: RENDER, src/render/settingsUI.js) */
