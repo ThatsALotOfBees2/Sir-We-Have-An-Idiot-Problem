@@ -732,8 +732,9 @@ export class Effects {
         S.rot = Math.random() * TAU; S.spin = rnd(-0.15, 0.15);
         S.cell = CELL.SMOKE0 + (Math.random() * 4 | 0); S.ramp = RAMP.EMBER;
         S.r0 = 2.6; S.g0 = 0.85; S.b0 = 0.22; S.a0 = 0.82;
-        const gr = rnd(0.07, 0.12);
-        S.r1 = gr * 1.05; S.g1 = gr; S.b1 = gr * 0.95; S.a1 = 0.5;
+        // soot + entrained ground dust: dark warm grey, not ink-black (sun-lit it reads mid-grey)
+        const gr = rnd(0.15, 0.22);
+        S.r1 = gr * 1.1; S.g1 = gr; S.b1 = gr * 0.88; S.a1 = 0.46;
         S.add0 = S.add1 = 0; S.fadeIn = 0.12; S.fadeOut = 0.55;
         this.smokePool.emit(S);
       }

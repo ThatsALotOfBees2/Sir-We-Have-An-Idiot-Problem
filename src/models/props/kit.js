@@ -201,27 +201,28 @@ export function envTexture() {
 
 // ------------------------------------------------------------------ materials
 const MATS = new Map();
+// painted slots are dielectric (paint is not metal): low metalness, the surface layer chips them to bare steel
 const SLOT_DEFS = {
-  gate: { color: 0x7a8794, metalness: 0.55, roughness: 0.55, panel: true, surf: { k: 'paint', wear: 0.55, rust: 0.12 } },
-  gateDark: { color: 0x3f474f, metalness: 0.6, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.12 } },
-  olive: { color: 0x5a6446, metalness: 0.35, roughness: 0.6, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.06 } },
-  tan: { color: 0x9a8a66, metalness: 0.3, roughness: 0.65, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.06 } },
-  white: { color: 0xc9cbc6, metalness: 0.3, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.4, rust: 0.04 } },
+  gate: { color: 0x60676b, metalness: 0.12, roughness: 0.6, panel: true, surf: { k: 'paint', wear: 0.55, rust: 0.12 } },
+  gateDark: { color: 0x353a3e, metalness: 0.15, roughness: 0.56, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.12 } },
+  olive: { color: 0x4c553c, metalness: 0.1, roughness: 0.62, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.06 } },
+  tan: { color: 0x857759, metalness: 0.08, roughness: 0.66, panel: true, surf: { k: 'paint', wear: 0.5, rust: 0.06 } },
+  white: { color: 0xb4b6b1, metalness: 0.06, roughness: 0.52, panel: true, surf: { k: 'paint', wear: 0.4, rust: 0.04 } },
   steel: { color: 0x9da3a8, metalness: 0.9, roughness: 0.32, panel: true, surf: { k: 'metal', rust: 0.08 } },
   gunmetal: { color: 0x3a3f45, metalness: 0.85, roughness: 0.38, panel: true, surf: { k: 'metal', rust: 0.06 } },
-  dark: { color: 0x22262a, metalness: 0.45, roughness: 0.6, panel: true, surf: { k: 'paint', wear: 0.35, rust: 0.05 } },
+  dark: { color: 0x202326, metalness: 0.15, roughness: 0.62, panel: true, surf: { k: 'paint', wear: 0.35, rust: 0.05 } },
   rubber: { color: 0x141516, metalness: 0.0, roughness: 0.9, surf: { k: 'poly', wear: 0.5 } },
-  hazard: { color: 0xffffff, metalness: 0.3, roughness: 0.6, hazard: true, surf: { k: 'paint', wear: 0.8, rust: 0.1 } },
+  hazard: { color: 0xe6e6e6, metalness: 0.08, roughness: 0.62, hazard: true, surf: { k: 'paint', wear: 0.8, rust: 0.1 } },
   concrete: { color: 0x7d7a74, metalness: 0.0, roughness: 0.95, panel: true },
   copper: { color: 0xc87a45, metalness: 0.95, roughness: 0.3, surf: { k: 'metal', rust: 0, detail: 0.6 } },
   ceramic: { color: 0xd8d3c8, metalness: 0.0, roughness: 0.35, surf: { k: 'poly', wear: 0.3, detail: 0.4, normal: 0.3 } },
   glass: { color: 0x0b1418, metalness: 0.9, roughness: 0.08 },
-  enemy: { color: 0x2b2627, metalness: 0.7, roughness: 0.45, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2 } },
+  enemy: { color: 0x2b2627, metalness: 0.3, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2 } },
   rust: { color: 0x6b3a26, metalness: 0.5, roughness: 0.75, panel: true, surf: { k: 'metal', rust: 0.7 } },
-  enemyRed: { color: 0x7a1d18, metalness: 0.5, roughness: 0.5, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2 } },
+  enemyRed: { color: 0x6a1a15, metalness: 0.15, roughness: 0.52, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2 } },
   fabric: { color: 0x474c3f, metalness: 0.0, roughness: 0.95, fabric: true, surf: { k: 'fabric', wear: 0.4 } },
   fabricDark: { color: 0x26292a, metalness: 0.0, roughness: 0.92, fabric: true, surf: { k: 'fabric', wear: 0.4 } },
-  armorTrooper: { color: 0x8a8a6a, metalness: 0.35, roughness: 0.55, panel: true, surf: { k: 'paint', wear: 0.45, rust: 0.03 } },
+  armorTrooper: { color: 0x7a7a5e, metalness: 0.1, roughness: 0.58, panel: true, surf: { k: 'paint', wear: 0.45, rust: 0.03 } },
   rubble: { color: 0x4d5257, metalness: 0.3, roughness: 0.85, panel: true, surf: { k: 'paint', wear: 0.9, rust: 0.3, grime: 0.9 } },
   soot: { color: 0x171513, metalness: 0.2, roughness: 0.95, panel: true, surf: { k: 'paint', wear: 0.6, rust: 0.2, grime: 1 } },
 };

@@ -21,7 +21,7 @@ export const PBR_SIZE = {
 export const THEME_SETS = {
   floor: {
     sand: ['rocky_trail_02', 'sandy_gravel_02'], snow: ['snow_02', 'snow_02'], asphalt: ['asphalt_02', 'concrete_pavement'],
-    metal: ['metal_plate', 'metal_grate_rusty'], grass: ['forest_ground_04', 'leafy_grass'],
+    metal: ['concrete_pavement', 'metal_plate'], grass: ['forest_ground_04', 'leafy_grass'],
   },
   terrain: {
     canyon: ['cliff_side', 'sandy_gravel_02'], ice: ['rock_boulder_dry', 'snow_02'], concrete: ['concrete_wall_008', 'leafy_grass'],
@@ -105,6 +105,7 @@ export function pbrTerrainMaterial(opts = {}) {
     uMacro: { value: opts.macro ?? 0.35 }, uHeightBlend: { value: opts.heightBlend ?? 0.5 },
     uWet: { value: opts.wet ?? ACTIVE.wet ?? 0 }, uRough: { value: new THREE.Vector2(opts.sideRough ?? 1, opts.topRough ?? 1) },
     uNrm: { value: opts.normalScale ?? 1 }, uSnowLine: { value: opts.snowLine ?? 1e4 }, uFarScale: { value: opts.farScale ?? 0.23 },
+    uSnowFix: { value: /^snow/.test(opts.top || '') && !opts.sideOnly ? 1 : 0 },
     uMetalOverride: { value: opts.metalness ?? -1 }, uTime: WORLD_TIME, uStreaks: { value: opts.streaks ?? 0 },
   };
   const HAS_TOP = !!top && !opts.sideOnly;
@@ -126,7 +127,7 @@ export function pbrTerrainMaterial(opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D tSideC, tSideN, tSideA, tTopC, tTopN, tTopA;
-uniform float uSideS, uTopS, uMacro, uHeightBlend, uWet, uNrm, uSnowLine, uFarScale, uMetalOverride, uStreaks;
+uniform float uSnowFix, uSideS, uTopS, uMacro, uHeightBlend, uWet, uNrm, uSnowLine, uFarScale, uMetalOverride, uStreaks;
 uniform vec2 uTopR, uRough; uniform vec3 uSideTint, uTopTint;
 varying vec3 vTpPos; varying vec3 vTpN;
 ${GLSL_COMMON}
@@ -202,6 +203,12 @@ void tpSample(sampler2D C, sampler2D N, sampler2D A, float s, vec3 w, vec3 wn, o
   #if HAS_TOP
   if (tb > 0.005) {
     tpSample(tTopC, tTopN, tTopA, uTopS, vec3(0.0, 1.0, 0.0), wn, tCol, tN, tArm);
+    // snow scan: its dark twig marks read as ink scribbles at game scale -> fill them with snow
+    if (uSnowFix > 0.0) {
+      float mS = smoothstep(0.3, 0.18, pLum(tCol)) * uSnowFix;
+      tCol = mix(tCol, vec3(0.5, 0.515, 0.55), mS); tN = normalize(mix(tN, wn, mS)); tArm.r = mix(tArm.r, 1.0, mS);
+      tCol *= 1.0 + 0.55 * uSnowFix;   // fresh-snow albedo, matching the lane floor's snow
+    }
     tCol *= uTopTint;
     // height blend: top material settles into cracks (low AO) of the side material
     float hs = sArm.r + (1.0 - tb), ht = tArm.r * 0.6 + tb;
@@ -274,7 +281,7 @@ export function pbrFloorMaterial(kind, cpDists, { wet = 0, skyVis = true, bounce
   const cps = new Float32Array(5);
   cpDists.forEach((d, i) => { if (i < 5) cps[i] = d; });
   // path layer tint (linear multipliers) per kind; snow path = trodden, slightly grey
-  const tintA = [[1.12, 0.93, 0.78], [0.86, 0.88, 0.92], [1, 1, 1], [1, 1, 1], [1, 1, 1]][k];
+  const tintA = [[1.06, 0.95, 0.84], [0.86, 0.88, 0.92], [1, 1, 1], [1, 1, 1], [1, 1, 1]][k];
   const u = {
     tAC: { value: A.map }, tAN: { value: A.normalMap }, tAA: { value: A.arm },
     tBC: { value: B.map }, tBN: { value: B.normalMap }, tBA: { value: B.arm },
