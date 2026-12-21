@@ -17,7 +17,7 @@ export function toGrip(p, rake) {
 }
 
 /** Raked pistol grip with finger grooves and a beaver tail. */
-export function pistolGrip(b, node, mat, { top = 0.04, bot = -0.075, rake = 16, w = 0.03, depth = 0.044, grooves = true, beaver = 0.012, cap = 'black' } = {}) {
+export function pistolGrip(b, node, mat, { top = 0.04, bot = -0.075, rake = 16, w = 0.03, depth = 0.044, grooves = true, beaver = 0.012, cap = 'black', panel = 'polymer' } = {}) {
   const t = Math.tan(rake * D2R);
   const zf = (y) => depth * 0.42 + y * t, zb = (y) => -depth * 0.58 + y * t;
   const pts = [[zb(top) - beaver, top], [zf(top), top]];
@@ -34,7 +34,7 @@ export function pistolGrip(b, node, mat, { top = 0.04, bot = -0.075, rake = 16, 
   // base plate
   b.add(node, cap, xf(box(w * 1.04, 0.008, depth * 1.12, 0.003), [0, bot + 0.002, (zf(bot) + zb(bot)) / 2], [-rake * 0.2, 0, 0]));
   // side texture panels
-  for (const sx of [-1, 1]) b.add(node, 'polymer', xf(box(0.004, span * 0.6, depth * 0.62, 0.0015), [sx * w * 0.49, (top + bot) / 2, ((zf((top + bot) / 2) + zb((top + bot) / 2)) / 2) - 0.002], [rake, 0, 0]));
+  for (const sx of [-1, 1]) b.add(node, panel, xf(box(0.004, span * 0.6, depth * 0.62, 0.0015), [sx * w * 0.49, (top + bot) / 2, ((zf((top + bot) / 2) + zb((top + bot) / 2)) / 2) - 0.002], [rake, 0, 0]));
 }
 
 /** Trigger guard (side profile loop) + curved trigger blade. */

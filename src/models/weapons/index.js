@@ -1,9 +1,8 @@
 // Registry: weapon id -> builder() returning { template: THREE.Group, spec }.
-import { buildWarden, buildHornet, buildLongbow, buildBulwark } from './rifles.js';
+import { buildWarden, buildHornet, buildLongbow, buildBulwark, buildSidekick, buildStinger, buildVerdict, buildHacksaw, buildBreaker } from './starters.js';
 import { buildEmber, buildStormcaller, buildLance } from './energy.js';
 import { buildThumper, buildHammer } from './heavy.js';
 import { CATALOG } from './catalog.js';
-import { buildSidekick, buildStinger, buildVerdict, buildHacksaw, buildBreaker } from './sidearms.js';
 
 export const BUILDERS = {
   ar_warden: buildWarden,

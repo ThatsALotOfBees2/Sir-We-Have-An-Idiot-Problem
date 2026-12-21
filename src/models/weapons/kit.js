@@ -64,7 +64,7 @@ export function decalTexture(id, lines, accent = '#e8b818') {
     g.clearRect(0, 0, s, s);
     g.fillStyle = 'rgba(230,232,228,0.92)';
     g.font = 'bold 34px monospace'; g.textBaseline = 'top';
-    g.fillText(lines[0] || '', 10, 14);
+    g.fillText(lines[0] || '', 10, 14, 238);
     g.font = '18px monospace';
     g.fillStyle = 'rgba(200,204,200,0.8)';
     g.fillText(lines[1] || '', 10, 58);
@@ -77,7 +77,7 @@ export function decalTexture(id, lines, accent = '#e8b818') {
     if (lines[3]) { g.font = 'bold 20px monospace'; g.fillText(lines[3], 10, 150); }
     // warning box
     g.strokeStyle = accent; g.lineWidth = 3; g.strokeRect(8, 190, 160, 50);
-    g.fillStyle = accent; g.font = 'bold 16px monospace'; g.fillText(lines[4] || '! CAUTION HOT', 16, 197); g.fillText(lines[5] ?? '  BARREL', 16, 217);
+    g.fillStyle = accent; g.font = 'bold 16px monospace'; g.fillText(lines[4] || '! CAUTION HOT', 16, 197, 146); g.fillText(lines[5] ?? '  BARREL', 16, 217, 146);
     // wear speckle (erases)
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + Math.random() * 0.6})`; g.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 3, 1 + Math.random() * 2); }

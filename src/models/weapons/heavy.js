@@ -16,7 +16,11 @@ export function buildThumper() {
   b.add('body', 'olive', profile(fillet([[0.21, -0.004], [0.21, 0.138], [0.236, 0.138], [0.236, -0.004]], 0.006), 0.05, 0.005));
   b.add('body', 'steel', xf(box(0.034, 0.014, 0.16, 0.004), [0, 0.136, 0.15]));
   b.add('body', 'steel', xf(cylZ(0.006, 0.006, 0.15, 10), [0.03, 0.0, 0.15]));
-  b.add('body', 'decal', xf(new PlaneG(0.06, 0.06), [0.0257, 0.07, -0.03], [0, 90, 0]));
+  b.add('body', 'decal', xf(new PlaneG(0.046, 0.046), [0.0257, 0.066, 0.045], [0, 90, 0]));
+  // subwoofer each side: the cone kicks with every thump; six level lights count the drum
+  for (const s of [-1, 1]) { const n = s > 0 ? 'wfL' : 'wfR', T = (g) => g.rotateY(s * Math.PI / 2); b.add('body', 'black', xf(T(latheZ([[0.0001, -0.001], [0.036, -0.001], [0.036, 0.002], [0.0345, 0.004], [0.031, 0.004], [0.0305, 0.0005]], 36)), [s * 0.0252, 0.084, -0.04])); b.add('body', 'chrome', xf(T(torusZ(0.0335, 0.0014, 40, 6)), [s * 0.0292, 0.084, -0.04])); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; b.add('body', 'steelLight', xf(cylX(0.0016, 0.002, 8), [s * 0.0298, 0.084 + Math.sin(a) * 0.0335, -0.04 + Math.cos(a) * 0.0335])); }
+    b.node(n, 'body', [s * 0.0262, 0.084, -0.04]); b.add(n, 'rubber', T(torusZ(0.0265, 0.0034, 36, 7))); b.add(n, 'polySmooth', T(latheZ([[0.025, 0.002], [0.0095, -0.0035], [0.0095, -0.005], [0.025, 0.0005]], 34))); b.add(n, 'yellow', xf(T(sphere(0.0098, 20, 12)), null, null, [0.55, 1, 1])); for (const q of [0.0145, 0.0195]) b.add(n, 'dark', xf(T(torusZ(q, 0.0005, 30, 4)), [s * (q < 0.016 ? -0.0012 : 0.0006), 0, 0])); }
+  b.add('body', 'black', xf(box(0.003, 0.0085, 0.05, 0.001), [0.0258, 0.1235, 0.052])); for (let i = 0; i < 6; i++) { b.node(`lv${i}`, 'body', [0.0276, 0.1235, 0.0325 + i * 0.0078]); b.add(`lv${i}`, i < 2 ? 'g_amber' : 'g_green', box(0.001, 0.0052, 0.0052, 0.0003)); }
   pins(b, 'body', 0.025, [[0.11, -0.06], [0.11, 0.06], [0.0, 0.08]]);
   // crane (swings out) -> drum (spins)
   b.node('crane', 'body', [0.03, 0.0, 0.15]);
@@ -104,7 +108,8 @@ export function buildThumper() {
         rig.drumIdx = 0; rig.drumSpin = 0;
       },
       onFire(rig) { rig.drumIdx = (rig.drumIdx + 1) % 6; },
-      onUpdate(rig) {
+      onUpdate(rig, dt, s) {
+        { const f = rig.shots ? Math.exp(-rig.fireT * 9) * Math.cos(rig.fireT * 70) : 0; for (const [n, x] of [['wfL', 1], ['wfR', -1]]) setNode(rig.nodes[n], [x * (0.0075 * f + Math.sin(rig.t * 6) * 0.0003), 0, 0]); for (let i = 0; i < 6; i++) if (rig.nodes[`lv${i}`]) rig.nodes[`lv${i}`].visible = i < (s.ammo ?? 6); }
         const k = rig.shots ? Math.min(1, rig.fireT / 0.18) : 1;
         const ang = ((rig.drumIdx - 1 + k * k * (3 - 2 * k)) * 60 + (rig.drumSpin || 0)) * D2R;
         const d = rig.nodes.drum;
@@ -120,13 +125,17 @@ export function buildHammer() {
   const b = new GunBuilder('rl_hammer');
   const Y = 0.115, R = 0.046;
   // main tube with ribs, hazard bands, rear venturi, front ring
-  b.add('body', 'olive', xf(latheZ([[R, -0.42], [R, 0.52]], 28), [0, Y, 0]));
+  // a sledgehammer you can shoulder: hickory handle for a tube, forged collar and wedge, nail claw at the back
+  b.add('body', 'wood', xf(latheZ([[R, -0.42], [R + 0.0025, -0.36], [R - 0.001, -0.24], [R - 0.0005, 0.1], [R + 0.001, 0.34], [R, 0.52]], 34), [0, Y, 0]));
+  for (let i = 0; i < 9; i++) b.add('body', i % 4 === 3 ? 'red' : 'black', xf(latheZ([[R - 0.002, -0.0085], [R + 0.0012, -0.0075], [R + 0.0016, 0], [R + 0.0012, 0.0075], [R - 0.002, 0.0085]], 40), [0, Y, 0.085 + i * 0.0158], [0, 5, 0]));
+  for (const s of [-1, 1]) { b.add('body', 'steelLight', profile(fillet([[-0.36, Y + 0.052], [-0.43, Y + 0.06], [-0.5, Y + 0.085], [-0.546, Y + 0.128], [-0.52, Y + 0.082], [-0.45, Y + 0.044], [-0.37, Y + 0.036]], [0.004, 0.03, 0.03, 0.001, 0.03, 0.03, 0.004]), 0.02, 0.005), [s * 0.0165, 0, 0]); b.add('body', 'brass', xf(cylX(0.006, 0.004, 14), [s * (R + 0.006), Y, 0.527])); }
   b.add('body', 'steel', xf(latheZ([[R + 0.004, -0.42], [R + 0.006, -0.4], [R + 0.006, -0.36], [R + 0.004, -0.35]], 28), [0, Y, 0]));
-  b.add('body', 'steel', xf(latheZ([[R * 0.7, -0.42], [R * 0.9, -0.48], [R * 1.25, -0.54], [R * 1.28, -0.55], [R * 1.2, -0.55], [R * 0.85, -0.49], [R * 0.6, -0.43]], 28), [0, Y, 0]));
+  b.add('body', 'steel', xf(latheZ([[R * 0.6, -0.43], [R * 0.85, -0.49], [R * 1.2, -0.55], [R * 1.28, -0.55], [R * 1.25, -0.54], [R * 0.9, -0.48], [R * 0.74, -0.415]], 32), [0, Y, 0]));
+  b.add('body', 'black', xf(latheZ([[0.0001, -0.4205], [R + 0.0042, -0.4205]], 32), [0, Y, 0]));
   b.add('body', 'dark', xf(cylZ(R * 0.62, R * 0.62, 0.002, 20), [0, Y, -0.43]));
   b.add('body', 'steel', xf(latheZ([[R + 0.002, 0.5], [R + 0.008, 0.51], [R + 0.008, 0.545], [R - 0.004, 0.55]], 28), [0, Y, 0]));
   for (const z of [-0.3, -0.18, 0.12, 0.3]) b.add('body', 'black', xf(torusZ(R + 0.002, 0.004, 28, 5), [0, Y, z]));
-  b.add('body', 'hazard', xf(cylZ(R + 0.0015, R + 0.0015, 0.04, 28, true), [0, Y, 0.46]));
+  b.add('body', 'red', xf(latheZ([[R + 0.002, 0], [R + 0.009, 0.004], [R + 0.009, 0.05], [R + 0.004, 0.06]], 34), [0, Y, 0.44]));
   b.add('body', 'hazard', xf(cylZ(R + 0.0015, R + 0.0015, 0.04, 28, true), [0, Y, -0.39]));
   b.add('body', 'decal', xf(new PlaneG(0.07, 0.07), [R + 0.001, Y - 0.012, -0.12], [0, 90, 0]));
   // shoulder pad + cheek rest
@@ -142,26 +151,27 @@ export function buildHammer() {
   b.add('body', 'g_amber', xf(box(0.002, 0.004, 0.02, 0.001), [-R - 0.0235, Y + 0.008, -0.07]));
   b.add('body', 'rubber', hose([[-R - 0.01, Y - 0.03, 0.01], [-R - 0.006, Y - 0.05, 0.06], [-0.02, Y - R - 0.02, 0.1]], 0.003, 14, 5));
   // side optic (left)
-  const ox = R + 0.034, oy = Y + 0.02;
-  b.add('body', 'black', xf(box(0.03, 0.012, 0.05, 0.003), [R + 0.012, Y + 0.01, 0.05], [0, 0, 20]));
-  b.add('body', 'steel', xf(box(0.04, 0.046, 0.11, 0.008, 2), [ox, oy, 0.06]));
-  b.add('body', 'black', xf(box(0.034, 0.04, 0.012, 0.004), [ox, oy, 0.12]));
-  b.add('body', 'lensAmber', xf(sbox(0.028, 0.032, 0.001), [ox, oy, 0.127]));
-  b.add('body', 'rubber', xf(latheZ([[0.016, 0], [0.02, 0.02], [0.022, 0.035]], 16).rotateZ(0), [ox, oy, -0.03]).scale(1, 1, 1));
+  const ox = R + 0.036, oy = Y + 0.046;
+  b.add('body', 'black', xf(box(0.044, 0.014, 0.05, 0.003), [R + 0.012, Y + 0.022, 0.05], [0, 0, 24]));
+  const fr = (w, h, c) => fillet([[-w, -h], [w, -h], [w, h], [-w, h]], c), win = () => [fr(0.0158, 0.0175, 0.005).reverse()];
+  b.add('body', 'steel', xf(section(fr(0.021, 0.0235, 0.007), 0.11, 0.0015, win()), [ox, oy, 0.005])); b.add('body', 'black', xf(section(fr(0.0225, 0.025, 0.007), 0.014, 0.0015, win()), [ox, oy, 0.108]));
+  b.add('body', 'glass', xf(sbox(0.031, 0.034, 0.0008), [ox, oy, 0.114]));
+  b.add('body', 'rubber', xf(latheZ([[0.0185, 0], [0.0215, 0.02], [0.0235, 0.035]], 22).rotateZ(0), [ox, oy, -0.03], [0, 0, 0]));
   b.add('body', 'g_amber', xf(sphere(0.0012, 6, 4), [ox, oy, 0.06]));
   b.add('body', 'g_amber', xf(box(0.0008, 0.006, 0.0006, 0.0002), [ox, oy - 0.007, 0.06]));
   for (const sx of [-1, 1]) b.add('body', 'g_amber', xf(box(0.006, 0.0008, 0.0006, 0.0002), [ox + sx * 0.007, oy, 0.06]));
   b.add('body', 'g_amber', xf(torusZ(0.0125, 0.0005, 24, 4), [ox, oy, 0.06]));
-  b.add('body', 'rubber', xf(torusZ(0.016, 0.004, 20, 6), [ox, oy, -0.0]));
+  b.add('body', 'rubber', xf(torusZ(0.0205, 0.003, 24, 7), [ox, oy, -0.03]));
   b.add('body', 'g_green', xf(box(0.002, 0.004, 0.012, 0.001), [ox + 0.0205, oy + 0.012, 0.03]));
   b.marker('sight', [ox, oy, 0.06]);
   b.marker('muzzle', [0, Y, 0.56]);
   // rocket (warhead protruding from the muzzle)
   const RZ = 0.6;
   b.node('rocket', 'body', [0, Y, RZ]);
-  b.addG('rocket', 'olive', xf(latheZ([[0.0001, -0.2], [0.03, -0.2], [0.03, -0.06], [0.042, -0.03], [0.044, 0.04], [0.036, 0.09], [0.02, 0.13], [0.008, 0.15], [0.0001, 0.152]], 24), [0, Y, RZ]));
-  b.addG('rocket', 'yellow', xf(latheZ([[0.0442, 0.0], [0.0442, 0.025]], 24), [0, Y, RZ]));
-  b.addG('rocket', 'steelLight', xf(cylZ(0.006, 0.004, 0.02, 10), [0, Y, RZ + 0.16]));
+  b.addG('rocket', 'olive', xf(latheZ([[0.0001, -0.2], [0.03, -0.2], [0.03, -0.06], [0.034, -0.05], [0.0001, -0.049]], 24), [0, Y, RZ]));
+  // warhead = hammer head: octagonal neck, square block, polished striking face
+  const sqr = (w, c) => fillet([[-w, -w], [w, -w], [w, w], [-w, w]], c); b.addG('rocket', 'red', xf(section(sqr(0.042, 0.016), 0.102, 0.008), [0, Y, RZ - 0.052])); b.addG('rocket', 'steel', xf(section(sqr(0.036, 0.014), 0.03, 0.005), [0, Y, RZ + 0.044])); b.addG('rocket', 'steelLight', xf(section(sqr(0.047, 0.016), 0.05, 0.008), [0, Y, RZ + 0.068])); b.addG('rocket', 'chrome', xf(section(sqr(0.04, 0.014), 0.006, 0.0025), [0, Y, RZ + 0.115]));
+  b.addG('rocket', 'yellow', xf(section(sqr(0.0428, 0.0165), 0.01, 0.001), [0, Y, RZ + 0.012]));
   b.addG('rocket', 'black', xf(torusZ(0.043, 0.0025, 24, 4), [0, Y, RZ - 0.03]));
   b.markerG('rh', [0, 0, 0], 'body', [12, 0, 0]);
   const lhRest = [0, Y - R - 0.07, 0.25], lhRestR = [-8, 0, 0];

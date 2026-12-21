@@ -42,7 +42,12 @@ export function buildEmber() {
   b.add('body', 'steel', xf(latheZ([[0.014, 0], [0.024, 0.01], [0.03, 0.035], [0.026, 0.04], [0.016, 0.03], [0.012, 0.04]], 20), [0, Y, 0.44]));
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.PI / 2; b.add('body', 'steelLight', xf(box(0.004, 0.016, 0.05, 0.0015), [Math.cos(a) * 0.028, Y + Math.sin(a) * 0.028, 0.455], [0, 0, a / 0.01745 - 90])); }
   b.add('body', 'g_cyan', xf(cylZ(0.009, 0.009, 0.002, 14), [0, Y, 0.476]));
-  b.marker('muzzle', [0, Y, 0.48]);
+  // coal bed under a grate on the back, and six emitter petals that flare on every shot
+  b.add('body', 'black', xf(box(0.036, 0.007, 0.092, 0.003), [0, 0.1275, -0.21])); b.add('body', 'g_cyan', xf(sbox(0.026, 0.001, 0.08), [0, 0.1302, -0.21]));
+  for (let i = 0; i < 22; i++) b.add('body', i % 3 ? 'dark' : 'g_cyan', xf(sphere(0.0036 + (i % 4) * 0.0005, 6, 4), [Math.sin(i * 2.4) * 0.0105, 0.1305, -0.247 + (i / 21) * 0.074], [i * 40, i * 25, 0], [1, 0.62, 1.1]));
+  for (let i = 0; i < 6; i++) b.add('body', 'steelLight', xf(box(0.034, 0.0028, 0.0034, 0.0008), [0, 0.1348, -0.246 + i * 0.0144])); for (const s of [-1, 1]) b.add('body', 'steelLight', xf(box(0.0034, 0.0045, 0.088, 0.0012), [s * 0.0162, 0.134, -0.21]));
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * 360; b.node(`ptA${i}`, 'body', [0, Y, 0.468], [0, 0, a]); b.node(`pt${i}`, `ptA${i}`, [0, 0.0265, 0]); b.add(`pt${i}`, 'white', profile(fillet([[-0.004, -0.0028], [-0.004, 0.0028], [0.022, 0.0042], [0.046, -0.0035], [0.024, -0.0012]], [0.001, 0.001, 0.01, 0.0005, 0.01]), 0.0185, 0.0014)); b.add(`pt${i}`, 'g_cyan', xf(sbox(0.0035, 0.0006, 0.024), [0, 0.0042, 0.012], [-3, 0, 0])); }
+  b.marker('muzzle', [0, Y, 0.5]);
   // top carry rail + holo sight with ring reticle
   topRail(b, 'body', -0.15, 0.08, 0.134);
   b.add('body', 'polySmooth', xf(box(0.034, 0.012, 0.05, 0.003), [0, 0.14, 0.0]));
@@ -99,6 +104,7 @@ export function buildEmber() {
         bolt: null,
       }),
       onUpdate(rig, dt, s) {
+        { const f = rig.shots ? Math.max(0, 1 - rig.fireT / 0.28) : 0; for (let i = 0; i < 6; i++) setNode(rig.nodes[`pt${i}`], null, [-8 - 34 * f * f - 14 * (s.heat || 0), 0, 0]); }
         const fk = cycleK(rig, 0.01, 0.12);
         heatK = Math.max(0, heatK - dt * 0.6);
         if (fk > 0.9 && rig.fireT < dt * 1.5) heatK = Math.min(1, heatK + 0.12);
@@ -158,6 +164,11 @@ export function buildStormcaller() {
     b.add('body', 'g_arc', xf(sphere(0.0045, 8, 6), [c * 0.012, Y + s * 0.012, 0.482]));
   }
   b.add('body', 'steelLight', xf(cylZ(0.004, 0.004, 0.08, 8), [0, Y, 0.43]));
+  // bottled storm on the spine, and an anemometer that spins up with the heat
+  b.add('body', 'copper', xf(latheZ([[0.021, 0], [0.023, 0.003], [0.021, 0.008]], 26).rotateX(-Math.PI / 2), [0, 0.144, -0.06])); b.add('body', 'glass', xf(sphere(0.0195, 26, 18), [0, 0.158, -0.06])); b.node('storm', 'body', [0, 0.158, -0.06]);
+  for (let i = 0; i < 9; i++) { const q = i * 2.4; b.add('storm', i % 3 ? 'white' : 'steelLight', xf(sphere(0.0048 + (i % 3) * 0.0011, 10, 8), [Math.cos(q) * 0.0085, 0.003 + (i % 2) * 0.0026, Math.sin(q) * 0.0085], null, [1.2, 0.7, 1.2])); }
+  b.node('bolts', 'storm', [0, 0, 0]); for (let i = 0; i < 3; i++) { const q = i * 2.1, P = [[0, 0.001], [0.002, -0.004], [-0.0012, -0.0065], [0.0014, -0.0128]].map(([x, y]) => [Math.cos(q) * 0.006 + x, y, Math.sin(q) * 0.006]); for (let k = 0; k < 3; k++) b.add('bolts', 'g_arc', rod(P[k], P[k + 1], 0.0007, 4)); }
+  b.add('body', 'black', xf(cylZ(0.0022, 0.003, 0.024, 10).rotateX(-Math.PI / 2), [-0.036, 0.152, 0.105])); b.node('cups', 'body', [-0.036, 0.1645, 0.105]); b.add('cups', 'copper', sphere(0.0034, 12, 8)); for (let i = 0; i < 3; i++) { const q = i * Math.PI * 2 / 3; b.add('cups', 'steelLight', rod([0, 0, 0], [Math.cos(q) * 0.0145, 0, Math.sin(q) * 0.0145], 0.0008, 5)); b.add('cups', 'copper', xf(sphere(0.0044, 12, 8), [Math.cos(q) * 0.0165, 0, Math.sin(q) * 0.0165], [0, -q * 57.3, 0], [1, 1, 0.55])); }
   b.node('electrode', 'body', [0, Y, 0.475]);
   b.add('electrode', 'g_arc', sphere(0.008, 12, 10));
   b.marker('muzzle', [0, Y, 0.485]);
@@ -200,6 +211,7 @@ export function buildStormcaller() {
       },
       reload: null,
       onUpdate(rig, dt, s) {
+        { const f = rig.shots ? Math.max(0, 1 - rig.fireT / 0.3) : 0, h = s.heat || 0; rig.an = ((rig.an || 0) + dt * (1.2 + h * 22 + f * 16)) % 62.8318; if (rig.nodes.cups) rig.nodes.cups.rotation.y = rig.an; if (rig.nodes.storm) rig.nodes.storm.rotation.y = rig.an * 0.5; if (rig.nodes.bolts) rig.nodes.bolts.visible = f > 0.05 || Math.sin(rig.t * 7.3) * Math.sin(rig.t * 3.1) > 0.72; }
         const ch = s.charge || 0, heat = s.heat || 0;
         const fk = cycleK(rig, 0.01, 0.15);
         const flick = 0.75 + Math.random() * 0.5;
@@ -246,7 +258,12 @@ export function buildLance() {
     b.add('body', 'g_blue', xf(box(0.0015, 0.04, 0.008, 0.0005), [0.0265, Y, z]));
     b.add('body', 'g_blue', xf(box(0.0015, 0.04, 0.008, 0.0005), [-0.0265, Y, z]));
   }
-  b.marker('muzzle', [0, Y, 0.76]);
+  // jousting kit: vamplate in front of the hand, brass rim and rivets, and a swallow-tailed pennant
+  b.add('body', 'white', xf(latheZ([[0.039, 0.03], [0.048, 0.004], [0.062, -0.007], [0.0665, -0.0085], [0.0655, -0.006], [0.052, 0.008], [0.044, 0.03], [0.041, 0.055]], 40), [0, Y, 0.372])); b.add('body', 'brass', xf(torusZ(0.066, 0.0024, 44, 7), [0, Y, 0.3645])); b.add('body', 'brass', xf(torusZ(0.0425, 0.002, 36, 6), [0, Y, 0.426]));
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; b.add('body', 'brass', xf(sphere(0.0027, 10, 8), [Math.cos(a) * 0.0545, Y + Math.sin(a) * 0.0545, 0.3805])); if (i % 2) b.add('body', 'navy', xf(sphere(0.0075, 12, 8), [Math.cos(a) * 0.0468, Y + Math.sin(a) * 0.0468, 0.397], [0, 0, a * 57.3], [0.3, 0.75, 1.9])); }
+  b.add('body', 'brass', xf(box(0.004, 0.066, 0.006, 0.0015), [0.0295, Y, 0.655])); let pn = 'body', pp = [0.0318, Y + 0.004, 0.652]; const HT = [0.029, 0.024, 0.0195, 0.015, 0.0115];
+  for (let i = 0; i < 4; i++) { b.node(`flag${i}`, pn, pp); const h = HT[i], h1 = HT[i + 1], L = 0.031; b.add(`flag${i}`, i % 2 ? 'white' : 'red', profile(i < 3 ? [[0.0005, -h], [0.0005, h], [-L, h1], [-L, -h1]] : [[0.0005, -h], [0.0005, h], [-L * 1.35, h1], [-L * 0.55, 0], [-L * 1.35, -h1]], 0.0013, 0.0003)); pn = `flag${i}`; pp = [0, 0, -L]; }
+  b.marker('muzzle', [0, Y, 0.77]);
   // underslung grip
   b.add('body', 'steel', xf(box(0.03, 0.016, 0.06, 0.004), [0, Y - 0.046, 0.3]));
   b.add('body', 'polymer', profile(fillet([[0.28, Y - 0.052], [0.318, Y - 0.052], [0.314, Y - 0.16], [0.284, Y - 0.16]], [0, 0, 0.012, 0.012]), 0.032, 0.009));
@@ -286,6 +303,7 @@ export function buildLance() {
         tilt: [0, 6, -16], tiltP: [-0.07, 0.04, 0.04], lhRest, lhRestR, bolt: null,
       }),
       onUpdate(rig, dt, s) {
+        { const f = rig.shots ? Math.max(0, 1 - rig.fireT / 0.9) : 0, w = 5 + f * 22; for (let i = 0; i < 4; i++) setNode(rig.nodes[`flag${i}`], null, [f * 3, (i ? 0 : 7) + Math.sin(rig.t * (2.4 + f * 16) - i * 1.1) * w * (0.5 + i * 0.25), 0]); }
         const ch = s.charge || 0;
         const fk = cycleK(rig, 0.01, 0.4);
         glowLevel(rig, 'g_blue', 0.35 + ch * ch * 2.6 + fk * 3 + (ch > 0.98 ? Math.sin(rig.t * 40) * 0.4 : 0));

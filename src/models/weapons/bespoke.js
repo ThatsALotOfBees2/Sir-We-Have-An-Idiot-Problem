@@ -54,7 +54,7 @@ export function round(b, node, p, r, len, rot = null, bullet = 'copper', cas = '
 }
 
 export function grips(b, o) {
-  pistolGrip(b, 'body', o.mat || 'polymer', { top: 0.042, bot: -0.076, rake: o.rake ?? 15, w: 0.031, depth: 0.043, cap: o.cap || 'black' });
+  pistolGrip(b, 'body', o.mat || 'polymer', { top: 0.042, bot: -0.076, rake: o.rake ?? 15, w: 0.031, depth: 0.043, cap: o.cap || 'black', panel: o.mat === 'wood' ? 'wood' : 'polymer' });
   triggerGuard(b, 'body', o.guard || 'steel', { z0: 0.022, z1: o.z1 ?? 0.084, yTop: 0.043, yBot: 0.005, w: 0.013, trigZ: 0.045, trigY: 0.023 });
 }
 /** Magazine swap with the usual timings. */
