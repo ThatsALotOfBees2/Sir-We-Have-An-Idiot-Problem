@@ -759,12 +759,20 @@ export function forgePistol(cfg) {
     b.add('body', 'black', xf(box(0.03, 0.01, 0.1, 0.003), [0, Y - 0.018, zS1 + 0.045]));
     mz = zS1 + 0.098;
   }
-  b.marker('muzzle', [0, Y, mz + 0.004]);
   if (cfg.lever) {
+    // short slides end behind the foregrip: carry the frame out over it, with the barrel on top
+    if (zS1 < 0.145) {
+      b.add('body', P.frame, profile(fillet([[0.06, 0.028], [0.06, 0.046], [0.142, 0.046], [0.148, 0.036], [0.146, 0.018], [0.104, 0.018]], 0.003), w - 0.001, 0.003));
+      b.add('body', 'steel', xf(cylZ(0.0085, 0.0085, 0.152 - zS1, 14), [0, Y, (zS1 + 0.152) / 2]));
+      b.add('body', 'black', xf(cylZ(0.0115, 0.0115, 0.02, 14), [0, Y, 0.15]));
+      b.add('body', 'dark', xf(cylZ(0.0045, 0.0045, 0.002, 10), [0, Y, 0.1605]));
+      mz = 0.16;
+    }
     b.add('body', 'black', xf(box(0.02, 0.01, 0.02, 0.003), [0, 0.02, 0.125]));
     b.add('body', P.grip, profile(fillet([[0.11, 0.022], [0.14, 0.022], [0.138, -0.07], [0.112, -0.07]], [0, 0, 0.01, 0.01]), 0.026, 0.007));
     b.add('body', P.accent === 'none' ? 'black' : P.accent, xf(box(0.028, 0.006, 0.03, 0.002), [0, -0.07, 0.125]));
   }
+  b.marker('muzzle', [0, Y, mz + 0.004]);
   if (cfg.light) {
     b.add('body', 'black', xf(box(0.026, 0.02, 0.05, 0.004), [0, 0.012, 0.125]));
     b.add('body', 'lens', xf(cylZ(0.008, 0.008, 0.001, 12), [0, 0.012, 0.1505]));

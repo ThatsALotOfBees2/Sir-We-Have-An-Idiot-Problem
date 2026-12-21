@@ -1,5 +1,6 @@
 // Model configs for the armory expansion (data/armory.js). Each entry builds on a forge archetype.
 import { forgeRifle, forgeBreak, forgePistol, forgeRevolver, forgeMinigun } from './forge.js';
+import { buildScorcher, buildRimefang, buildMagnetar, buildHailstorm } from './exotics.js';
 
 const D = (name, cal, sn, sel = 'SAFE  SEMI  AUTO', w1, w2) => [name, cal, sn, sel, w1, w2];
 const HEAVY_RECOIL = { kick: 0.05, rise: 0.05, roll: 0.03, side: 0.018 };
@@ -125,11 +126,7 @@ const CFG = {
     P: { main: 'black', upper: 'olive', alt: 'olive', accent: 'hazard', stock: 'polymer' }, extras: ['vgrip'], casing: null,
     recoil: { kick: 0.08, rise: 0.1, roll: 0.03, side: 0.02 }, recoilK: 170, flash: { color: 0xffa040, scale: 1.3 },
   }),
-  gl_hailstorm: () => forgeRifle({
-    id: 'gl_hailstorm', decal: D('GL-9 HAILSTORM', '40MM CLUSTER', 'SN 09-9999-H', 'SAFE  FIRE', '! SUBMUNITIONS', ''), pose: 'heavy', style: 'boxy', w: 0.054, Y: 0.1, zF: 0.2, action: 'none',
-    guard: { type: 'oct', len: 0.12, mat: 'orange' }, barrel: { len: 0.14, r: 0.025, mat: 'black' }, muzzle: 'bore', stock: 'heavy', optic: 'reflex', mag: { type: 'drum', z: 0.13, len: 1.25, mat: 'orange' },
-    P: { alt: 'orange', stock: 'polymer' }, extras: ['vgrip'], casing: null, recoil: { kick: 0.09, rise: 0.11, roll: 0.03, side: 0.02 }, recoilK: 160, flash: { color: 0xffa040, scale: 1.5 },
-  }),
+  gl_hailstorm: buildHailstorm,
   rl_sparrow: () => forgeRifle({
     id: 'rl_sparrow', decal: D('RL-4 SPARROW', '60MM SEEKER', 'SN 04-0404-S', 'SAFE  LOCK  FIRE', '! BACKBLAST', '  DANGER'), pose: 'heavy', style: 'energy', w: 0.06, Y: 0.105, zR: -0.1, zF: 0.22, action: 'none', display: false, accentHex: '#ff8030',
     guard: { type: 'slab', len: 0.28, mat: 'olive' }, barrel: { len: 0.1, r: 0.032, mat: 'olive' }, muzzle: 'bore', stock: 'heavy', optic: 'holo', reticle: 'g_amber', mag: { type: 'cassette', z: 0.13, mat: 'olive' },
@@ -137,18 +134,8 @@ const CFG = {
     recoil: { kick: 0.09, rise: 0.08, roll: 0.03, side: 0.02 }, recoilK: 150, flash: { color: 0xff8030, scale: 2.0, time: 0.09 },
   }),
   // -------------------------------------------------------------- energy / sci-fi
-  fl_scorcher: () => forgeRifle({
-    id: 'fl_scorcher', decal: D('FL-6 SCORCHER', 'GEL FUEL', 'SN 06-1600-F', 'SAFE  IGNITE', '! FLAMMABLE', '  CONTENTS'), pose: 'heavy', style: 'slab', w: 0.044, Y: 0.09, action: 'none', display: false, accentHex: '#ff8030',
-    guard: { type: 'shroud', len: 0.2, mat: 'steel' }, barrel: { len: 0.08, r: 0.012, mat: 'steelLight' }, muzzle: 'nozzle', stock: 'fixed', optic: 'reflex', mag: { type: 'tank', z: 0.13, mat: 'red' },
-    P: { main: 'black', upper: 'steel', alt: 'steel', accent: 'red', glow: 'g_amber', stock: 'polymer' }, extras: ['hoses', 'vgrip'], glows: ['g_amber'], casing: null,
-    recoil: { kick: 0.006, rise: 0.004, roll: 0.01, side: 0.006, shake: 0.004 }, recoilK: 320, flash: { color: 0xff7020, scale: 1.4, time: 0.1 },
-  }),
-  cr_rimefang: () => forgeRifle({
-    id: 'cr_rimefang', decal: D('CR-1 RIMEFANG', 'LN2 CRYO', 'SN 01-0273-C', 'SAFE  FREEZE', '! CRYOGENIC', '  -196 C'), style: 'energy', w: 0.04, action: 'none', display: false, accentHex: '#9fe8ff',
-    guard: { type: 'energy', len: 0.22, mat: 'white' }, barrel: { len: 0.06, r: 0.01 }, muzzle: 'nozzle', stock: 'skeleton', optic: 'holo', mag: { type: 'tank', z: 0.13, mat: 'white' },
-    P: { main: 'white', upper: 'navy', alt: 'navy', glow: 'g_cyan', stock: 'polymer' }, extras: ['hoses', 'coils'], glows: ['g_cyan'], casing: null,
-    recoil: { kick: 0.004, rise: 0.003, roll: 0.006, side: 0.004, shake: 0.002 }, recoilK: 320, flash: { color: 0x9fe8ff, scale: 0.9, time: 0.08 },
-  }),
+  fl_scorcher: buildScorcher,
+  cr_rimefang: buildRimefang,
   las_prism: () => forgeRifle({
     id: 'las_prism', decal: D('LX-4 PRISM', 'COHERENT 1064', 'SN 04-1064-P', 'SAFE  BEAM', '! LASER', '  CLASS 4'), style: 'energy', w: 0.036, action: 'none', display: false, accentHex: '#ff4060',
     guard: { type: 'energy', len: 0.26, mat: 'black' }, barrel: { len: 0.08, r: 0.008 }, muzzle: 'emitter', stock: 'skeleton', optic: 'holo', mag: { type: 'none' },
@@ -166,12 +153,7 @@ const CFG = {
     P: { main: 'navy', upper: 'navy', alt: 'steelLight', glow: 'g_cyan', stock: 'polymer' }, extras: ['coils', 'battery'], glows: ['g_cyan'], casing: null,
     recoil: { kick: 0.07, rise: 0.08, roll: 0.03, side: 0.02 }, recoilK: 170, flash: { color: 0x60e0ff, scale: 1.6 },
   }),
-  gr_magnetar: () => forgeRifle({
-    id: 'gr_magnetar', decal: D('GR-7 MAGNETAR', 'FERRO SLUG', 'SN 07-7700-G', 'SAFE  CHARGE'), style: 'energy', w: 0.04, action: 'none', display: false, accentHex: '#4d8cff',
-    guard: { type: 'energy', len: 0.12, mat: 'black' }, barrel: { len: 0.32, r: 0.008 }, muzzle: 'emitter', stock: 'precision', optic: 'prism', reticle: 'g_reticle', mag: { type: 'cell', z: 0.125, mat: 'steelLight' },
-    P: { main: 'black', upper: 'steelLight', alt: 'black', glow: 'g_blue', stock: 'black' }, extras: ['rails2', 'coils'], glows: ['g_blue'], casing: null, lhZ: 0.26,
-    recoil: { kick: 0.07, rise: 0.08, roll: 0.03, side: 0.015 }, recoilK: 170, flash: { color: 0x7ab8ff, scale: 1.3 },
-  }),
+  gr_magnetar: buildMagnetar,
   sl_seeker: () => forgeRifle({
     id: 'sl_seeker', decal: D('SL-5 SEEKER', 'SMART BOLT', 'SN 05-5005-S', 'SAFE  LOCK  AUTO'), pose: 'smg', style: 'energy', Y: 0.076, w: 0.036, zR: -0.07, zF: 0.16, action: 'none', display: false, accentHex: '#5dff8a',
     guard: { type: 'energy', len: 0.14, mat: 'white' }, barrel: { len: 0.04, r: 0.008 }, muzzle: 'emitter', stock: 'wire', optic: 'holo', mag: { type: 'cell', z: 0.095, len: 0.9, mat: 'white' },

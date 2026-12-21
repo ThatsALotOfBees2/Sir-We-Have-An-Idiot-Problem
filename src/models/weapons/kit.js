@@ -183,6 +183,8 @@ export function M(key) {
     // sight glass you look THROUGH: barely tinted, mostly transparent, keeps a faint reflection
     case 'lensAmber': return mk(key, { color: 0xffd2a0, metalness: 0.0, roughness: 0.02, transparent: true, opacity: 0.1, depthWrite: false, envMapIntensity: 0.8 }, null,
       { iridescence: 0.6, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 300, iridescenceThicknessMaximum: 480 });
+    // frosted ice crystal: bright, glossy, faint cold glow of its own
+    case 'ice': return mk(key, { color: 0xbfe8fa, metalness: 0, roughness: 0.14, emissive: 0x1f6a8c, emissiveIntensity: 0.55, envMapIntensity: 1.3 });
     case 'glass': return mk(key, { color: 0x6fd0ff, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
     // coyote-brown gloves: they must read clearly against black / olive guns ("is it even holding the gun?")
     case 'glove': return mk(key, { color: 0x6c5940, metalness: 0, roughness: 0.82 }, 'gloveFabric');
