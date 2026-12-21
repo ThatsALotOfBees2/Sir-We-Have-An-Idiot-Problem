@@ -148,7 +148,7 @@ function buildMag(b, m, Y, P) {
 }
 
 /** Optic on a rail top `y` at `z`. Returns the sight marker point (+ adsDist). */
-function buildOptic(b, kind, z, y, P, opt = {}) {
+export function buildOptic(b, kind, z, y, P, opt = {}) {
   if (kind === 'reflex') return { p: reflexSight(b, 'body', z, y, { w: 0.036, h: 0.034, len: 0.055, glow: opt.reticle || 'g_reticle' }), ads: 0.2 };
   if (kind === 'holo') { // wider boxy holographic window
     return { p: reflexSight(b, 'body', z, y, { w: 0.044, h: 0.038, len: 0.07, glow: opt.reticle || 'g_reticle', body: 'black' }), ads: 0.21 };
@@ -191,7 +191,7 @@ function buildOptic(b, kind, z, y, P, opt = {}) {
 }
 
 /** Muzzle devices at z (barrel end). Returns muzzle z. */
-function buildMuzzle(b, kind, z, Y, r, P, node = 'body') {
+export function buildMuzzle(b, kind, z, Y, r, P, node = 'body') {
   if (kind === 'hider') { flashHider(b, node, z, Y, r * 1.15, 0.056); return z + 0.062; }
   if (kind === 'brake') { muzzleBrake(b, node, z, Y, { w: r * 3.2, h: r * 2.6, len: 0.06, ports: 3, mat: P.brake || 'black' }); return z + 0.062; }
   if (kind === 'bigbrake') {

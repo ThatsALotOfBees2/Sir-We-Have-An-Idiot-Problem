@@ -1,6 +1,7 @@
 // Model configs for the armory expansion (data/armory.js). Each entry builds on a forge archetype.
-import { forgeRifle, forgeBreak, forgePistol, forgeRevolver, forgeMinigun } from './forge.js';
+import { forgeRifle, forgeBreak, forgePistol, forgeRevolver } from './forge.js';
 import { buildScorcher, buildRimefang, buildMagnetar, buildHailstorm } from './exotics.js';
+import { buildLeech, buildSparrow, buildPrism, buildFlakburst, buildNova, buildSeeker, buildReaper, buildLeviathan } from './specials.js';
 
 const D = (name, cal, sn, sel = 'SAFE  SEMI  AUTO', w1, w2) => [name, cal, sn, sel, w1, w2];
 const HEAVY_RECOIL = { kick: 0.05, rise: 0.05, roll: 0.03, side: 0.018 };
@@ -107,59 +108,26 @@ const CFG = {
     P: { main: 'polySmooth', upper: 'black', alt: 'black', accent: 'navy', furn: 'polymer' }, boltCycle: 0.4,
     recoil: { kick: 0.06, rise: 0.07, roll: 0.025, side: 0.012 }, flash: { color: 0xffb050, scale: 0.35 },
   }),
-  sr_leviathan: () => forgeRifle({
-    id: 'sr_leviathan', decal: D('SR-50 LEVIATHAN', '14.5 AMR', 'SN 50-5000-L', 'SAFE  SEMI', '! RECOIL', '  HAZARD'), pose: 'heavy', style: 'boxy', w: 0.05, Y: 0.095, zR: -0.1, zF: 0.24,
-    guard: { type: 'shroud', len: 0.3, mat: 'black' }, barrel: { len: 0.3, r: 0.014 }, muzzle: 'bigbrake', stock: 'heavy', optic: 'longscope', mag: { type: 'box', len: 1.0, mat: 'tan' },
-    P: { main: 'tan', upper: 'tan', alt: 'black', stock: 'tan' }, extras: ['bipod'], recoil: { kick: 0.12, rise: 0.13, roll: 0.04, side: 0.02 }, recoilK: 130, flash: { color: 0xffa040, scale: 2.0 },
-  }),
+  sr_leviathan: buildLeviathan,
   // -------------------------------------------------------------- machine guns
   lmg_rampart: () => forgeRifle({
     id: 'lmg_rampart', decal: D('LMG-60 RAMPART', '6.8 DRUM', 'SN 60-6006-R', 'SAFE  AUTO'), pose: 'heavy', style: 'boxy', w: 0.05, Y: 0.095, zF: 0.22,
     guard: { type: 'shroud', len: 0.24, mat: 'steel' }, barrel: { len: 0.12, r: 0.012 }, muzzle: 'hider', stock: 'heavy', optic: 'reflex', mag: { type: 'drum', z: 0.14, len: 1.15, mat: 'black' },
     P: { alt: 'steel', stock: 'polymer' }, extras: ['bipod', 'vgrip', 'carry'], recoil: { kick: 0.04, rise: 0.03, roll: 0.03, side: 0.02 }, recoilK: 260, flash: { color: 0xffa040, scale: 1.2 },
   }),
-  mg_reaper: () => forgeMinigun({ id: 'mg_reaper', decal: D('MG-120 REAPER', '6.8 ROTARY', 'SN 120-0006-R', 'SAFE  SPIN  FIRE', '! BARRELS', '  SPIN'), P: { main: 'steel', alt: 'olive' } }),
+  mg_reaper: buildReaper,
   // -------------------------------------------------------------- launchers
-  gl_leech: () => forgeRifle({
-    id: 'gl_leech', decal: D('GL-3 LEECH', '40MM ADHESIVE', 'SN 03-4040-L', 'SAFE  FIRE', '! STICKY', '  ORDNANCE'), pose: 'heavy', style: 'slab', w: 0.05, Y: 0.095, zR: -0.08, zF: 0.18, action: 'none', accentHex: '#9aff60',
-    guard: { type: 'slab', len: 0.14, mat: 'olive' }, barrel: { len: 0.12, r: 0.022, mat: 'steel' }, muzzle: 'bore', stock: 'fixed', optic: 'holo', reticle: 'g_green', mag: { type: 'drum', z: 0.12, len: 1.1, mat: 'olive' },
-    P: { main: 'black', upper: 'olive', alt: 'olive', accent: 'hazard', stock: 'polymer' }, extras: ['vgrip'], casing: null,
-    recoil: { kick: 0.08, rise: 0.1, roll: 0.03, side: 0.02 }, recoilK: 170, flash: { color: 0xffa040, scale: 1.3 },
-  }),
+  gl_leech: buildLeech,
   gl_hailstorm: buildHailstorm,
-  rl_sparrow: () => forgeRifle({
-    id: 'rl_sparrow', decal: D('RL-4 SPARROW', '60MM SEEKER', 'SN 04-0404-S', 'SAFE  LOCK  FIRE', '! BACKBLAST', '  DANGER'), pose: 'heavy', style: 'energy', w: 0.06, Y: 0.105, zR: -0.1, zF: 0.22, action: 'none', display: false, accentHex: '#ff8030',
-    guard: { type: 'slab', len: 0.28, mat: 'olive' }, barrel: { len: 0.1, r: 0.032, mat: 'olive' }, muzzle: 'bore', stock: 'heavy', optic: 'holo', reticle: 'g_amber', mag: { type: 'cassette', z: 0.13, mat: 'olive' },
-    P: { main: 'olive', upper: 'olive', alt: 'black', glow: 'g_amber', stock: 'polymer' }, extras: ['battery'], glows: ['g_amber'], casing: null,
-    recoil: { kick: 0.09, rise: 0.08, roll: 0.03, side: 0.02 }, recoilK: 150, flash: { color: 0xff8030, scale: 2.0, time: 0.09 },
-  }),
+  rl_sparrow: buildSparrow,
   // -------------------------------------------------------------- energy / sci-fi
   fl_scorcher: buildScorcher,
   cr_rimefang: buildRimefang,
-  las_prism: () => forgeRifle({
-    id: 'las_prism', decal: D('LX-4 PRISM', 'COHERENT 1064', 'SN 04-1064-P', 'SAFE  BEAM', '! LASER', '  CLASS 4'), style: 'energy', w: 0.036, action: 'none', display: false, accentHex: '#ff4060',
-    guard: { type: 'energy', len: 0.26, mat: 'black' }, barrel: { len: 0.08, r: 0.008 }, muzzle: 'emitter', stock: 'skeleton', optic: 'holo', mag: { type: 'none' },
-    P: { main: 'navy', upper: 'black', alt: 'steelLight', glow: 'g_red', stock: 'polymer' }, extras: ['fins', 'battery'], glows: ['g_red', 'g_heat'], casing: null,
-    recoil: { kick: 0.003, rise: 0.002, roll: 0.004, side: 0.002 }, recoilK: 320, flash: { color: 0xff3050, scale: 0.7, time: 0.08 },
-  }),
-  fk_flakburst: () => forgeRifle({
-    id: 'fk_flakburst', decal: D('FK-3 FLAKBURST', '30MM PROX', 'SN 03-3030-F', 'SAFE  FIRE'), pose: 'heavy', style: 'boxy', w: 0.05, Y: 0.096,
-    guard: { type: 'shroud', len: 0.22, mat: 'olive' }, barrel: { len: 0.1, r: 0.016 }, muzzle: 'brake', stock: 'heavy', optic: 'holo', reticle: 'g_amber', mag: { type: 'box', len: 1.0, mat: 'olive' },
-    P: { alt: 'olive', stock: 'polymer' }, extras: ['vgrip'], recoil: { kick: 0.07, rise: 0.07, roll: 0.03, side: 0.02 }, recoilK: 180, flash: { color: 0xffc040, scale: 1.5 },
-  }),
-  px_nova: () => forgeRifle({
-    id: 'px_nova', decal: D('PX-9 NOVA', 'PLASMA CELL', 'SN 09-0009-N', 'SAFE  CHARGE', '! PLASMA', '  VENT AREA'), pose: 'heavy', style: 'energy', w: 0.048, Y: 0.096, action: 'none', display: false, accentHex: '#48e6ff',
-    guard: { type: 'energy', len: 0.22, mat: 'steelLight' }, barrel: { len: 0.08, r: 0.014 }, muzzle: 'emitter', stock: 'heavy', optic: 'holo', mag: { type: 'cell', z: 0.12, mat: 'steel' },
-    P: { main: 'navy', upper: 'navy', alt: 'steelLight', glow: 'g_cyan', stock: 'polymer' }, extras: ['coils', 'battery'], glows: ['g_cyan'], casing: null,
-    recoil: { kick: 0.07, rise: 0.08, roll: 0.03, side: 0.02 }, recoilK: 170, flash: { color: 0x60e0ff, scale: 1.6 },
-  }),
+  las_prism: buildPrism,
+  fk_flakburst: buildFlakburst,
+  px_nova: buildNova,
   gr_magnetar: buildMagnetar,
-  sl_seeker: () => forgeRifle({
-    id: 'sl_seeker', decal: D('SL-5 SEEKER', 'SMART BOLT', 'SN 05-5005-S', 'SAFE  LOCK  AUTO'), pose: 'smg', style: 'energy', Y: 0.076, w: 0.036, zR: -0.07, zF: 0.16, action: 'none', display: false, accentHex: '#5dff8a',
-    guard: { type: 'energy', len: 0.14, mat: 'white' }, barrel: { len: 0.04, r: 0.008 }, muzzle: 'emitter', stock: 'wire', optic: 'holo', mag: { type: 'cell', z: 0.095, len: 0.9, mat: 'white' },
-    P: { main: 'white', upper: 'black', alt: 'white', glow: 'g_green' }, extras: ['vgrip'], glows: ['g_green'], casing: null,
-    recoil: { kick: 0.02, rise: 0.02, roll: 0.025, side: 0.014 }, flash: { color: 0x60ff90, scale: 0.8 },
-  }),
+  sl_seeker: buildSeeker,
   // -------------------------------------------------------------- sidearms
   p_mule: () => forgePistol({ id: 'p_mule', decal: ['P-45 MULE', '11.4MM', 'SN 45-1911-M'], Y: 0.064, slideLen: 0.205, slideH: 0.002, frameW: 0.027, grooves: true, P: { frame: 'polySmooth', slide: 'steel', grip: 'tanGrip', accent: 'none' }, recoil: { kick: 0.035, rise: 0.12, roll: 0.025, side: 0.02 }, recoilK: 210, flash: { color: 0xffb050, scale: 0.9 } }),
   mp_gnat: () => forgePistol({ id: 'mp_gnat', decal: ['MP-3 GNAT', '6.2 PDW', 'SN 3-33303', 'SAFE  AUTO'], slideLen: 0.15, lever: true, magExtra: 0.06, magBase: 'red', P: { frame: 'polySmooth', slide: 'black', accent: 'red' }, slideTravel: 0.022, recoil: { kick: 0.018, rise: 0.035, roll: 0.045, side: 0.035 }, recoilK: 270 }),
