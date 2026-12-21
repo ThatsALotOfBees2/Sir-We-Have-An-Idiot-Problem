@@ -2,119 +2,39 @@
 import { forgeRifle, forgeBreak, forgePistol, forgeRevolver } from './forge.js';
 import { buildScorcher, buildRimefang, buildMagnetar, buildHailstorm } from './exotics.js';
 import { buildLeech, buildSparrow, buildPrism, buildFlakburst, buildNova, buildSeeker, buildReaper, buildLeviathan } from './specials.js';
+import { buildScout, buildKestrel, buildSentinel, buildJackal, buildMantis, buildVanguard, buildRebound, buildTempest, buildHeron, buildWidow, buildWraith } from './longguns.js';
+import { buildWasp, buildLocust, buildBuzzsaw, buildWarthog, buildMauler, buildDragon, buildHydra, buildRampart, buildCoachman } from './closeguns.js';
 
 const D = (name, cal, sn, sel = 'SAFE  SEMI  AUTO', w1, w2) => [name, cal, sn, sel, w1, w2];
 const HEAVY_RECOIL = { kick: 0.05, rise: 0.05, roll: 0.03, side: 0.018 };
 
 const CFG = {
   // -------------------------------------------------------------- carbines / rifles
-  cb_scout: () => forgeRifle({
-    id: 'cb_scout', decal: D('CB-1 SCOUT', '5.6 CARBINE', 'SN 01-5521-S'), zF: 0.17,
-    guard: { type: 'oct', len: 0.17 }, barrel: { len: 0.07 }, muzzle: 'hider', stock: 'ar', optic: 'irons', mag: { type: 'curved', len: 0.85, mat: 'black' },
-    P: { alt: 'tan', stock: 'polymer' }, extras: ['light'], recoil: { kick: 0.03, rise: 0.035, roll: 0.03, side: 0.014 },
-  }),
-  ar_kestrel: () => forgeRifle({
-    id: 'ar_kestrel', decal: D('AR-2 KESTREL', '6.2 CASELESS', 'SN 02-1187-K', 'SAFE  SEMI  BURST'),
-    guard: { type: 'oct', len: 0.24 }, barrel: { len: 0.11 }, muzzle: 'brake', stock: 'ar', optic: 'holo', mag: { type: 'curved', mat: 'polymer' },
-    P: { alt: 'navy', accent: 'navy' }, extras: ['laser'], recoil: { kick: 0.03, rise: 0.035, roll: 0.025, side: 0.012 },
-  }),
-  br_sentinel: () => forgeRifle({
-    id: 'br_sentinel', decal: D('BR-4 SENTINEL', '7.8 FULL POWER', 'SN 04-6630-B', 'SAFE  SEMI'), style: 'boxy', w: 0.038, zF: 0.2,
-    guard: { type: 'round', len: 0.28 }, barrel: { len: 0.14, r: 0.0105, fluted: true }, muzzle: 'brake', stock: 'precision', optic: 'prism', mag: { type: 'box', mat: 'steel' },
-    P: { alt: 'olive', stock: 'olive' }, extras: ['bipod'], recoil: { kick: 0.05, rise: 0.06, roll: 0.03, side: 0.014 }, flash: { color: 0xffb050, scale: 1.15 },
-  }),
-  cb_jackal: () => forgeRifle({
-    id: 'cb_jackal', decal: D('CB-5 JACKAL', '6.2 CASELESS', 'SN 05-9014-J', 'SAFE  SEMI  2RB'), style: 'slab', zF: 0.17, action: 'side',
-    guard: { type: 'slab', len: 0.16 }, barrel: { len: 0.06 }, muzzle: 'comp', stock: 'skeleton', optic: 'reflex', mag: { type: 'straight', len: 0.8, mat: 'tan' },
-    P: { main: 'polySmooth', upper: 'black', alt: 'tan', accent: 'orange', furn: 'polymer' }, recoil: { kick: 0.03, rise: 0.04, roll: 0.03, side: 0.016 },
-  }),
-  ar_mantis: () => forgeRifle({
-    id: 'ar_mantis', decal: D('AR-9 MANTIS', '5.6 BULLPUP', 'SN 09-2208-M'), bullpup: true, Y: 0.09, action: 'side', lhZ: 0.22,
-    guard: { type: 'oct', len: 0.15 }, barrel: { len: 0.1 }, muzzle: 'hider', optic: 'reflex', mag: { type: 'curved', mat: 'tan' },
-    P: { main: 'olive', upper: 'olive', furn: 'olive', alt: 'black' }, recoil: { kick: 0.03, rise: 0.035, roll: 0.03, side: 0.014 },
-  }),
-  ar_vanguard: () => forgeRifle({
-    id: 'ar_vanguard', decal: D('AR-11 VANGUARD', '8.6 HEAVY', 'SN 11-4410-V'), w: 0.036,
-    guard: { type: 'oct', len: 0.26, mat: 'black' }, barrel: { len: 0.12, r: 0.011 }, muzzle: 'brake', stock: 'fixed', optic: 'holo', mag: { type: 'curved', len: 0.8, mat: 'steel' },
-    P: { main: 'tan', upper: 'tan', alt: 'black', stock: 'tan' }, extras: ['light'], recoil: HEAVY_RECOIL, flash: { color: 0xffa040, scale: 1.2 },
-  }),
-  ar_rebound: () => forgeRifle({
-    id: 'ar_rebound', decal: D('AR-6 REBOUND', 'SMART 6.2', 'SN 06-3003-R', 'SAFE  AUTO  TRACK'), style: 'slab', accentHex: '#5dff8a',
-    guard: { type: 'slab', len: 0.22 }, barrel: { len: 0.08 }, muzzle: 'comp', stock: 'skeleton', optic: 'holo', reticle: 'g_green', mag: { type: 'curved', mat: 'black' },
-    P: { main: 'white', upper: 'black', alt: 'white', accent: 'navy', furn: 'polymer' }, recoil: { kick: 0.032, rise: 0.04, roll: 0.03, side: 0.015 },
-  }),
-  br_tempest: () => forgeRifle({
-    id: 'br_tempest', decal: D('BR-21 TEMPEST', '7.8 FULL POWER', 'SN 21-7781-T'), style: 'boxy', w: 0.042, zF: 0.2,
-    guard: { type: 'oct', len: 0.26 }, barrel: { len: 0.12, r: 0.011 }, muzzle: 'bigbrake', stock: 'heavy', optic: 'prism', mag: { type: 'box', len: 1.3, mat: 'black' },
-    P: { alt: 'olive', stock: 'olive' }, extras: ['vgrip'], recoil: { kick: 0.055, rise: 0.06, roll: 0.035, side: 0.02 }, recoilK: 200, flash: { color: 0xffa040, scale: 1.3 },
-  }),
+  cb_scout: buildScout,
+  ar_kestrel: buildKestrel,
+  br_sentinel: buildSentinel,
+  cb_jackal: buildJackal,
+  ar_mantis: buildMantis,
+  ar_vanguard: buildVanguard,
+  ar_rebound: buildRebound,
+  br_tempest: buildTempest,
   // -------------------------------------------------------------- SMGs
-  smg_wasp: () => forgeRifle({
-    id: 'smg_wasp', decal: D('SMG-22 WASP', '9.5MM', 'SN 22-0712-W', 'SAFE  AUTO'), pose: 'smg', style: 'slab', Y: 0.074, zR: -0.07, zF: 0.15, action: 'side', display: false,
-    guard: { type: 'shroud', len: 0.1, mat: 'black' }, barrel: { len: 0.03, r: 0.008 }, muzzle: 'hider', stock: 'wire', optic: 'hoop', mag: { type: 'straight', z: 0.095, len: 0.9, mat: 'black' },
-    P: { main: 'polySmooth', upper: 'steel', accent: 'red' }, lhZ: 0.2, casing: 'pistol', recoil: { kick: 0.025, rise: 0.025, roll: 0.035, side: 0.02 }, flash: { color: 0xffc060, scale: 0.8 },
-  }),
-  pdw_locust: () => forgeRifle({
-    id: 'pdw_locust', decal: D('PDW-9 LOCUST', '5.7 AP', 'SN 09-5150-L', 'SAFE  AUTO'), pose: 'smg', style: 'slab', Y: 0.076, zR: -0.07, zF: 0.16, action: 'side',
-    guard: { type: 'slab', len: 0.14, mat: 'polySmooth' }, barrel: { len: 0.04, r: 0.008 }, muzzle: 'comp', stock: 'skeleton', optic: 'reflex', mag: { type: 'straight', z: 0.095, len: 1.15, mat: 'tan' },
-    P: { main: 'tan', upper: 'black', alt: 'polySmooth', accent: 'olive', furn: 'polymer' }, extras: ['vgrip'], casing: 'pistol',
-    recoil: { kick: 0.022, rise: 0.022, roll: 0.025, side: 0.014 }, flash: { color: 0xffc060, scale: 0.8 },
-  }),
-  smg_buzzsaw: () => forgeRifle({
-    id: 'smg_buzzsaw', decal: D('SMG-31 BUZZSAW', 'E-DRIVE 9.5', 'SN 31-0001-Z', 'SAFE  SPIN'), pose: 'smg', style: 'slab', Y: 0.076, zR: -0.07, zF: 0.16, action: 'side', display: false,
-    guard: { type: 'energy', len: 0.13, mat: 'black' }, barrel: { len: 0.04, r: 0.008 }, muzzle: 'comp', stock: 'wire', optic: 'hoop', mag: { type: 'straight', z: 0.095, len: 1.1, mat: 'black' },
-    P: { main: 'black', upper: 'yellow', alt: 'black', accent: 'hazard', glow: 'g_amber' }, extras: ['battery', 'fins'], glows: ['g_amber', 'g_heat'], casing: 'pistol',
-    recoil: { kick: 0.02, rise: 0.018, roll: 0.03, side: 0.018, shake: 0.004 }, flash: { color: 0xffc060, scale: 0.8 },
-  }),
+  smg_wasp: buildWasp,
+  pdw_locust: buildLocust,
+  smg_buzzsaw: buildBuzzsaw,
   // -------------------------------------------------------------- shotguns
-  sg_coachman: () => forgeBreak({ id: 'sg_coachman', decal: D('SG-2 COACHMAN', '12 GA SXS', 'SN 02-1885-C'), barrels: 2, len: 0.56, stock: true, P: { main: 'steelLight', furn: 'wood', grip: 'wood' }, recoil: { kick: 0.08, rise: 0.12, roll: 0.04, side: 0.02 } }),
-  sg_warthog: () => forgeRifle({
-    id: 'sg_warthog', decal: D('SG-7 WARTHOG', '12 GA AUTO', 'SN 07-2121-W'), style: 'boxy', w: 0.044, Y: 0.09, zF: 0.2,
-    guard: { type: 'slab', len: 0.22, mat: 'black' }, barrel: { len: 0.1, r: 0.012 }, muzzle: 'shotgun', stock: 'fixed', optic: 'reflex', mag: { type: 'shellbox', z: 0.135, len: 0.75, mat: 'black' },
-    P: { main: 'olive', upper: 'olive', alt: 'black', stock: 'polymer' }, extras: ['saddle'], casing: 'shell', recoil: { kick: 0.07, rise: 0.08, roll: 0.035, side: 0.02 }, recoilK: 170, flash: { color: 0xffa040, scale: 1.5 },
-  }),
-  sg_mauler: () => forgeRifle({
-    id: 'sg_mauler', decal: D('SG-9 MAULER', '12 GA SLUG', 'SN 09-0450-M', 'SAFE  FIRE'), style: 'slab', w: 0.04, Y: 0.082, zR: -0.06, zF: 0.17, action: 'none', display: false,
-    pump: { z: 0.3 }, guard: { len: 0.34, mat: 'polymer' }, barrel: { len: 0.37, r: 0.011 }, muzzle: 'brake', stock: 'fixed', optic: 'irons', shellMat: 'shellGreen',
-    P: { main: 'black', upper: 'black', alt: 'polymer', accent: 'olive', stock: 'polymer' }, extras: ['saddle'], casing: 'shell',
-    recoil: { kick: 0.1, rise: 0.14, roll: 0.04, side: 0.02 }, recoilK: 150, flash: { color: 0xffa040, scale: 1.5 },
-  }),
-  sg_dragon: () => forgeRifle({
-    id: 'sg_dragon', decal: D('SG-12I DRAGONBREATH', '12 GA INCENDIARY', 'SN 12-6666-D', 'SAFE  FIRE', '! INCENDIARY', '  AMMO'), style: 'ar', w: 0.04, Y: 0.082, zR: -0.06, zF: 0.17, action: 'none', display: false, accentHex: '#ff8030',
-    pump: { z: 0.3 }, guard: { len: 0.34, mat: 'wood' }, barrel: { len: 0.37, r: 0.011 }, muzzle: 'shotgun', stock: 'fixed', optic: 'reflex', shellMat: 'orange',
-    P: { main: 'steel', upper: 'steel', alt: 'wood', stock: 'wood', grip: 'wood' }, extras: ['saddle'], casing: 'shell',
-    recoil: { kick: 0.1, rise: 0.14, roll: 0.04, side: 0.02 }, recoilK: 150, flash: { color: 0xff7020, scale: 1.9 },
-  }),
-  sg_hydra: () => forgeRifle({
-    id: 'sg_hydra', decal: D('SG-30 HYDRA', '12 GA DRUM', 'SN 30-3030-H'), pose: 'heavy', style: 'boxy', w: 0.05, Y: 0.092, zF: 0.21,
-    guard: { type: 'oct', len: 0.2, mat: 'black' }, barrel: { len: 0.1, r: 0.012 }, muzzle: 'shotgun', stock: 'heavy', optic: 'holo', mag: { type: 'drum', z: 0.135, len: 1.05, mat: 'olive' },
-    P: { alt: 'olive', stock: 'polymer' }, extras: ['vgrip'], casing: 'shell', recoil: { kick: 0.06, rise: 0.06, roll: 0.035, side: 0.022 }, recoilK: 180, flash: { color: 0xffa040, scale: 1.5 },
-  }),
+  sg_coachman: buildCoachman,
+  sg_warthog: buildWarthog,
+  sg_mauler: buildMauler,
+  sg_dragon: buildDragon,
+  sg_hydra: buildHydra,
   // -------------------------------------------------------------- marksman / snipers
-  dmr_heron: () => forgeRifle({
-    id: 'dmr_heron', decal: D('DMR-7 HERON', '6.8 MATCH', 'SN 07-7702-H', 'SAFE  SEMI'),
-    guard: { type: 'oct', len: 0.28, mat: 'white' }, barrel: { len: 0.15, fluted: true }, muzzle: 'brake', stock: 'skeleton', optic: 'scope', mag: { type: 'box', mat: 'black' },
-    P: { main: 'white', upper: 'white', alt: 'white', stock: 'polymer', accent: 'navy' }, recoil: { kick: 0.05, rise: 0.06, roll: 0.03, side: 0.014 }, flash: { color: 0xffb050, scale: 1.1 },
-  }),
-  sr_widow: () => forgeRifle({
-    id: 'sr_widow', decal: D('SR-1 WIDOW', '8.6 MAGNUM', 'SN 01-0013-W', 'SAFE  FIRE'), style: 'slab', w: 0.036, zR: -0.08, zF: 0.17, action: 'bolt', display: false,
-    guard: { type: 'round', len: 0.3 }, barrel: { len: 0.24, r: 0.011, fluted: true }, muzzle: 'brake', stock: 'precision', optic: 'longscope', mag: { type: 'box', len: 0.7, mat: 'black' },
-    P: { main: 'black', upper: 'steel', alt: 'olive', stock: 'olive', accent: 'olive' }, extras: ['bipod'], boltCycle: 0.62,
-    recoil: { kick: 0.08, rise: 0.1, roll: 0.03, side: 0.015 }, recoilK: 170, flash: { color: 0xffb050, scale: 1.4 },
-  }),
-  sr_wraith: () => forgeRifle({
-    id: 'sr_wraith', decal: D('SR-8 WRAITH', '7.8 SUBSONIC', 'SN 08-0808-X', 'SAFE  FIRE'), style: 'slab', w: 0.036, zR: -0.08, zF: 0.17, action: 'bolt', display: false,
-    guard: { type: 'slab', len: 0.26, mat: 'black' }, barrel: { len: 0.1, r: 0.01 }, muzzle: 'supp', stock: 'skeleton', optic: 'scope', mag: { type: 'box', mat: 'black' },
-    P: { main: 'polySmooth', upper: 'black', alt: 'black', accent: 'navy', furn: 'polymer' }, boltCycle: 0.4,
-    recoil: { kick: 0.06, rise: 0.07, roll: 0.025, side: 0.012 }, flash: { color: 0xffb050, scale: 0.35 },
-  }),
+  dmr_heron: buildHeron,
+  sr_widow: buildWidow,
+  sr_wraith: buildWraith,
   sr_leviathan: buildLeviathan,
   // -------------------------------------------------------------- machine guns
-  lmg_rampart: () => forgeRifle({
-    id: 'lmg_rampart', decal: D('LMG-60 RAMPART', '6.8 DRUM', 'SN 60-6006-R', 'SAFE  AUTO'), pose: 'heavy', style: 'boxy', w: 0.05, Y: 0.095, zF: 0.22,
-    guard: { type: 'shroud', len: 0.24, mat: 'steel' }, barrel: { len: 0.12, r: 0.012 }, muzzle: 'hider', stock: 'heavy', optic: 'reflex', mag: { type: 'drum', z: 0.14, len: 1.15, mat: 'black' },
-    P: { alt: 'steel', stock: 'polymer' }, extras: ['bipod', 'vgrip', 'carry'], recoil: { kick: 0.04, rise: 0.03, roll: 0.03, side: 0.02 }, recoilK: 260, flash: { color: 0xffa040, scale: 1.2 },
-  }),
+  lmg_rampart: buildRampart,
   mg_reaper: buildReaper,
   // -------------------------------------------------------------- launchers
   gl_leech: buildLeech,
