@@ -1,0 +1,1 @@
+export{t as createRobot}from"./robots-BZL9WB0x.js";

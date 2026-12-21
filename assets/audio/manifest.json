@@ -1,0 +1,94 @@
+{
+  "rifle": [
+    "rifle_0.mp3",
+    "rifle_1.mp3",
+    "rifle_2.mp3"
+  ],
+  "smg": [
+    "smg_0.mp3",
+    "smg_1.mp3",
+    "smg_2.mp3"
+  ],
+  "shotgun": [
+    "shotgun_0.mp3",
+    "shotgun_1.mp3",
+    "shotgun_2.mp3"
+  ],
+  "dmr": [
+    "dmr_0.mp3",
+    "dmr_1.mp3",
+    "dmr_2.mp3"
+  ],
+  "lmg": [
+    "lmg_0.mp3",
+    "lmg_1.mp3",
+    "lmg_2.mp3"
+  ],
+  "pistol": [
+    "pistol_0.mp3",
+    "pistol_1.mp3",
+    "pistol_2.mp3"
+  ],
+  "revolver": [
+    "revolver_0.mp3",
+    "revolver_1.mp3",
+    "revolver_2.mp3"
+  ],
+  "machine_pistol": [
+    "machine_pistol_0.mp3",
+    "machine_pistol_1.mp3",
+    "machine_pistol_2.mp3"
+  ],
+  "sawedoff": [
+    "sawedoff_0.mp3",
+    "sawedoff_1.mp3"
+  ],
+  "turret_fire_mg": [
+    "turret_fire_mg_0.mp3",
+    "turret_fire_mg_1.mp3"
+  ],
+  "turret_fire_minigun": [
+    "turret_fire_minigun_0.mp3",
+    "turret_fire_minigun_1.mp3"
+  ],
+  "turret_fire_cannon": [
+    "turret_fire_cannon_0.mp3",
+    "turret_fire_cannon_1.mp3"
+  ],
+  "gunship_cannon": [
+    "gunship_cannon_0.mp3",
+    "gunship_cannon_1.mp3"
+  ],
+  "robot_minigun": [
+    "robot_minigun_0.mp3",
+    "robot_minigun_1.mp3"
+  ],
+  "robot_cannon": [
+    "robot_cannon_0.mp3",
+    "robot_cannon_1.mp3"
+  ],
+  "dry_fire": [
+    "dry_fire_0.mp3",
+    "dry_fire_1.mp3"
+  ],
+  "reload_start": [
+    "reload_start_0.mp3",
+    "reload_start_1.mp3"
+  ],
+  "reload_end": [
+    "reload_end_0.mp3",
+    "reload_end_1.mp3"
+  ],
+  "pump": [
+    "pump_0.mp3",
+    "pump_1.mp3"
+  ],
+  "shell_insert": [
+    "shell_insert_0.mp3",
+    "shell_insert_1.mp3"
+  ],
+  "equip": [
+    "equip_0.mp3",
+    "equip_1.mp3"
+  ]
+}

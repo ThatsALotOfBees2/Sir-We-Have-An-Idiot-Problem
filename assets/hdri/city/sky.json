@@ -1,0 +1,38 @@
+{
+ "source": "overcast_soil_puresky",
+ "license": "CC0",
+ "url": "https://polyhaven.com/a/overcast_soil_puresky",
+ "sunDir": [
+  0.57948,
+  0.74314,
+  0.33457
+ ],
+ "sunColor": [
+  1.0,
+  0.95,
+  0.9
+ ],
+ "sunIlluminance": 0.0488,
+ "skyIrradiance": 0.1208,
+ "horizon": [
+  0.10758,
+  0.05435,
+  0.03111
+ ],
+ "zenith": [
+  0.05719,
+  0.03538,
+  0.1018
+ ],
+ "ground": [
+  0.002,
+  0.002,
+  0.0025
+ ],
+ "skyScale": 7.930623757055503,
+ "skyEncoding": "srgb-sqrt",
+ "skyElMin": -10.0,
+ "skyRows": 1138,
+ "night": true,
+ "synthSun": true
+}
